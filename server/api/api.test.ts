@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { FeedResponse, MeResponse } from "../../src/shared/api.js";
+import type { DigestResponse, FeedResponse, MeResponse } from "../../src/shared/api.js";
+import type { MailMessage } from "../digest/mailer.js";
 import { handleApi, type ApiContext } from "./router.js";
 import { createReplayServices, lazyServices } from "./services.js";
 
@@ -194,5 +195,89 @@ describe("API in live mode", () => {
     };
     expect((await call(ctx, "POST", "/__test/auth/signup", { body: {} })).status).toBe(404);
     expect((await call(ctx, "GET", "/__test/llm-calls")).status).toBe(404);
+    expect((await call(ctx, "GET", "/__test/outbox")).status).toBe(404);
+  });
+});
+
+describe("digests in replay mode (SPEC E2E step 9)", () => {
+  async function onboarded(ctx: ApiContext, email: string): Promise<string> {
+    const token = await signUp(ctx, email);
+    expect((await call(ctx, "PUT", "/me", { token, body: alex })).status).toBe(200);
+    expect((await call(ctx, "POST", "/score", { token })).status).toBe(200);
+    return token;
+  }
+
+  const outbox = async (ctx: ApiContext): Promise<MailMessage[]> =>
+    ((await call(ctx, "GET", "/__test/outbox")).body as { messages: MailMessage[] }).messages;
+
+  it("sends the 8+ matches now, once, and unsubscribes by link without signing in", async () => {
+    const ctx = replayContext();
+    expect((await call(ctx, "POST", "/digest/send-now")).status).toBe(401);
+    const token = await onboarded(ctx, "alex@example.test");
+
+    const sent = await call(ctx, "POST", "/digest/send-now", { token });
+    expect(sent).toEqual({ status: 200, body: { status: "sent", count: 2 } });
+    const [message, ...rest] = await outbox(ctx);
+    expect(rest).toHaveLength(0);
+    expect(message?.to).toBe("alex@example.test");
+    expect(message?.html).toContain("Global Online AI Hackathon");
+    expect(message?.html).toContain("Athens Autonomous Robotics Competition");
+    expect(message?.html).not.toContain("Athens AI Meetup");
+    expect(message?.html).not.toContain("Product Design Systems Meetup");
+
+    // Nothing new the second time: the same events never arrive twice.
+    const again = (await call(ctx, "POST", "/digest/send-now", { token })).body as DigestResponse;
+    expect(again).toEqual({ status: "empty", count: 0 });
+
+    const link = message?.headers["List-Unsubscribe"]?.slice(1, -1) ?? "";
+    const url = new URL(link);
+    expect(url.origin).toBe("http://x");
+    const forged = await handleApi(new Request(`${url.origin}/api/unsubscribe?token=nope`), ctx);
+    expect(forged.status).toBe(400);
+    // GET only asks: mail scanners prefetch links, and that must not unsubscribe anyone.
+    const confirm = await handleApi(new Request(link), ctx);
+    expect(confirm.status).toBe(200);
+    expect(await confirm.text()).toContain('<form method="post"');
+    const stillOn = (await call(ctx, "GET", "/me", { token })).body as MeResponse;
+    expect(stillOn.profile?.digestFrequency).toBe("weekly");
+    // The confirm button's POST answers a page; the mail client's one-click POST answers JSON.
+    const done = await handleApi(
+      new Request(link, { method: "POST", headers: { accept: "text/html" } }),
+      ctx,
+    );
+    expect(await done.text()).toContain("You're unsubscribed");
+    const me = (await call(ctx, "GET", "/me", { token })).body as MeResponse;
+    expect(me.profile?.digestFrequency).toBe("off");
+    const post = await handleApi(new Request(link, { method: "POST" }), ctx);
+    expect(await post.json()).toEqual({ ok: true });
+  });
+
+  it("limits Send now to 3 an hour", async () => {
+    const ctx = replayContext();
+    const token = await onboarded(ctx, "sam@example.test");
+    const services = await ctx.services();
+    const userId = ((await call(ctx, "GET", "/me", { token })).body as MeResponse).user.id;
+    for (let index = 0; index < 3; index++)
+      await services.store.recordDigest(
+        userId,
+        { kind: "manual", eventIds: [], resendId: null, status: "sent" },
+        services.now(),
+      );
+    expect((await call(ctx, "POST", "/digest/send-now", { token })).body).toEqual({
+      error: "rate_limited",
+    });
+  });
+
+  it("mails a burst of parallel presses once", async () => {
+    const ctx = replayContext();
+    const token = await onboarded(ctx, "kim@example.test");
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => call(ctx, "POST", "/digest/send-now", { token })),
+    );
+    expect(results.filter((result) => result.status === 200)).toHaveLength(1);
+    expect(results.filter((result) => result.status === 429)).toHaveLength(4);
+    expect((await outbox(ctx)).filter((message) => message.to === "kim@example.test")).toHaveLength(
+      1,
+    );
   });
 });

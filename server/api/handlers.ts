@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type {
   AddLinkLine,
+  DigestResponse,
   EventStatusResponse,
   GoersResponse,
   FeedEvent,
@@ -11,6 +12,7 @@ import type {
 import { cityById } from "../../src/shared/cities.js";
 import { profileInputSchema } from "../../src/shared/profile.js";
 import { AuthError, bearerToken, type AuthUser } from "../auth/auth.js";
+import { sendDigestNow, verifyUnsubscribeToken, type DigestDeps } from "../digest/digest.js";
 import { addByLink } from "../links/add-by-link.js";
 import { buildFeed, type FeedItem } from "../scoring/feed.js";
 import { profileHash } from "../scoring/match.js";
@@ -287,7 +289,86 @@ export async function postEventFromUrl(request: Request, services: Services): Pr
   });
 }
 
+function digestDeps(services: Services): DigestDeps | null {
+  const { digest } = services;
+  if ("error" in digest) {
+    console.error(`digests unavailable: ${digest.error}`);
+    return null;
+  }
+  return digest;
+}
+
+/** "Send digest now" in Settings (SPEC: for the demo), 3/hour per user, one at a time. */
+export async function postDigestSendNow(request: Request, services: Services): Promise<Response> {
+  const { user } = await requireSession(request, services);
+  const deps = digestDeps(services);
+  if (deps === null) return json({ error: "mail_unavailable" }, 503);
+  const outcome = await sendDigestNow(deps, user.id, {
+    email: user.email,
+    // Links point back at the site the user pressed the button on.
+    appUrl: new URL(request.url).origin,
+  });
+  if (outcome.status === "busy" || outcome.status === "rate_limited")
+    return json({ error: outcome.status }, 429);
+  if (outcome.status === "failed") console.error(`send digest now: ${outcome.error}`);
+  const body: DigestResponse = {
+    status: outcome.status,
+    count: "eventIds" in outcome ? outcome.eventIds.length : 0,
+  };
+  return json(body, outcome.status === "not_onboarded" ? 409 : 200);
+}
+
+function page(title: string, message: string, status: number, action = ""): Response {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title} · Lineup</title></head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f3ee;color:#15130f;font:16px/1.5 system-ui,sans-serif">
+<main style="max-width:28rem;padding:24px"><p style="font:800 28px/1 system-ui,sans-serif;margin:0 0 24px">lineup<span style="color:#e8491d">.</span></p>
+<h1 style="font-size:24px;margin:0 0 8px">${title}</h1><p style="margin:0 0 20px;color:#5f5a52">${message}</p>${action}
+<a href="/onboarding" style="color:#15130f;font-weight:600">Digest settings</a></main></body></html>`;
+  return new Response(html, {
+    status,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+/**
+ * Unsubscribe without signing in: the link's HMAC token names the user. GET only shows a confirm
+ * button, because mail scanners prefetch links; POST unsubscribes, from that button (answers a
+ * page) or from the mail client's List-Unsubscribe-Post one-click (RFC 8058, answers JSON).
+ */
+export async function unsubscribe(request: Request, services: Services): Promise<Response> {
+  const url = new URL(request.url);
+  const isPost = request.method === "POST";
+  const wantsPage = !isPost || (request.headers.get("accept") ?? "").includes("text/html");
+  const deps = digestDeps(services);
+  const token = url.searchParams.get("token") ?? "";
+  const userId = deps === null ? null : verifyUnsubscribeToken(deps.mail.unsubscribeSecret, token);
+  if (deps === null || userId === null) {
+    return wantsPage
+      ? page("This link doesn't work", "Turn digests off in Settings instead.", 400)
+      : json({ error: "invalid_token" }, 400);
+  }
+  if (!isPost) {
+    // The token is base64url + UUID, so it is safe inside the attribute as is.
+    const action = `<form method="post" action="/api/unsubscribe?token=${encodeURIComponent(token)}" style="margin:0 0 20px"><button type="submit" style="font:600 16px/1 system-ui,sans-serif;background:#15130f;color:#f6f3ee;border:0;border-radius:10px;padding:14px 22px;cursor:pointer">Unsubscribe</button></form>`;
+    return page("Stop digest emails?", "Lineup will stop emailing you digests.", 200, action);
+  }
+  await services.store.setDigestFrequency(userId, "off");
+  return wantsPage
+    ? page(
+        "You're unsubscribed",
+        "Lineup won't email you digests any more. You can turn them back on in Settings.",
+        200,
+      )
+    : json({ ok: true });
+}
+
 // Replay-only test endpoints (/api/__test/*): the router answers 404 for them in live mode.
+
+export function replayOutbox(services: Services): Response {
+  const replay = services.replay;
+  if (replay === undefined) return json({ error: "not_found" }, 404);
+  return json({ messages: replay.outbox.sent });
+}
 
 const credentialsSchema = z.object({ email: z.string().max(200), password: z.string().max(200) });
 

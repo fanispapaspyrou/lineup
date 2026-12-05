@@ -11,12 +11,14 @@ import type {
 import {
   DIGEST_FREQUENCIES,
   FORMATS,
+  type DigestFrequency,
   type Profile,
   type ProfileInput,
 } from "../../src/shared/profile.js";
 import {
   HORIZON_DAYS,
   type CachedExtraction,
+  type DigestRecord,
   type Goer,
   type InsertOptions,
   type LlmCallRecord,
@@ -147,6 +149,8 @@ function toProfile(row: ProfileRow): Profile | null {
 }
 
 const scoreModelSchema = z.enum(["haiku", "heuristic"]);
+const digestKindSchema = z.enum(["scheduled", "manual"]);
+const digestStatusSchema = z.enum(["sent", "logged", "failed"]);
 const userStatusSchema = z.enum(["saved", "going", "dismissed"]);
 
 function toUserScore(row: ScoreRow): UserScore {
@@ -591,6 +595,68 @@ export class SupabaseStore implements Store {
 
   linkEventIdsFor(userId: string): Promise<Set<number>> {
     return readLinks(this.db, userId);
+  }
+
+  async userEmail(userId: string): Promise<string | null> {
+    const { data, error } = await this.db.auth.admin.getUserById(userId);
+    if (error !== null) {
+      // An unknown id is a 404 from GoTrue; anything else is a real failure.
+      if (error.status === 404) return null;
+      throw new Error(`user email: ${error.message}`);
+    }
+    return data.user.email ?? null;
+  }
+
+  async digestsSince(userId: string, since: Date): Promise<DigestRecord[]> {
+    const rows = checkData(
+      "read digests",
+      await this.db
+        .from("digests")
+        .select("kind, event_ids, resend_id, status, sent_at")
+        .eq("user_id", userId)
+        .gte("sent_at", since.toISOString())
+        .order("sent_at", { ascending: false }),
+    );
+    return rows.map((row) => ({
+      kind: digestKindSchema.parse(row.kind),
+      eventIds: row.event_ids,
+      resendId: row.resend_id,
+      status: digestStatusSchema.parse(row.status),
+      sentAt: new Date(row.sent_at).toISOString(),
+    }));
+  }
+
+  async recordDigest(
+    userId: string,
+    digest: Omit<DigestRecord, "sentAt">,
+    now: Date,
+  ): Promise<void> {
+    check(
+      "record digest",
+      await this.db.from("digests").insert({
+        user_id: userId,
+        kind: digest.kind,
+        event_ids: digest.eventIds,
+        resend_id: digest.resendId,
+        status: digest.status,
+        sent_at: now.toISOString(),
+      }),
+    );
+    if (digest.status !== "failed") {
+      // Informational only (the digests rows drive timing): never fail a delivered digest on it.
+      const { error } = await this.db
+        .from("profiles")
+        .update({ last_digest_at: now.toISOString() })
+        .eq("id", userId);
+      if (error !== null) console.error(`last digest time: ${error.message}`);
+    }
+  }
+
+  async setDigestFrequency(userId: string, frequency: DigestFrequency): Promise<void> {
+    check(
+      "set digest frequency",
+      await this.db.from("profiles").update({ digest_frequency: frequency }).eq("id", userId),
+    );
   }
 
   async llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number> {

@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { useEffect, useId, useState, type SyntheticEvent, type KeyboardEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
+import { SendDigestNow } from "../components/SendDigestNow.tsx";
 import { Button, Chip, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { api, ApiFailure } from "../lib/api.ts";
 import { useSession } from "../lib/session-context.ts";
@@ -79,6 +80,7 @@ export function Onboarding() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
     if (session.status !== "signed-in") return;
@@ -87,6 +89,7 @@ export function Onboarding() {
       .then((me) => {
         if (!active) return;
         const profile = me.profile;
+        setEmail(me.user.email);
         setEditing(profile !== null);
         setForm(
           profile === null
@@ -381,6 +384,7 @@ export function Onboarding() {
               </Chip>
             ))}
           </div>
+          {editing && <SendDigestNow email={email} />}
         </Section>
 
         {errors.form !== undefined && <ErrorText>{errors.form}</ErrorText>}

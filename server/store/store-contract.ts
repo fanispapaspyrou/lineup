@@ -7,6 +7,8 @@ import type { Store } from "./store.js";
 export interface ContractUser {
   userId: string;
   accessToken: string;
+  /** The account's email where the store can know it (Supabase auth.users); null in memory. */
+  email: string | null;
 }
 
 /**
@@ -450,6 +452,48 @@ export function storeContract(
       expect(await asAlex.linkEventIds()).toEqual(new Set([ready]));
       expect(await store.linkEventIdsFor(alex.userId)).toEqual(new Set([ready]));
       expect(await asSam.linkEventIds()).toEqual(new Set());
+    });
+
+    it("records digests newest first and turns digests off without touching the profile hash", async () => {
+      const store = await open();
+      const { userId, accessToken, email } = await newUser();
+      expect(await store.userEmail(userId)).toBe(email);
+      await store.forUser(userId, accessToken).saveProfile(input, "hash-d", now);
+      expect(await store.digestsSince(userId, now)).toEqual([]);
+      await store.recordDigest(
+        userId,
+        { kind: "scheduled", eventIds: [1, 2], resendId: "re_1", status: "sent" },
+        now,
+      );
+      await store.recordDigest(
+        userId,
+        { kind: "manual", eventIds: [], resendId: null, status: "failed" },
+        later,
+      );
+      expect(await store.digestsSince(userId, now)).toEqual([
+        {
+          kind: "manual",
+          eventIds: [],
+          resendId: null,
+          status: "failed",
+          sentAt: later.toISOString(),
+        },
+        {
+          kind: "scheduled",
+          eventIds: [1, 2],
+          resendId: "re_1",
+          status: "sent",
+          sentAt: now.toISOString(),
+        },
+      ]);
+      expect(await store.digestsSince(userId, later)).toHaveLength(1);
+
+      await store.setDigestFrequency(userId, "off");
+      expect(await store.getProfile(userId)).toMatchObject({
+        digestFrequency: "off",
+        profileHash: "hash-d",
+        goals: input.goals,
+      });
     });
 
     it("counts a user's LLM calls by purpose since a time", async () => {

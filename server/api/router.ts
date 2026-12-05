@@ -5,11 +5,14 @@ import {
   httpErrorResponse,
   json,
   postEventFromUrl,
+  postDigestSendNow,
   postEventStatus,
   postScore,
   putMe,
   replayAuth,
   replayLlmCalls,
+  replayOutbox,
+  unsubscribe,
 } from "./handlers.js";
 import {
   createLiveServices,
@@ -88,6 +91,11 @@ route("POST", "/events/from-url", async (request, ctx) =>
 route("GET", "/events/:id/goers", async (request, ctx, params) =>
   getEventGoers(request, await ctx.services(), params.id ?? ""),
 );
+route("POST", "/digest/send-now", async (request, ctx) =>
+  postDigestSendNow(request, await ctx.services()),
+);
+route("GET", "/unsubscribe", async (request, ctx) => unsubscribe(request, await ctx.services()));
+route("POST", "/unsubscribe", async (request, ctx) => unsubscribe(request, await ctx.services()));
 
 // Replay-only test endpoints: 404 in live mode, before any service is built.
 function replayOnly(handler: Handler): Handler {
@@ -108,6 +116,12 @@ route(
   "GET",
   "/__test/llm-calls",
   replayOnly(async (_request, ctx) => replayLlmCalls(await ctx.services())),
+);
+
+route(
+  "GET",
+  "/__test/outbox",
+  replayOnly(async (_request, ctx) => replayOutbox(await ctx.services())),
 );
 
 export function modeFromEnv(env: Record<string, string | undefined>): Mode {

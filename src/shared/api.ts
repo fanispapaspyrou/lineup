@@ -77,6 +77,16 @@ export interface ScoreResponse {
   heuristic: number;
 }
 
+/**
+ * POST /api/digest/send-now. sent: emailed. logged: kept back while mail is owner-only. empty: no
+ * new 8+ matches since the last digest. failed: the mail provider refused (try again later).
+ */
+export interface DigestResponse {
+  status: "sent" | "logged" | "empty" | "failed" | "no_email" | "not_onboarded";
+  /** Events in the digest. */
+  count: number;
+}
+
 export interface Goer {
   displayName: string;
   socialUrl: string | null;

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 interface VercelConfig {
   functions: Record<string, { maxDuration: number }>;
   rewrites: { source: string; destination: string }[];
+  headers: { source: string; headers: { key: string; value: string }[] }[];
 }
 
 const config = JSON.parse(readFileSync("vercel.json", "utf8")) as VercelConfig;
@@ -22,5 +23,12 @@ describe("vercel.json", () => {
       source: "/((?!api/).*)",
       destination: "/index.html",
     });
+  });
+
+  it("never lets a CDN or browser hold an old service worker", () => {
+    for (const file of ["/sw.js", "/registerSW.js", "/manifest.webmanifest"]) {
+      const rule = config.headers.find((entry) => entry.source === file);
+      expect(rule?.headers).toContainEqual({ key: "Cache-Control", value: "no-cache" });
+    }
   });
 });

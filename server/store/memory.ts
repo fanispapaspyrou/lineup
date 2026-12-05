@@ -5,10 +5,11 @@ import type {
   StoredEvent,
 } from "../pipeline/types.js";
 import { NO_DETAILS } from "../pipeline/types.js";
-import type { Profile, ProfileInput } from "../../src/shared/profile.js";
+import type { DigestFrequency, Profile, ProfileInput } from "../../src/shared/profile.js";
 import {
   HORIZON_DAYS,
   type CachedExtraction,
+  type DigestRecord,
   type Goer,
   type InsertOptions,
   type LlmCallRecord,
@@ -362,6 +363,41 @@ export class MemoryStore implements Store {
     const mine = this.scores.get(userId) ?? new Map<number, UserScore>();
     for (const score of scores) mine.set(score.eventId, { ...score });
     this.scores.set(userId, mine);
+    return Promise.resolve();
+  }
+
+  private readonly emails = new Map<string, string>();
+  private readonly digests = new Map<string, DigestRecord[]>();
+
+  /** Replay auth registers each sign-up's email here (Supabase reads it from auth.users). */
+  setUserEmail(userId: string, email: string): void {
+    this.emails.set(userId, email);
+  }
+
+  userEmail(userId: string): Promise<string | null> {
+    return Promise.resolve(this.emails.get(userId) ?? null);
+  }
+
+  digestsSince(userId: string, since: Date): Promise<DigestRecord[]> {
+    const sinceIso = since.toISOString();
+    return Promise.resolve(
+      (this.digests.get(userId) ?? [])
+        .filter((digest) => digest.sentAt >= sinceIso)
+        .sort((a, b) => (a.sentAt < b.sentAt ? 1 : a.sentAt > b.sentAt ? -1 : 0))
+        .map((digest) => structuredClone(digest)),
+    );
+  }
+
+  recordDigest(userId: string, digest: Omit<DigestRecord, "sentAt">, now: Date): Promise<void> {
+    const mine = this.digests.get(userId) ?? [];
+    mine.push({ ...structuredClone(digest), sentAt: now.toISOString() });
+    this.digests.set(userId, mine);
+    return Promise.resolve();
+  }
+
+  setDigestFrequency(userId: string, frequency: DigestFrequency): Promise<void> {
+    const profile = this.profiles.get(userId);
+    if (profile !== undefined) profile.digestFrequency = frequency;
     return Promise.resolve();
   }
 
