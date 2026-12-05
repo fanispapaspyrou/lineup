@@ -26,14 +26,14 @@ function ScoreTile({ event }: { event: FeedEvent }) {
       : "bg-ink text-paper";
   return (
     <div
-      className={`flex size-14 shrink-0 items-center justify-center rounded-2xl font-display transition-colors duration-500 ease-out sm:size-16 ${tone}`}
+      className={`flex size-14 shrink-0 items-center justify-center rounded-2xl font-display transition-colors duration-300 ease-out sm:size-16 ${tone}`}
       aria-label={`Score ${String(event.score)} out of 10${quick ? ", quick match" : ""}`}
       role="img"
     >
       {/* Keyed, so a new score replays the arrival animation. */}
       <span
         key={`${event.scoreSource}-${String(event.score)}`}
-        className="animate-[fade-up_300ms_ease-out] text-3xl font-extrabold leading-none tabular-nums sm:text-4xl"
+        className="animate-rise text-3xl font-extrabold leading-none tabular-nums sm:text-4xl"
         data-testid="score"
       >
         {event.score}
@@ -133,7 +133,7 @@ export function EventCard({ event, onStatus, onCalendar }: EventCardProps) {
           </p>
         ) : (
           <p
-            className="animate-[fade-up_300ms_ease-out] border-l-2 border-accent pl-3"
+            className="animate-rise rounded-xl bg-accent-soft/60 px-3 py-2"
             data-testid="reason"
           >
             <span className="sr-only">Why it fits you: </span>
