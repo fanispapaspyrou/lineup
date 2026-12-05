@@ -74,6 +74,12 @@ export interface UserScore {
   scoredAt: string;
 }
 
+/** A Who's Going entry: only users who marked Going and opted in (SPEC "Who's Going"). */
+export interface Goer {
+  displayName: string;
+  socialUrl: string | null;
+}
+
 /** An event as signed-in users may read it: column grants hide who added it and pipeline internals. */
 export type PublicEvent = Omit<StoredEvent, "addedBy" | "listingText" | "dedupeHash">;
 
@@ -96,6 +102,12 @@ export interface UserStore {
    * event isn't one the user can see.
    */
   setStatus(eventId: number, status: UserEventStatus | null, now: Date): Promise<boolean>;
+  /** "N going" per ready event: opted-in goers only; events with none are absent. */
+  goingCounts(eventIds: readonly number[]): Promise<Map<number, number>>;
+  /** Opted-in goers of a ready event, earliest first. */
+  goers(eventId: number): Promise<Goer[]>;
+  /** Ids of events this user added by link ("Added by you"); only they see link-origin events. */
+  linkEventIds(): Promise<Set<number>>;
 }
 
 /**
@@ -108,12 +120,22 @@ export interface Store {
    * (source, source id) is already known. Returns the new id, or null for a duplicate.
    */
   insertIfNew(event: ScoutedEvent, now: Date, options?: InsertOptions): Promise<number | null>;
+  /**
+   * The scout found a URL a user had added by link: the event becomes a scout event, visible to
+   * everyone (link events are otherwise private to the users who added them).
+   */
+  promoteToScout(canonicalUrl: string, now: Date): Promise<void>;
   /** Updates the listing text of an already stored event that is still waiting for extraction. */
   refreshListingText(event: ScoutedEvent): Promise<void>;
   getEvent(eventId: number): Promise<StoredEvent | null>;
+  /** The event stored under this canonical URL, in any status (add-by-link cache). */
+  eventByUrl(canonicalUrl: string): Promise<StoredEvent | null>;
   /** Events in one status, oldest first (tests, seeding, scoring). */
   eventsByStatus(status: EventStatus, limit: number): Promise<StoredEvent[]>;
-  /** Events waiting for page extraction that haven't ended, least recently tried first. */
+  /**
+   * Scout events waiting for page extraction that haven't ended, least recently tried first. Link
+   * events are never listed: their user-supplied URLs are fetched only through the SSRF guard.
+   */
   eventsPendingExtraction(now: Date, limit: number): Promise<StoredEvent[]>;
   getExtraction(url: string): Promise<CachedExtraction | null>;
   /** Saves (or replaces) the cached extraction for a URL. */
@@ -160,4 +182,8 @@ export interface Store {
    * events still counts, so profile edits can't dodge the daily caps.
    */
   llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number>;
+  /** Records that the user added this event by link (idempotent). */
+  addUserLink(userId: string, eventId: number, now: Date): Promise<void>;
+  /** Ids of events the user added by link (service role: scoring). */
+  linkEventIdsFor(userId: string): Promise<Set<number>>;
 }

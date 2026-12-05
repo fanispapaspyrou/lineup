@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
+import { AddByLink } from "../components/AddByLink.tsx";
 import { EventCard, EventCardSkeleton } from "../components/EventCard.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
 import { Button, Wordmark } from "../components/ui.tsx";
@@ -79,6 +80,13 @@ export function AppHome() {
   // Where focus goes after the focused card leaves the list.
   const focusAfter = useRef<number | "heading" | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // Whether this user's Going counts in "N going" (their Who's Going setting).
+  const showGoing = useRef(false);
+  // The event just added by link: pinned to the top for this session, then scrolled to.
+  const [pinnedId, setPinnedId] = useState<number | null>(null);
+  const revealPinned = useRef(false);
+  // Bumped when a Going write lands, so open "N going" lists refetch.
+  const [goingWrites, setGoingWrites] = useState(0);
 
   const listRef = useFlip<HTMLOListElement>(
     load.state === "ready" ? load.events.map((event) => event.id).join(",") : "",
@@ -118,7 +126,11 @@ export function AppHome() {
     return events
       .map((event) => {
         const status = overrides.get(event.id);
-        return status === undefined ? event : { ...event, status };
+        if (status === undefined) return event;
+        // The server's count reflects its status; move it with the one this session set.
+        const going =
+          showGoing.current ? Number(status === "going") - Number(event.status === "going") : 0;
+        return { ...event, status, goingCount: Math.max(0, event.goingCount + going) };
       })
       .filter((event) => !overrides.has(event.id) || belongs(view, event.status));
   }, []);
@@ -152,7 +164,9 @@ export function AppHome() {
     const run = { active: true };
     void api<MeResponse>("/me")
       .then((me) => {
-        if (run.active) setOnboarded(me.profile !== null);
+        if (!run.active) return;
+        showGoing.current = me.profile?.showGoing === true;
+        setOnboarded(me.profile !== null);
       })
       .catch(() => {
         if (run.active) setLoad({ state: "error" });
@@ -232,6 +246,7 @@ export function AppHome() {
     );
     sendStatus(event.id, status)
       .then(() => {
+        if (status === "going" || event.status === "going") setGoingWrites((count) => count + 1);
         if (undo) {
           // The card left the list earlier; fetch it back into place and give it focus, since
           // the Undo button that had focus is gone.
@@ -280,6 +295,25 @@ export function AppHome() {
     if (!downloadIcs(event)) showToast("This event has no date yet.");
   };
 
+  const addedByLink = (eventId: number, already: boolean) => {
+    setPinnedId(eventId);
+    revealPinned.current = true;
+    statusOverrides.current.delete(eventId);
+    showToast(already ? "Already in your lineup" : "Added to your lineup");
+    const everything = { view: "all", topOnly: false, type: null, format: null } as const;
+    if (hasRefinements(query) || query.view !== "all") changeQuery(everything);
+    else void fetchFeed().catch(() => undefined);
+  };
+
+  // After an add, bring the pinned card into view once it is in the list.
+  useEffect(() => {
+    if (!revealPinned.current || pinnedId === null || load.state !== "ready") return;
+    const card = document.querySelector<HTMLElement>(`[data-event-id="${String(pinnedId)}"]`);
+    if (card === null) return;
+    revealPinned.current = false;
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [load, pinnedId]);
+
   const retry = () => {
     setLoad({ state: "loading" });
     setAttempt((count) => count + 1);
@@ -289,6 +323,15 @@ export function AppHome() {
   if (onboarded === false) return <Navigate to="/onboarding" replace />;
 
   const count = load.state === "ready" ? load.events.length : 0;
+  const shown =
+    load.state !== "ready" || pinnedId === null
+      ? load.state === "ready"
+        ? load.events
+        : []
+      : [
+          ...load.events.filter((event) => event.id === pinnedId),
+          ...load.events.filter((event) => event.id !== pinnedId),
+        ];
   const viewLabel = VIEWS.find((view) => view.value === query.view)?.label ?? "";
   const statusLine = scoring
     ? "Scoring events for you…"
@@ -334,6 +377,8 @@ export function AppHome() {
           {statusLine}
         </p>
       </div>
+
+      <AddByLink onAdded={addedByLink} />
 
       <FeedFilters query={query} onChange={changeQuery} />
 
@@ -409,12 +454,13 @@ export function AppHome() {
           aria-label={query.view === "all" ? "Events, best match first" : `${viewLabel} events`}
           aria-busy={load.refreshing}
         >
-          {load.events.map((event) => (
+          {shown.map((event) => (
             <EventCard
               key={event.id}
               event={event}
               onStatus={setStatus}
               onCalendar={addToCalendar}
+              goersKey={goingWrites}
             />
           ))}
         </ol>

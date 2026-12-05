@@ -9,6 +9,7 @@ import type { Profile, ProfileInput } from "../../src/shared/profile.js";
 import {
   HORIZON_DAYS,
   type CachedExtraction,
+  type Goer,
   type InsertOptions,
   type LlmCallRecord,
   type LlmPurpose,
@@ -51,6 +52,9 @@ export class MemoryStore implements Store {
   private readonly scores = new Map<string, Map<number, UserScore>>();
   private readonly statuses = new Map<string, Map<number, UserEventStatus>>();
 
+  /** Users in the order they marked Going, per event (status updated_at in SQL). */
+  private readonly goingOrder = new Map<number, string[]>();
+
   private nextEventId = 1;
 
   private copy(row: EventRow): StoredEvent {
@@ -87,6 +91,21 @@ export class MemoryStore implements Store {
     return Promise.resolve(id);
   }
 
+  promoteToScout(canonicalUrl: string, now: Date): Promise<void> {
+    for (const row of this.events) {
+      if (row.event.canonicalUrl === canonicalUrl && row.event.origin === "link") {
+        row.event.origin = "scout";
+        row.updatedAt = now.toISOString();
+      }
+    }
+    return Promise.resolve();
+  }
+
+  /** RLS stand-in ("events: read ready"): scout events, or link events this user added. */
+  canSee(userId: string, event: StoredEvent): boolean {
+    return event.origin === "scout" || (this.links.get(userId)?.has(event.id) ?? false);
+  }
+
   refreshListingText(event: ScoutedEvent): Promise<void> {
     if (event.listingText === undefined) return Promise.resolve();
     for (const { event: row } of this.events) {
@@ -103,6 +122,11 @@ export class MemoryStore implements Store {
 
   getEvent(eventId: number): Promise<StoredEvent | null> {
     const row = this.find(eventId);
+    return Promise.resolve(row === undefined ? null : this.copy(row));
+  }
+
+  eventByUrl(canonicalUrl: string): Promise<StoredEvent | null> {
+    const row = this.events.find(({ event }) => event.canonicalUrl === canonicalUrl);
     return Promise.resolve(row === undefined ? null : this.copy(row));
   }
 
@@ -123,6 +147,7 @@ export class MemoryStore implements Store {
         .filter(
           ({ event }) =>
             event.status === "pending_extraction" &&
+            event.origin === "scout" &&
             (event.endsAt === null || event.endsAt >= nowIso),
         )
         .sort((a, b) =>
@@ -292,12 +317,45 @@ export class MemoryStore implements Store {
   /** UserStore.setStatus for one user; only ready events, as RLS allows in Supabase. */
   setStatusFor(userId: string, eventId: number, status: UserEventStatus | null): boolean {
     const row = this.events.find(({ event }) => event.id === eventId);
-    if (row?.event.status !== "ready") return false;
+    if (row?.event.status !== "ready" || !this.canSee(userId, row.event)) return false;
     const mine = this.statuses.get(userId) ?? new Map<number, UserEventStatus>();
+    const previous = mine.get(eventId);
     if (status === null) mine.delete(eventId);
     else mine.set(eventId, status);
     this.statuses.set(userId, mine);
+    if (status !== previous) {
+      const order = (this.goingOrder.get(eventId) ?? []).filter((id) => id !== userId);
+      if (status === "going") order.push(userId);
+      this.goingOrder.set(eventId, order);
+    }
     return true;
+  }
+
+  /** Opted-in goers of a ready event, in the order they marked Going (event_goers in SQL). */
+  goersOf(viewerId: string, eventId: number): Goer[] {
+    const event = this.find(eventId)?.event;
+    if (event?.status !== "ready" || !this.canSee(viewerId, event)) return [];
+    const goers: Goer[] = [];
+    for (const userId of this.goingOrder.get(eventId) ?? []) {
+      const profile = this.profiles.get(userId);
+      if (this.statuses.get(userId)?.get(eventId) !== "going" || profile?.showGoing !== true)
+        continue;
+      goers.push({ displayName: profile.displayName, socialUrl: profile.socialUrl });
+    }
+    return goers;
+  }
+
+  private readonly links = new Map<string, Set<number>>();
+
+  addUserLink(userId: string, eventId: number): Promise<void> {
+    const mine = this.links.get(userId) ?? new Set<number>();
+    mine.add(eventId);
+    this.links.set(userId, mine);
+    return Promise.resolve();
+  }
+
+  linkEventIdsFor(userId: string): Promise<Set<number>> {
+    return Promise.resolve(new Set(this.links.get(userId)));
   }
 
   saveScores(userId: string, scores: readonly UserScore[]): Promise<void> {
@@ -341,7 +399,9 @@ class MemoryUserStore implements UserStore {
   }
 
   async readyEvents(now: Date): Promise<PublicEvent[]> {
-    return (await this.store.readyEvents(now)).map(toPublic);
+    return (await this.store.readyEvents(now))
+      .filter((event) => this.store.canSee(this.userId, event))
+      .map(toPublic);
   }
 
   scores(): Promise<UserScore[]> {
@@ -354,5 +414,22 @@ class MemoryUserStore implements UserStore {
 
   setStatus(eventId: number, status: UserEventStatus | null): Promise<boolean> {
     return Promise.resolve(this.store.setStatusFor(this.userId, eventId, status));
+  }
+
+  goingCounts(eventIds: readonly number[]): Promise<Map<number, number>> {
+    const counts = new Map<number, number>();
+    for (const id of new Set(eventIds)) {
+      const going = this.store.goersOf(this.userId, id).length;
+      if (going > 0) counts.set(id, going);
+    }
+    return Promise.resolve(counts);
+  }
+
+  goers(eventId: number): Promise<Goer[]> {
+    return Promise.resolve(this.store.goersOf(this.userId, eventId));
+  }
+
+  linkEventIds(): Promise<Set<number>> {
+    return this.store.linkEventIdsFor(this.userId);
   }
 }

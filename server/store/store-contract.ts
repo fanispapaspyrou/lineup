@@ -368,6 +368,90 @@ export function storeContract(
       expect(await mine.statuses()).toEqual(new Map());
     });
 
+    it("keeps link events off the scout's extraction queue until the scout lists them", async () => {
+      const store = await open();
+      const link = scouted();
+      const id = await store.insertIfNew(link, now, { origin: "link" });
+      if (id === null) throw new Error("insert failed");
+      const queued = async () =>
+        (await store.eventsPendingExtraction(now, 1000)).map((event) => event.id);
+      expect(await queued()).not.toContain(id);
+      await store.promoteToScout(link.canonicalUrl, later);
+      expect((await store.getEvent(id))?.origin).toBe("scout");
+      expect(await queued()).toContain(id);
+    });
+
+    it("shows a link event only to the users who added it", async () => {
+      const store = await open();
+      const alex = await newUser();
+      const sam = await newUser();
+      const id = await store.insertIfNew(scouted(), now, { origin: "link", addedBy: alex.userId });
+      if (id === null) throw new Error("insert failed");
+      await store.applyExtraction(id, update(), "ready", now);
+      await store.addUserLink(alex.userId, id, now);
+      const asAlex = store.forUser(alex.userId, alex.accessToken);
+      const asSam = store.forUser(sam.userId, sam.accessToken);
+      await asAlex.saveProfile(input, "h", now);
+      await asAlex.setStatus(id, "going", now);
+
+      expect((await asAlex.readyEvents(now)).map((event) => event.id)).toContain(id);
+      expect((await asSam.readyEvents(now)).map((event) => event.id)).not.toContain(id);
+      expect(await asSam.setStatus(id, "going", now)).toBe(false);
+      expect(await asSam.goers(id)).toEqual([]);
+      expect(await asSam.goingCounts([id])).toEqual(new Map());
+      expect(await asAlex.goingCounts([id])).toEqual(new Map([[id, 1]]));
+    });
+
+    it("finds an event by canonical URL in any status", async () => {
+      const store = await open();
+      const event = scouted();
+      const id = await store.insertIfNew(event, now, { origin: "link" });
+      expect((await store.eventByUrl(event.canonicalUrl))?.id).toBe(id);
+      expect(await store.eventByUrl(`${event.canonicalUrl}/missing`)).toBeNull();
+    });
+
+    it("lists and counts opted-in goers only, and the user's link events", async () => {
+      const store = await open();
+      const alex = await newUser();
+      const quiet = await newUser();
+      const sam = await newUser();
+      const ready = await store.insertIfNew(scouted(), now);
+      const other = await store.insertIfNew(scouted(), now);
+      if (ready === null || other === null) throw new Error("insert failed");
+      await store.applyExtraction(ready, update(), "ready", now);
+      await store.applyExtraction(other, update(), "ready", now);
+      const asAlex = store.forUser(alex.userId, alex.accessToken);
+      const asQuiet = store.forUser(quiet.userId, quiet.accessToken);
+      const asSam = store.forUser(sam.userId, sam.accessToken);
+      await asAlex.saveProfile(input, "hash-1", now);
+      await asQuiet.saveProfile({ ...input, displayName: "Quiet", showGoing: false }, "h", now);
+      await asSam.saveProfile({ ...input, displayName: "Sam", socialUrl: null }, "h", now);
+
+      await asAlex.setStatus(ready, "going", now);
+      await asQuiet.setStatus(ready, "going", now);
+      await asSam.setStatus(ready, "saved", now);
+      expect(await asSam.goingCounts([ready, other])).toEqual(new Map([[ready, 1]]));
+      expect(await asSam.goers(ready)).toEqual([
+        { displayName: "Contract Alex", socialUrl: "https://github.com/contract" },
+      ]);
+      expect(await asSam.goers(other)).toEqual([]);
+      expect(await asSam.goingCounts([])).toEqual(new Map());
+
+      await asSam.setStatus(ready, "going", later);
+      expect(await asAlex.goingCounts([ready])).toEqual(new Map([[ready, 2]]));
+      expect((await asAlex.goers(ready)).map((goer) => goer.displayName)).toEqual([
+        "Contract Alex",
+        "Sam",
+      ]);
+
+      expect(await asAlex.linkEventIds()).toEqual(new Set());
+      await store.addUserLink(alex.userId, ready, now);
+      await store.addUserLink(alex.userId, ready, later);
+      expect(await asAlex.linkEventIds()).toEqual(new Set([ready]));
+      expect(await store.linkEventIdsFor(alex.userId)).toEqual(new Set([ready]));
+      expect(await asSam.linkEventIds()).toEqual(new Set());
+    });
+
     it("counts a user's LLM calls by purpose since a time", async () => {
       const store = await open();
       const { userId } = await newUser();

@@ -54,6 +54,10 @@ export interface FeedEvent {
   /** llm: scored for the current profile; quick: heuristic until (or instead of) an LLM score. */
   scoreSource: "llm" | "quick";
   status: UserEventStatus | null;
+  /** This user added it by link ("Added by you"). */
+  addedByMe: boolean;
+  /** "N going": opted-in goers only. */
+  goingCount: number;
 }
 
 export interface FeedResponse {
@@ -72,6 +76,26 @@ export interface ScoreResponse {
   llmScored: number;
   heuristic: number;
 }
+
+export interface Goer {
+  displayName: string;
+  socialUrl: string | null;
+}
+
+export interface GoersResponse {
+  goers: Goer[];
+}
+
+export type AddLinkStage = "fetching" | "reading" | "scoring";
+
+/**
+ * POST /api/events/from-url answers with newline-delimited JSON: stage lines while it works, then
+ * one result line.
+ */
+export type AddLinkLine =
+  | { type: "stage"; stage: AddLinkStage }
+  | { type: "result"; ok: true; eventId: number; already: boolean }
+  | { type: "result"; ok: false; error: string; message: string };
 
 export interface ApiError {
   error: string;

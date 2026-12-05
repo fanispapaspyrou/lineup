@@ -10,7 +10,7 @@ import {
 } from "../pipeline/llm.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, Store, UserScore } from "../store/store.js";
-import { heuristicScore, isCandidate, tierFor } from "./match.js";
+import { heuristicScore, inWindow, isCandidate, tierFor } from "./match.js";
 import {
   eventCard,
   SCORING_SYSTEM,
@@ -65,13 +65,20 @@ export function candidatesFor(
   events: readonly PublicEvent[],
   statuses: ReadonlyMap<number, string>,
   now: Date,
+  /** Events the user added by link: the only link-origin events they see, shown even where the
+   * format and travel filters would hide them. */
+  addedByMe: ReadonlySet<number> = new Set(),
 ): Candidate[] {
   const candidates: Candidate[] = [];
   for (const event of events) {
     const tier = tierFor(event, profile.cityId);
-    const status = statuses.get(event.id);
-    if (!isCandidate(event, profile, tier, status === "dismissed" ? "dismissed" : undefined, now))
-      continue;
+    const status = statuses.get(event.id) === "dismissed" ? "dismissed" : undefined;
+    // A pasted page is the adder's alone: never shown to (or scored for) anyone else.
+    if (event.origin === "link" && !addedByMe.has(event.id)) continue;
+    const visible = addedByMe.has(event.id)
+      ? status === undefined && event.status === "ready" && inWindow(event, now)
+      : isCandidate(event, profile, tier, status, now);
+    if (!visible) continue;
     candidates.push({ event, tier, heuristic: heuristicScore(event, profile, tier, now) });
   }
   return candidates.sort(byHeuristic);
@@ -117,10 +124,11 @@ async function scoreUserOnce(
   const profile = await store.getProfile(userId);
   if (profile === null) return { status: "not_onboarded", llmScored: 0, heuristic: 0, notes: [] };
 
-  const [events, statuses, existing] = await Promise.all([
+  const [events, statuses, existing, links] = await Promise.all([
     store.readyEvents(now),
     store.statusesFor(userId),
     store.scoresFor(userId),
+    store.linkEventIdsFor(userId),
   ]);
   const fresh = new Set(
     existing
@@ -128,11 +136,46 @@ async function scoreUserOnce(
       .map((score) => score.eventId),
   );
   // Only the top `limit`: a weak event the LLM keeps dropping must not pull in deeper ones.
-  const todo = candidatesFor(profile, events, statuses, now)
+  const todo = candidatesFor(profile, events, statuses, now, links)
     .slice(0, limit)
     .filter((candidate) => !fresh.has(candidate.event.id));
   if (todo.length === 0) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };
+  return scoreCandidates(deps, userId, profile, todo);
+}
 
+/**
+ * Scores one event the user just added by link (SPEC "When it runs: Add-by-link"), even if the
+ * hard pre-filters would hide it from them. A no-op when it already has a fresh LLM score.
+ */
+export async function scoreLinkEvent(
+  deps: ScoringDeps,
+  userId: string,
+  event: PublicEvent,
+): Promise<ScoreResult> {
+  const profile = await deps.store.getProfile(userId);
+  if (profile === null) return { status: "not_onboarded", llmScored: 0, heuristic: 0, notes: [] };
+  const existing = await deps.store.scoresFor(userId);
+  const fresh = existing.some(
+    (score) =>
+      score.eventId === event.id &&
+      score.model === "haiku" &&
+      score.profileHash === profile.profileHash,
+  );
+  if (fresh) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };
+  const tier = tierFor(event, profile.cityId);
+  const candidate = { event, tier, heuristic: heuristicScore(event, profile, tier, deps.now()) };
+  return scoreCandidates(deps, userId, profile, [candidate]);
+}
+
+/** LLM-scores these candidates in batches, with the heuristic for any the LLM didn't score. */
+async function scoreCandidates(
+  deps: ScoringDeps,
+  userId: string,
+  profile: Profile,
+  todo: readonly Candidate[],
+): Promise<ScoreResult> {
+  const { store } = deps;
+  const now = deps.now();
   const notes: string[] = [];
   const note = (text: string): void => {
     if (!notes.includes(text)) notes.push(text);

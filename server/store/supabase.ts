@@ -17,6 +17,7 @@ import {
 import {
   HORIZON_DAYS,
   type CachedExtraction,
+  type Goer,
   type InsertOptions,
   type LlmCallRecord,
   type LlmPurpose,
@@ -261,6 +262,17 @@ export class SupabaseStore implements Store {
     return z.number().nullable().parse(data);
   }
 
+  async promoteToScout(canonicalUrl: string, now: Date): Promise<void> {
+    check(
+      "promote link event",
+      await this.db
+        .from("events")
+        .update({ origin: "scout", updated_at: now.toISOString() })
+        .eq("canonical_url", canonicalUrl)
+        .eq("origin", "link"),
+    );
+  }
+
   async refreshListingText(event: ScoutedEvent): Promise<void> {
     if (event.listingText === undefined) return;
     check(
@@ -283,6 +295,14 @@ export class SupabaseStore implements Store {
     return row === null ? null : toStoredEvent(row);
   }
 
+  async eventByUrl(canonicalUrl: string): Promise<StoredEvent | null> {
+    const row = check(
+      "event by url",
+      await this.db.from("events").select("*").eq("canonical_url", canonicalUrl).maybeSingle(),
+    );
+    return row === null ? null : toStoredEvent(row);
+  }
+
   async eventsByStatus(status: EventStatus, limit: number): Promise<StoredEvent[]> {
     const rows = checkData(
       "events by status",
@@ -298,6 +318,7 @@ export class SupabaseStore implements Store {
         .from("events")
         .select("*")
         .eq("status", "pending_extraction")
+        .eq("origin", "scout")
         .or(`ends_at.is.null,ends_at.gte.${now.toISOString()}`)
         .order("updated_at")
         .order("id")
@@ -556,6 +577,22 @@ export class SupabaseStore implements Store {
     );
   }
 
+  async addUserLink(userId: string, eventId: number, now: Date): Promise<void> {
+    check(
+      "add user link",
+      await this.db
+        .from("user_links")
+        .upsert(
+          { user_id: userId, event_id: eventId, added_at: now.toISOString() },
+          { onConflict: "user_id,event_id", ignoreDuplicates: true },
+        ),
+    );
+  }
+
+  linkEventIdsFor(userId: string): Promise<Set<number>> {
+    return readLinks(this.db, userId);
+  }
+
   async llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number> {
     const result = await this.db
       .from("llm_calls")
@@ -566,6 +603,14 @@ export class SupabaseStore implements Store {
     check("count llm calls", result);
     return result.count ?? 0;
   }
+}
+
+async function readLinks(db: Client, userId: string): Promise<Set<number>> {
+  const rows = checkData(
+    "user links",
+    await db.from("user_links").select("event_id").eq("user_id", userId),
+  );
+  return new Set(rows.map((row) => row.event_id));
 }
 
 async function readScores(db: Client, userId: string): Promise<UserScore[]> {
@@ -689,5 +734,23 @@ class SupabaseUserStore implements UserStore {
       );
     }
     return true;
+  }
+
+  async goingCounts(eventIds: readonly number[]): Promise<Map<number, number>> {
+    if (eventIds.length === 0) return new Map();
+    const rows = checkData(
+      "going counts",
+      await this.db.rpc("event_going_counts", { p_event_ids: [...new Set(eventIds)] }),
+    );
+    return new Map(rows.map((row) => [row.event_id, row.going]));
+  }
+
+  async goers(eventId: number): Promise<Goer[]> {
+    const rows = checkData("goers", await this.db.rpc("event_goers", { p_event_id: eventId }));
+    return rows.map((row) => ({ displayName: row.display_name, socialUrl: row.social_url }));
+  }
+
+  linkEventIds(): Promise<Set<number>> {
+    return readLinks(this.db, this.userId);
   }
 }
