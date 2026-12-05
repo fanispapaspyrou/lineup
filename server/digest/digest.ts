@@ -361,10 +361,14 @@ export async function sendDigestNow(
   }
 }
 
-/** Whether the user may press "Send digest now" again (3/hour). */
+/**
+ * Whether the user may press "Send digest now" again: 3 digests mailed (or logged) per hour. A send
+ * the mail service refused doesn't count, so a bad mail setup can't lock the button for an hour.
+ */
 export async function sendNowAllowed(store: Store, userId: string, now: Date): Promise<boolean> {
   const recent = await store.digestsSince(userId, new Date(now.getTime() - HOUR_MS));
-  return recent.filter((digest) => digest.kind === "manual").length < SEND_NOW_PER_HOUR;
+  const used = recent.filter((digest) => digest.kind === "manual" && digest.status !== "failed");
+  return used.length < SEND_NOW_PER_HOUR;
 }
 
 export interface DigestRunSummary {
