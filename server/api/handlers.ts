@@ -1,5 +1,11 @@
 import { z } from "zod";
-import type { FeedEvent, FeedResponse, MeResponse, ScoreResponse } from "../../src/shared/api.js";
+import type {
+  EventStatusResponse,
+  FeedEvent,
+  FeedResponse,
+  MeResponse,
+  ScoreResponse,
+} from "../../src/shared/api.js";
 import { cityById } from "../../src/shared/cities.js";
 import { profileInputSchema } from "../../src/shared/profile.js";
 import { AuthError, bearerToken, type AuthUser } from "../auth/auth.js";
@@ -181,6 +187,30 @@ export async function getFeed(request: Request, services: Services): Promise<Res
     events: feed.items.map(toFeedEvent),
     scoringPending: feed.scoringPending,
   };
+  return json(body);
+}
+
+const statusBodySchema = z.object({
+  status: z.enum(["saved", "going", "dismissed"]).nullable(),
+});
+
+/** Save / Going / Dismiss on one event; null clears it (the action toggles off). */
+export async function postEventStatus(
+  request: Request,
+  services: Services,
+  rawId: string,
+): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const eventId = /^\d{1,15}$/.test(rawId) ? Number(rawId) : null;
+  if (eventId === null) return json({ error: "not_found" }, 404);
+  const parsed = statusBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) return json({ error: "invalid_status" }, 400);
+  const { status } = parsed.data;
+  const saved = await services.store
+    .forUser(user.id, token)
+    .setStatus(eventId, status, services.now());
+  if (!saved) return json({ error: "not_found" }, 404);
+  const body: EventStatusResponse = { eventId, status };
   return json(body);
 }
 

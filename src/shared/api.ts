@@ -62,6 +62,11 @@ export interface FeedResponse {
   scoringPending: boolean;
 }
 
+export interface EventStatusResponse {
+  eventId: number;
+  status: UserEventStatus | null;
+}
+
 export interface ScoreResponse {
   status: "scored" | "fresh" | "not_onboarded";
   llmScored: number;

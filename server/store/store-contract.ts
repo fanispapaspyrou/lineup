@@ -349,6 +349,25 @@ export function storeContract(
       expect(await store.statusesFor(userId)).toEqual(new Map());
     });
 
+    it("sets, changes and clears a user's status on ready events only", async () => {
+      const store = await open();
+      const { userId, accessToken } = await newUser();
+      const ready = await store.insertIfNew(scouted(), now);
+      const pending = await store.insertIfNew(scouted({ sourceId: `${tag}-status-pending` }), now);
+      if (ready === null || pending === null) throw new Error("insert failed");
+      await store.applyExtraction(ready, update(), "ready", now);
+      const mine = store.forUser(userId, accessToken);
+
+      expect(await mine.setStatus(ready, "saved", now)).toBe(true);
+      expect(await mine.setStatus(ready, "going", later)).toBe(true);
+      expect(await mine.statuses()).toEqual(new Map([[ready, "going"]]));
+      expect(await store.statusesFor(userId)).toEqual(new Map([[ready, "going"]]));
+      expect(await mine.setStatus(ready, null, later)).toBe(true);
+      expect(await mine.statuses()).toEqual(new Map());
+      expect(await mine.setStatus(pending, "saved", now)).toBe(false);
+      expect(await mine.statuses()).toEqual(new Map());
+    });
+
     it("counts a user's LLM calls by purpose since a time", async () => {
       const store = await open();
       const { userId } = await newUser();
