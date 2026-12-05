@@ -55,7 +55,7 @@ export function FeedFilters({
               onClick={() => {
                 onChange({ ...query, view: view.value });
               }}
-              className={`min-h-10 rounded-pill px-2 transition-[background-color,color] duration-200 ${
+              className={`min-h-10 rounded-pill px-2 transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
                 active ? "bg-ink font-medium text-paper" : "text-muted hover:text-ink"
               }`}
             >
@@ -69,7 +69,7 @@ export function FeedFilters({
       <div
         role="group"
         aria-label="Filters"
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] sm:mx-0 sm:[mask-image:none] sm:flex-wrap sm:overflow-visible sm:px-0"
       >
         <FilterChip
           hot

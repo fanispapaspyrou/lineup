@@ -440,7 +440,7 @@ export function AppHome() {
             onBlur={() => {
               setToastPaused(false);
             }}
-            className="pointer-events-auto flex w-full max-w-md animate-[fade-up_200ms_ease-out] items-center justify-between gap-3 rounded-2xl bg-ink py-2 pl-4 pr-2 text-paper shadow-lg"
+            className="pointer-events-auto flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-2xl bg-ink py-2 pl-4 pr-2 text-paper shadow-lg"
           >
             <span className="min-w-0 truncate py-2">{toast.message}</span>
             {toast.action !== undefined && (
