@@ -153,7 +153,7 @@ Telegram/Discord bots; in-app chat; AI chatbot for adding events (URL input only
   - while `MAIL_MODE=owner-only` (the default; set `MAIL_MODE=all` once the domain is verified), only `OWNER_EMAIL` receives mail and other digests are recorded with `status = 'logged'`. A logged digest counts as seen, so the cron doesn't log the same events every run;
   - missing `RESEND_API_KEY` / `RESEND_FROM` / `UNSUBSCRIBE_SECRET` disables digests only (Send now answers 503, the cron skips the step); the rest of the app runs;
   - send errors are recorded as `failed` and retried by the next cron;
-  - "Send digest now" is limited to 3/hour per user.
+  - "Send digest now" is limited to 3/hour per user; a send the mail service refused (`failed`) doesn't count.
 - **Auth:** expired JWT → 401 → the client refreshes the session or shows sign-in. Google OAuth must be **published** (not in Testing) so any Google account can sign in, and published **without a custom logo** so no verification review is triggered.
 - **Over budget:** extraction stops for the run, scoring falls back to the heuristic, add-by-link returns "Lineup is at its AI budget today; try later". Each case is logged once.
 

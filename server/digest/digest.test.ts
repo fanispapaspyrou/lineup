@@ -358,6 +358,17 @@ describe("sendDigest", () => {
     ]);
   });
 
+  it("doesn't count refused sends against the Send now cap", async () => {
+    const { store } = await seeded();
+    for (let index = 0; index < 5; index++)
+      await store.recordDigest(
+        USER,
+        { kind: "manual", eventIds: [1], resendId: null, status: "failed" },
+        now,
+      );
+    expect(await sendNowAllowed(store, USER, now)).toBe(true);
+  });
+
   it("limits Send now to 3 an hour", async () => {
     const { store } = await seeded();
     for (let index = 0; index < 3; index++) {
@@ -369,6 +380,7 @@ describe("sendDigest", () => {
       );
     }
     expect(await sendNowAllowed(store, USER, now)).toBe(false);
+    expect(await sendNowAllowed(store, "6f1c2b9e-0000-4f5b-8c7d-1e2f3a4b5c6d", now)).toBe(true);
     expect(await sendNowAllowed(store, USER, new Date(now.getTime() + 3_600_001))).toBe(true);
   });
 });
