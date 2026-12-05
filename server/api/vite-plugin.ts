@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { loadEnv, type Connect, type Plugin, type ViteDevServer } from "vite";
-import type { handleApi as HandleApi, modeFromEnv as ModeFromEnv } from "./router.js";
+import type { contextFromEnv as ContextFromEnv, handleApi as HandleApi } from "./router.js";
 
 interface RouterModule {
   handleApi: typeof HandleApi;
-  modeFromEnv: typeof ModeFromEnv;
+  contextFromEnv: typeof ContextFromEnv;
 }
 
 async function readBody(req: IncomingMessage): Promise<Buffer | undefined> {
@@ -47,9 +47,10 @@ function middleware(load: () => Promise<RouterModule>): Connect.NextHandleFuncti
     void (async () => {
       try {
         const router = await load();
-        const response = await router.handleApi(await toRequest(req), {
-          mode: router.modeFromEnv(process.env),
-        });
+        const response = await router.handleApi(
+          await toRequest(req),
+          router.contextFromEnv(process.env),
+        );
         await send(res, response);
       } catch (error) {
         next(error);

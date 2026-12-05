@@ -4,6 +4,7 @@ import type {
   ScoutedEvent,
   StoredEvent,
 } from "../pipeline/types.js";
+import type { Profile, ProfileInput } from "../../src/shared/profile.js";
 
 /** A source adapter's failure streak after this run. */
 export interface SourceHealth {
@@ -54,9 +55,47 @@ export interface InsertOptions {
   addedBy?: string | null;
 }
 
+/** The feed shows only events starting within this many days (SPEC "Ingestion" step 3). */
+export const HORIZON_DAYS = 180;
+
+export type UserEventStatus = "saved" | "going" | "dismissed";
+export type ScoreModel = "haiku" | "heuristic";
+
+/** One user's score for one event (SPEC "Per-user scoring"). */
+export interface UserScore {
+  eventId: number;
+  /** Integer 0–10. */
+  score: number;
+  /** "Why it fits you"; null for heuristic scores ("Quick match"). */
+  reason: string | null;
+  model: ScoreModel;
+  /** The profile hash the score was made for; another hash means stale. */
+  profileHash: string;
+  scoredAt: string;
+}
+
+/** An event as signed-in users may read it: column grants hide who added it and pipeline internals. */
+export type PublicEvent = Omit<StoredEvent, "addedBy" | "listingText" | "dedupeHash">;
+
+/**
+ * One signed-in user's view of the data. SupabaseStore runs it with the user's JWT, so RLS decides
+ * what it can read and write; MemoryStore filters by user id.
+ */
+export interface UserStore {
+  readonly userId: string;
+  /** Null until onboarding is saved. */
+  getProfile(): Promise<Profile | null>;
+  /** Saves onboarding or settings; the first save sets onboardedAt. */
+  saveProfile(input: ProfileInput, profileHash: string, now: Date): Promise<Profile>;
+  /** Ready events that haven't ended and start within HORIZON_DAYS (or have no dates). */
+  readyEvents(now: Date): Promise<PublicEvent[]>;
+  scores(): Promise<UserScore[]>;
+  statuses(): Promise<Map<number, UserEventStatus>>;
+}
+
 /**
  * All data access (AGENTS.md): SupabaseStore in production, MemoryStore for E2E and offline runs.
- * Both pass the same contract suite (store-contract.ts). User-facing methods arrive with M2.
+ * Both pass the same contract suite (store-contract.ts).
  */
 export interface Store {
   /**
@@ -99,4 +138,21 @@ export interface Store {
   saveSetting(key: string, value: string, now: Date): Promise<void>;
   /** Curated city ids with at least one onboarded user (luma-nearby scouts these). */
   activeCityIds(): Promise<string[]>;
+
+  // Users (service role: scoring, cron). User-facing reads go through forUser.
+  /** The user-scoped store for a verified user and their access token. */
+  forUser(userId: string, accessToken: string): UserStore;
+  getProfile(userId: string): Promise<Profile | null>;
+  onboardedUserIds(): Promise<string[]>;
+  /** Ready events that haven't ended and start within HORIZON_DAYS (or have no dates). */
+  readyEvents(now: Date): Promise<StoredEvent[]>;
+  scoresFor(userId: string): Promise<UserScore[]>;
+  statusesFor(userId: string): Promise<Map<number, UserEventStatus>>;
+  /** Inserts or replaces the user's scores for these events. */
+  saveScores(userId: string, scores: readonly UserScore[]): Promise<void>;
+  /**
+   * The user's LLM calls for one purpose since `since`, from the call log. Re-scoring the same
+   * events still counts, so profile edits can't dodge the daily caps.
+   */
+  llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number>;
 }

@@ -1,0 +1,393 @@
+import { useEffect, useId, useState, type SyntheticEvent, type KeyboardEvent } from "react";
+import { Navigate, useNavigate } from "react-router";
+import { Button, Chip, ErrorText, FieldLabel, inputClass, Wordmark } from "../components/ui.tsx";
+import { api, ApiFailure } from "../lib/api.ts";
+import { useSession } from "../lib/session-context.ts";
+import type { MeResponse } from "../shared/api.ts";
+import { CITIES } from "../shared/cities.ts";
+import {
+  INTEREST_SUGGESTIONS,
+  MAX_GOALS_CHARS,
+  MAX_INTEREST_CHARS,
+  MAX_INTERESTS,
+  type DigestFrequency,
+  type Format,
+} from "../shared/profile.ts";
+
+const FORMAT_OPTIONS: { value: Format; label: string }[] = [
+  { value: "local", label: "In person nearby" },
+  { value: "online", label: "Online" },
+  { value: "travel", label: "Willing to travel" },
+];
+
+const DIGEST_OPTIONS: { value: DigestFrequency; label: string }[] = [
+  { value: "weekly", label: "Weekly" },
+  { value: "daily", label: "Daily" },
+  { value: "off", label: "Off" },
+];
+
+const FIELD_ORDER = ["displayName", "cityId", "formats", "interests", "goals", "socialUrl"];
+
+function nameFromEmail(email: string | null): string {
+  const local = email?.split("@")[0]?.split(/[._+-]/)[0] ?? "";
+  return local === "" ? "" : local.charAt(0).toUpperCase() + local.slice(1);
+}
+
+interface Form {
+  displayName: string;
+  cityId: string;
+  formats: Format[];
+  interests: string[];
+  goals: string;
+  socialUrl: string;
+  showGoing: boolean;
+  digestFrequency: DigestFrequency;
+}
+
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="flex flex-col gap-3" aria-labelledby={id}>
+      <legend id={id} className="contents">
+        <span className="font-medium">{title}</span>
+      </legend>
+      {hint !== undefined && <p className="-mt-2 text-muted">{hint}</p>}
+      {children}
+    </fieldset>
+  );
+}
+
+/** One-screen onboarding (SPEC "Auth + onboarding"); the same form edits the profile later. */
+export function Onboarding() {
+  const session = useSession();
+  const navigate = useNavigate();
+  const [form, setForm] = useState<Form | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [interestDraft, setInterestDraft] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    if (session.status !== "signed-in") return;
+    let active = true;
+    api<MeResponse>("/me")
+      .then((me) => {
+        if (!active) return;
+        const profile = me.profile;
+        setEditing(profile !== null);
+        setForm(
+          profile === null
+            ? {
+                displayName: me.user.name ?? nameFromEmail(me.user.email),
+                cityId: "athens",
+                formats: ["local", "online"],
+                interests: [],
+                goals: "",
+                socialUrl: "",
+                showGoing: false,
+                digestFrequency: "weekly",
+              }
+            : { ...profile, cityId: profile.cityId ?? "", socialUrl: profile.socialUrl ?? "" },
+        );
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session.status]);
+
+  if (session.status === "signed-out") return <Navigate to="/signin" replace />;
+
+  const update = (patch: Partial<Form>) => {
+    setForm((current) => (current === null ? current : { ...current, ...patch }));
+  };
+
+  const toggle = <T,>(list: T[], value: T): T[] =>
+    list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+
+  const addInterest = () => {
+    const value = interestDraft.trim().toLowerCase().slice(0, MAX_INTEREST_CHARS);
+    if (form === null || value === "") return;
+    if (!form.interests.includes(value) && form.interests.length < MAX_INTERESTS)
+      update({ interests: [...form.interests, value] });
+    setInterestDraft("");
+  };
+
+  const onInterestKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
+      addInterest();
+    }
+  };
+
+  const submit = async (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (form === null) return;
+    const local: Record<string, string> = {};
+    if (form.displayName.trim() === "") local.displayName = "Add the name others will see";
+    if (form.formats.length === 0) local.formats = "Pick at least one";
+    if (form.interests.length === 0) local.interests = "Add at least one interest";
+    setErrors(local);
+    if (Object.keys(local).length > 0) {
+      focusFirstError(local);
+      return;
+    }
+    setSaving(true);
+    try {
+      await api("/me", {
+        method: "PUT",
+        body: JSON.stringify({ ...form, cityId: form.cityId === "" ? null : form.cityId }),
+      });
+      void navigate("/app", { replace: true });
+    } catch (caught) {
+      const fields = caught instanceof ApiFailure ? caught.body.fields : undefined;
+      setErrors(fields ?? { form: "Couldn't save. Check your connection and try again." });
+      if (fields !== undefined) focusFirstError(fields);
+      setSaving(false);
+    }
+  };
+
+  if (loadError)
+    return (
+      <Shell>
+        <ErrorText>Couldn't load your profile. Refresh to try again.</ErrorText>
+      </Shell>
+    );
+  if (form === null)
+    return (
+      <Shell>
+        <p className="text-muted" role="status">
+          Loading…
+        </p>
+      </Shell>
+    );
+
+  const suggestions = [...new Set([...INTEREST_SUGGESTIONS, ...form.interests])];
+
+  return (
+    <Shell>
+      <header className="flex flex-col gap-2">
+        <h1 className="text-4xl font-extrabold tracking-tight">
+          {editing ? "Your profile" : "Tune your lineup"}
+        </h1>
+        <p className="text-lg text-muted">
+          {editing
+            ? "Changes re-score your feed."
+            : "Tell us what you're after. Every event gets scored for you, with a reason."}
+        </p>
+      </header>
+
+      <form className="flex flex-col gap-9" onSubmit={(event) => void submit(event)} noValidate>
+        <div className="flex flex-col gap-2">
+          <FieldLabel htmlFor="displayName" hint="Shown in Who's Going">
+            Your name
+          </FieldLabel>
+          <input
+            id="displayName"
+            autoComplete="name"
+            maxLength={80}
+            value={form.displayName}
+            onChange={(event) => {
+              update({ displayName: event.target.value });
+            }}
+            className={inputClass}
+            aria-invalid={errors.displayName !== undefined}
+          />
+          {errors.displayName !== undefined && <ErrorText>{errors.displayName}</ErrorText>}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <FieldLabel htmlFor="cityId">Your city</FieldLabel>
+          <div className="relative">
+            <select
+              id="cityId"
+              value={form.cityId}
+              onChange={(event) => {
+                update({ cityId: event.target.value });
+              }}
+              className={`${inputClass} appearance-none pr-12`}
+            >
+              {CITIES.map((city) => (
+                <option key={city.id} value={city.id}>
+                  {city.name}
+                </option>
+              ))}
+              <option value="">Other / anywhere</option>
+            </select>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink"
+            >
+              <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+          </div>
+          {errors.cityId !== undefined && <ErrorText>{errors.cityId}</ErrorText>}
+        </div>
+
+        <Section title="How you'll go">
+          <div id="formats" tabIndex={-1} className="flex flex-wrap gap-2">
+            {FORMAT_OPTIONS.map((option) => (
+              <Chip
+                key={option.value}
+                pressed={form.formats.includes(option.value)}
+                onToggle={() => {
+                  update({ formats: toggle(form.formats, option.value) });
+                }}
+              >
+                {option.label}
+              </Chip>
+            ))}
+          </div>
+          {errors.formats !== undefined && <ErrorText>{errors.formats}</ErrorText>}
+        </Section>
+
+        <Section title="Interests" hint="Tap a few, or add your own.">
+          <div id="interests" tabIndex={-1} className="flex flex-wrap gap-2">
+            {suggestions.map((interest) => (
+              <Chip
+                key={interest}
+                pressed={form.interests.includes(interest)}
+                onToggle={() => {
+                  update({ interests: toggle(form.interests, interest) });
+                }}
+              >
+                {interest}
+              </Chip>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <label htmlFor="interest-draft" className="sr-only">
+              Add an interest
+            </label>
+            <input
+              id="interest-draft"
+              placeholder="e.g. climate tech"
+              maxLength={MAX_INTEREST_CHARS}
+              value={interestDraft}
+              onChange={(event) => {
+                setInterestDraft(event.target.value);
+              }}
+              onKeyDown={onInterestKey}
+              className={inputClass}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={addInterest}
+              disabled={interestDraft.trim() === ""}
+            >
+              Add
+            </Button>
+          </div>
+          {errors.interests !== undefined && <ErrorText>{errors.interests}</ErrorText>}
+        </Section>
+
+        <div className="flex flex-col gap-2">
+          <FieldLabel
+            htmlFor="goals"
+            hint={`${String(form.goals.length)}/${String(MAX_GOALS_CHARS)}`}
+          >
+            Your goal
+          </FieldLabel>
+          <textarea
+            id="goals"
+            rows={3}
+            maxLength={MAX_GOALS_CHARS}
+            placeholder="Win a robotics competition this year"
+            value={form.goals}
+            onChange={(event) => {
+              update({ goals: event.target.value });
+            }}
+            className={`${inputClass} py-3`}
+          />
+          {errors.goals !== undefined && <ErrorText>{errors.goals}</ErrorText>}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <FieldLabel htmlFor="socialUrl" hint="Optional">
+            A link to you
+          </FieldLabel>
+          <input
+            id="socialUrl"
+            type="url"
+            inputMode="url"
+            placeholder="https://github.com/you"
+            value={form.socialUrl}
+            onChange={(event) => {
+              update({ socialUrl: event.target.value });
+            }}
+            className={inputClass}
+            aria-invalid={errors.socialUrl !== undefined}
+          />
+          {errors.socialUrl !== undefined && <ErrorText>{errors.socialUrl}</ErrorText>}
+        </div>
+
+        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-card border border-line bg-card p-4">
+          <span className="flex flex-col gap-1">
+            <span className="font-medium">Show me in Who's Going</span>
+            <span className="text-muted">
+              Other members see your name and link on events you mark Going. Off means you're
+              neither shown nor counted.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={form.showGoing}
+            onChange={(event) => {
+              update({ showGoing: event.target.checked });
+            }}
+            className="mt-1 size-6 shrink-0 accent-accent"
+          />
+        </label>
+
+        <Section title="Email digest of your 8+ matches">
+          <div className="flex flex-wrap gap-2">
+            {DIGEST_OPTIONS.map((option) => (
+              <Chip
+                key={option.value}
+                pressed={form.digestFrequency === option.value}
+                onToggle={() => {
+                  update({ digestFrequency: option.value });
+                }}
+              >
+                {option.label}
+              </Chip>
+            ))}
+          </div>
+        </Section>
+
+        {errors.form !== undefined && <ErrorText>{errors.form}</ErrorText>}
+        <Button type="submit" disabled={saving} className="sticky bottom-4 shadow-lg shadow-ink/10">
+          {saving ? "Saving…" : editing ? "Save changes" : "Continue"}
+        </Button>
+      </form>
+    </Shell>
+  );
+}
+
+function focusFirstError(errors: Record<string, string>) {
+  const first = FIELD_ORDER.find((key) => errors[key] !== undefined);
+  if (first !== undefined) document.getElementById(first)?.focus();
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 pb-16 pt-6 sm:px-6">
+      <Wordmark to="/app" />
+      {children}
+    </main>
+  );
+}

@@ -1,7 +1,7 @@
-import { handleApi, modeFromEnv } from "../server/api/router.js";
+import { contextFromEnv, handleApi } from "../server/api/router.js";
 
 // Vercel entry: every /api/* request lands here (maxDuration in vercel.json).
-const ctx = { mode: modeFromEnv(process.env) };
+const ctx = contextFromEnv(process.env);
 
 export function GET(request: Request): Promise<Response> {
   return handleApi(request, ctx);
