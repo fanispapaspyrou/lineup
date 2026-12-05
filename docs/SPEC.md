@@ -40,7 +40,7 @@ Landing → Sign up (Google or email+password) → 30-second onboarding (city, f
    - actions: Save / Going / Dismiss, plus 1-click **client-side `.ics`** "Add to calendar" on every card.
 4. **Add event by link:** paste a URL → canonicalize → cache hit returns the stored event, otherwise fetch (Firecrawl fallback) + extract → score for this user → card appears at the top of the feed, marked "Added by you".
 5. **Email digests via Resend:** events scored ≥ 8 that the user hasn't seen in a digest, sent daily or weekly (Mondays) or off. A **"Send digest now"** button in Settings for the demo. One-click unsubscribe link.
-6. **Who's Going (opt-in):** a card shows "N going" plus a list of display name + social link for users who marked Going **and** opted in. Visible to signed-in users only. No chat.
+6. **Who's Going (opt-in):** a card shows "N going" plus a list of display name + social link for users who marked Going **and** opted in. N counts opted-in goers only, so a user who leaves Who's Going off is neither shown nor counted (the privacy page promises this). Visible to signed-in users only. No chat.
 7. **Installable PWA:** manifest, icons (192/512/maskable), service worker caching the app shell (network-first for `/api`), mobile-first UI, iOS add-to-home-screen meta. Clean landing page.
 
 ## Out of scope (Monday)
