@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { useEffect, useId, useState, type SyntheticEvent, type KeyboardEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
-import { Button, Chip, ErrorText, FieldLabel, inputClass, Wordmark } from "../components/ui.tsx";
+import { Button, Chip, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { api, ApiFailure } from "../lib/api.ts";
 import { useSession } from "../lib/session-context.ts";
 import type { MeResponse } from "../shared/api.ts";
@@ -61,7 +61,7 @@ function Section({
   return (
     <fieldset className="flex flex-col gap-3" aria-labelledby={id}>
       <legend id={id} className="contents">
-        <span className="font-medium">{title}</span>
+        <span className="font-semibold">{title}</span>
       </legend>
       {hint !== undefined && <p className="-mt-2 text-muted">{hint}</p>}
       {children}
@@ -192,7 +192,7 @@ export function Onboarding() {
   return (
     <Shell>
       <header className="flex flex-col gap-2">
-        <h1 className="text-4xl font-extrabold tracking-tight">
+        <h1 className="font-bill text-bill-2xl sm:text-bill-3xl">
           {editing ? "Your profile" : "Tune your lineup"}
         </h1>
         <p className="text-lg text-muted">
@@ -348,9 +348,9 @@ export function Onboarding() {
           {errors.socialUrl !== undefined && <ErrorText>{errors.socialUrl}</ErrorText>}
         </div>
 
-        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-card border border-line bg-card p-4">
+        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-card border border-ink/25 bg-card p-4 transition-colors duration-150 hover:border-ink">
           <span className="flex flex-col gap-1">
-            <span className="font-medium">Show me in Who's Going</span>
+            <span className="font-semibold">Show me in Who's Going</span>
             <span className="text-muted">
               Other members see your name and link on events you mark Going. Off means you're
               neither shown nor counted.
@@ -384,9 +384,12 @@ export function Onboarding() {
         </Section>
 
         {errors.form !== undefined && <ErrorText>{errors.form}</ErrorText>}
-        <Button type="submit" disabled={saving} className="sticky bottom-4 shadow-lg shadow-ink/10">
-          {saving ? "Saving…" : editing ? "Save changes" : "Continue"}
-        </Button>
+        {/* A paper band under the sticky button, so the form scrolls beneath solid ground. */}
+        <div className="sticky bottom-0 -mx-4 border-t border-ink/15 bg-paper px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6">
+          <Button type="submit" disabled={saving} className="w-full">
+            {saving ? "Saving…" : editing ? "Save changes" : "Continue"}
+          </Button>
+        </div>
       </form>
     </Shell>
   );
@@ -413,9 +416,11 @@ function focusFirstError(errors: Record<string, string>) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 pb-16 pt-6 sm:px-6">
-      <Wordmark to="/app" />
-      {children}
-    </main>
+    <div className="min-h-dvh">
+      <Masthead to="/app" />
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 pt-10 sm:px-6">
+        {children}
+      </main>
+    </div>
   );
 }

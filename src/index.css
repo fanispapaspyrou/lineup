@@ -1,6 +1,52 @@
 @import "tailwindcss";
 
-/* Art direction (PRODUCT.md): a festival-lineup poster on warm paper, one signal-orange accent. */
+/* Self-hosted variable fonts (OFL, from Google Fonts): the demo and the installed PWA need no CDN. */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 500 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  src: url("/fonts/bricolage-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 500 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+  src: url("/fonts/bricolage-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/geist-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/geist-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+/* Art direction (PRODUCT.md): a festival bill on warm paper. Ink masthead, one signal-orange accent. */
 @theme {
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
@@ -8,20 +54,57 @@
   --color-paper: #f6f3ee;
   --color-card: #fffdf9;
   --color-ink: #15130f;
+  --color-ink-soft: #2a2620;
   --color-muted: #5f5a52;
-  --color-line: #ddd6cb;
+  --color-muted-on-ink: #b9b1a4;
+  --color-line: #d9d1c4;
   --color-accent: #e8491d;
   --color-accent-ink: #b8340f;
   --color-accent-soft: #fde7de;
   --color-danger: #b42318;
 
-  --radius-card: 1.25rem;
+  /* Billing sizes, condensed display: support act up to page titles and score numerals. */
+  --text-bill-md: 1.625rem;
+  --text-bill-md--line-height: 1;
+  --text-bill-lg: 2rem;
+  --text-bill-lg--line-height: 0.95;
+  --text-bill-xl: 2.5rem;
+  --text-bill-xl--line-height: 0.95;
+  --text-bill-2xl: 3.5rem;
+  --text-bill-2xl--line-height: 0.9;
+  --text-bill-3xl: 4.5rem;
+  --text-bill-3xl--line-height: 0.88;
+  --text-bill-4xl: 6rem;
+  --text-bill-4xl--line-height: 0.86;
+  --leading-numeral: 0.8;
+
+  --shadow-toast: 0 12px 32px -8px rgb(21 19 15 / 0.45);
+  --shadow-focus: 0 0 0 3px var(--color-accent-soft);
+
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
   --radius-pill: 999px;
 
   /* A strong ease-out: UI responds at once, then settles (Tailwind's ease-out uses it too). */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-rise: fade-up 300ms var(--ease-out);
+  --animate-settle: settle 380ms var(--ease-out);
   --animate-toast: toast-in 320ms var(--ease-out);
+  --animate-bill: bill-in 520ms var(--ease-out) both;
+}
+
+/* Billing type: Bricolage at its condensed width, tight but above the -0.04em floor. */
+@utility font-bill {
+  font-family: var(--font-display);
+  font-stretch: 75%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* A pencilled-in score: outlined numeral, no fill. */
+@utility text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--color-muted);
 }
 
 @layer base {
@@ -31,6 +114,10 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--color-line) var(--color-paper);
+  }
+  body {
+    background: var(--color-paper);
   }
   h1,
   h2,
@@ -39,16 +126,21 @@
     text-wrap: balance;
   }
   ::selection {
-    background: var(--color-accent-soft);
+    background: var(--color-accent);
     color: var(--color-ink);
   }
   input,
-  textarea {
+  textarea,
+  select {
     caret-color: var(--color-accent);
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
   }
 }
 
@@ -59,6 +151,15 @@
   }
 }
 
+/* A score arriving: drops in from slightly larger and blurred, then sits. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+    filter: blur(4px);
+  }
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -66,11 +167,58 @@
   }
 }
 
+/* The landing bill being printed, one line after another (delay set inline). */
+@keyframes bill-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Reduced motion: keep the fades that explain a change, drop the movement. */
 @media (prefers-reduced-motion: reduce) {
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes bill-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
   *,
   *::before,
   *::after {
-    animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-ping,
+  .animate-pulse {
+    animation: none;
+  }
+  /* Press feedback is a scale: keep the colour change, skip the shrink. */
+  button:active,
+  a:active {
+    scale: none !important;
   }
 }

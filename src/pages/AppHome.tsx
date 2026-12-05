@@ -3,7 +3,7 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { AddByLink } from "../components/AddByLink.tsx";
 import { EventCard, EventCardSkeleton } from "../components/EventCard.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
-import { Button, Wordmark } from "../components/ui.tsx";
+import { Button, Masthead, mastLinkClass } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
 import { auth } from "../lib/auth.ts";
 import {
@@ -128,8 +128,9 @@ export function AppHome() {
         const status = overrides.get(event.id);
         if (status === undefined) return event;
         // The server's count reflects its status; move it with the one this session set.
-        const going =
-          showGoing.current ? Number(status === "going") - Number(event.status === "going") : 0;
+        const going = showGoing.current
+          ? Number(status === "going") - Number(event.status === "going")
+          : 0;
         return { ...event, status, goingCount: Math.max(0, event.goingCount + going) };
       })
       .filter((event) => !overrides.has(event.id) || belongs(view, event.status));
@@ -342,129 +343,139 @@ export function AppHome() {
       : "";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-5 px-4 pb-28 pt-6 sm:px-6">
-      <header className="flex items-center justify-between gap-4">
-        <Wordmark to="/app" />
-        <nav className="flex items-center gap-5">
-          <Link to="/onboarding" className="font-medium underline-offset-4 hover:underline">
-            Profile
-          </Link>
-          <button
-            type="button"
-            onClick={() => void auth.signOut()}
-            className="text-muted underline-offset-4 hover:text-ink hover:underline"
-          >
-            Sign out
-          </button>
-        </nav>
-      </header>
-
-      <div className="flex flex-col gap-1 pt-2">
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-4xl font-extrabold tracking-tight outline-none sm:text-5xl"
+    <div className="min-h-dvh">
+      <Masthead to="/app">
+        <Link to="/onboarding" className={mastLinkClass}>
+          Profile
+        </Link>
+        <button
+          type="button"
+          onClick={() => void auth.signOut()}
+          className={`${mastLinkClass} text-muted-on-ink hover:text-paper`}
         >
-          Your lineup
-        </h1>
-        <p className="flex min-h-6 items-center gap-2 text-muted" role="status" aria-live="polite">
-          {scoring && (
-            <span aria-hidden="true" className="relative flex size-2.5">
-              <span className="absolute inline-flex size-full animate-ping rounded-pill bg-accent opacity-60" />
-              <span className="relative inline-flex size-2.5 rounded-pill bg-accent" />
-            </span>
-          )}
-          {statusLine}
-        </p>
-      </div>
+          Sign out
+        </button>
+      </Masthead>
 
-      <AddByLink onAdded={addedByLink} />
-
-      <FeedFilters query={query} onChange={changeQuery} />
-
-      {load.state === "loading" && (
-        <ol className="flex flex-col gap-3" aria-label="Loading your lineup" aria-busy="true">
-          <EventCardSkeleton />
-          <EventCardSkeleton />
-          <EventCardSkeleton />
-        </ol>
-      )}
-
-      {load.state === "error" && (
-        <div
-          role="alert"
-          className="flex flex-col items-start gap-4 rounded-card border border-line bg-card p-6"
-        >
+      <main className="mx-auto w-full max-w-3xl px-4 pb-28 sm:px-6 lg:grid lg:max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-16">
+        <div className="flex flex-col gap-4 pb-2 pt-5 sm:gap-7 sm:pt-8 lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-10 lg:pt-12">
           <div className="flex flex-col gap-1">
-            <h2 className="text-xl font-bold">Couldn't load your lineup</h2>
-            <p className="text-muted">Check your connection, then try again.</p>
-          </div>
-          <Button variant="ghost" onClick={retry}>
-            Try again
-          </Button>
-        </div>
-      )}
-
-      {load.state === "ready" && load.events.length === 0 && (
-        <div className="flex flex-col items-start gap-4 rounded-card border border-dashed border-line p-6">
-          {hasRefinements(query) ? (
-            <>
-              <div className="flex flex-col gap-1">
-                <h2 className="text-xl font-bold">Nothing matches these filters</h2>
-                <p className="text-muted">Try fewer filters, or clear them all.</p>
-              </div>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  changeQuery({ view: query.view, topOnly: false, type: null, format: null });
-                }}
-              >
-                Clear filters
-              </Button>
-            </>
-          ) : (
-            <>
-              <div className="flex flex-col gap-1">
-                <h2 className="text-xl font-bold">{EMPTY_COPY[query.view].title}</h2>
-                <p className="text-muted">{EMPTY_COPY[query.view].body}</p>
-              </div>
-              {query.view === "all" ? (
-                <Link to="/onboarding" className="font-medium underline underline-offset-4">
-                  Edit your profile
-                </Link>
-              ) : (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    changeQuery({ ...query, view: "all" });
-                  }}
-                >
-                  Back to your lineup
-                </Button>
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="font-bill text-bill-lg outline-none sm:text-bill-xl"
+            >
+              Your lineup
+            </h1>
+            <p
+              className="flex min-h-6 items-center gap-2 text-muted"
+              role="status"
+              aria-live="polite"
+            >
+              {scoring && (
+                <span aria-hidden="true" className="relative flex size-2.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-pill bg-accent opacity-60" />
+                  <span className="relative inline-flex size-2.5 rounded-pill bg-accent" />
+                </span>
               )}
-            </>
-          )}
-        </div>
-      )}
+              {statusLine}
+            </p>
+          </div>
 
-      {load.state === "ready" && load.events.length > 0 && (
-        <ol
-          ref={listRef}
-          className={`flex flex-col gap-3 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
-          aria-label={query.view === "all" ? "Events, best match first" : `${viewLabel} events`}
-          aria-busy={load.refreshing}
-        >
-          {shown.map((event) => (
-            <EventCard
-              key={event.id}
-              event={event}
-              onStatus={setStatus}
-              onCalendar={addToCalendar}
-              goersKey={goingWrites}
-            />
-          ))}
-        </ol>
-      )}
+          <AddByLink onAdded={addedByLink} />
+
+          <FeedFilters query={query} onChange={changeQuery} />
+        </div>
+
+        <section aria-label="Lineup" className="pt-2 lg:pt-12">
+          {load.state === "loading" && (
+            <ol className="flex flex-col" aria-label="Loading your lineup" aria-busy="true">
+              <EventCardSkeleton />
+              <EventCardSkeleton />
+              <EventCardSkeleton />
+            </ol>
+          )}
+
+          {load.state === "error" && (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-4 border-t-2 border-ink pt-6"
+            >
+              <div className="flex flex-col gap-1">
+                <h2 className="font-bill text-bill-md">Couldn't load your lineup</h2>
+                <p className="text-muted">Check your connection, then try again.</p>
+              </div>
+              <Button variant="ghost" onClick={retry}>
+                Try again
+              </Button>
+            </div>
+          )}
+
+          {load.state === "ready" && load.events.length === 0 && (
+            <div className="flex flex-col items-start gap-4 border-t-2 border-ink pt-6">
+              {hasRefinements(query) ? (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <h2 className="font-bill text-bill-md">Nothing matches these filters</h2>
+                    <p className="text-muted">Try fewer filters, or clear them all.</p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      changeQuery({ view: query.view, topOnly: false, type: null, format: null });
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <h2 className="font-bill text-bill-md">{EMPTY_COPY[query.view].title}</h2>
+                    <p className="text-muted">{EMPTY_COPY[query.view].body}</p>
+                  </div>
+                  {query.view === "all" ? (
+                    <Link
+                      to="/onboarding"
+                      className="font-semibold underline decoration-accent decoration-2"
+                    >
+                      Edit your profile
+                    </Link>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        changeQuery({ ...query, view: "all" });
+                      }}
+                    >
+                      Back to your lineup
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {load.state === "ready" && load.events.length > 0 && (
+            <ol
+              ref={listRef}
+              className={`flex flex-col transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
+              aria-label={query.view === "all" ? "Events, best match first" : `${viewLabel} events`}
+              aria-busy={load.refreshing}
+            >
+              {shown.map((event) => (
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  onStatus={setStatus}
+                  onCalendar={addToCalendar}
+                  goersKey={goingWrites}
+                />
+              ))}
+            </ol>
+          )}
+        </section>
+      </main>
 
       <div
         className="pointer-events-none fixed inset-x-0 bottom-0 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
@@ -486,7 +497,7 @@ export function AppHome() {
             onBlur={() => {
               setToastPaused(false);
             }}
-            className="pointer-events-auto flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-2xl bg-ink py-2 pl-4 pr-2 text-paper shadow-lg"
+            className="pointer-events-auto flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control bg-ink py-2 pl-4 pr-2 text-paper shadow-toast"
           >
             <span className="min-w-0 truncate py-2">{toast.message}</span>
             {toast.action !== undefined && (
@@ -497,7 +508,7 @@ export function AppHome() {
                   setToast(null);
                   setToastPaused(false);
                 }}
-                className="min-h-10 shrink-0 rounded-xl px-3 font-semibold text-accent hover:bg-paper/10"
+                className="min-h-10 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-ink-soft"
               >
                 {toast.action.label}
               </button>
@@ -505,6 +516,6 @@ export function AppHome() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }
