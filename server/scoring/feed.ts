@@ -50,13 +50,14 @@ export function buildFeed(
   scores: readonly UserScore[],
   now: Date,
   query: FeedQuery,
+  addedByMe: ReadonlySet<number> = new Set(),
 ): Feed {
   const fresh = new Map(
     scores
       .filter((score) => score.model === "haiku" && score.profileHash === profile.profileHash)
       .map((score) => [score.eventId, score]),
   );
-  const candidates = candidatesFor(profile, events, statuses, now);
+  const candidates = candidatesFor(profile, events, statuses, now, addedByMe);
   // Pending: a top candidate was never scored for this profile, or only got a Quick match a while
   // ago (the quiet retry). A recent Quick match waits for the next visit or the cron.
   const tried = new Map(
@@ -76,7 +77,12 @@ export function buildFeed(
   let pool: Candidate[];
   if (query.view === "dismissed") {
     pool = events
-      .filter((event) => statuses.get(event.id) === "dismissed" && inWindow(event, now))
+      .filter(
+        (event) =>
+          statuses.get(event.id) === "dismissed" &&
+          inWindow(event, now) &&
+          (event.origin !== "link" || addedByMe.has(event.id)),
+      )
       .map((event) => {
         const tier = tierFor(event, profile.cityId);
         return { event, tier, heuristic: heuristicScore(event, profile, tier, now) };

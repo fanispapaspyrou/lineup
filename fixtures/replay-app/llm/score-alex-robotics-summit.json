@@ -1,0 +1,13 @@
+{
+  "stop_reason": "end_turn",
+  "usage": { "input_tokens": 420, "output_tokens": 60 },
+  "output": {
+    "scores": [
+      {
+        "event_id": 7,
+        "score": 7,
+        "reason": "Robotics research and live demos in Athens: good for ideas and teammates before your next competition."
+      }
+    ]
+  }
+}

@@ -21,7 +21,7 @@ export interface Http {
 }
 
 /** Pages larger than this are refused rather than read into memory. */
-const MAX_PAGE_BYTES = 5_000_000;
+export const MAX_PAGE_BYTES = 5_000_000;
 
 export class FetchHttp implements Http {
   private readonly fetchFn: typeof fetch;
@@ -68,7 +68,7 @@ export class FetchHttp implements Http {
 }
 
 /** HTML, XML (feeds) and plain text; PDFs, images and other binaries are refused. */
-const READABLE_TYPE =
+export const READABLE_TYPE =
   /^\s*(text\/|application\/(xhtml\+xml|xml|rss\+xml|atom\+xml|ld\+json|json))/i;
 
 /** Reads the body, aborting as soon as it passes MAX_PAGE_BYTES (chunked bodies have no length). */

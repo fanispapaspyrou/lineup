@@ -84,6 +84,24 @@ describe("FirecrawlFallbackHttp", () => {
     expect(budget.notes()[0]).toMatch(/1 pages \(0 read, 1 failed\)/);
   });
 
+  it("without remembered failures (add-by-link), a failed scrape is tried again next time", async () => {
+    const settings = new MemorySettings();
+    const budget = new ScrapeBudget(settings, { perMonth: 10, perRun: 5 }, () => NOW);
+    const scraper = new FakeScraper({});
+    const http = new FirecrawlFallbackHttp(
+      new StatusHttp({ "https://nowhere.example/": 403 }),
+      scraper,
+      budget,
+      { rememberFailures: false },
+    );
+    await expect(http.getText("https://nowhere.example/")).rejects.toMatchObject({ status: 403 });
+    await expect(http.getText("https://nowhere.example/")).rejects.toMatchObject({ status: 403 });
+    expect(scraper.requested).toEqual(["https://nowhere.example/", "https://nowhere.example/"]);
+    expect([...settings.values.keys()].some((key) => key.startsWith("firecrawl-failed:"))).toBe(
+      false,
+    );
+  });
+
   it("stops at the monthly cap and says so", async () => {
     const { http, settings, budget, scraper } = setup(2, 5, { "https://blocked.example/": 403 });
     settings.values.set(monthKey(NOW), "2");

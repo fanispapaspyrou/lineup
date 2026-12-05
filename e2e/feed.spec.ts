@@ -44,8 +44,8 @@ test("downloads an .ics for an event", async ({ page }) => {
 test("saves, goes and dismisses, and each list keeps them", async ({ page }) => {
   await scoredFeed(page, "status");
 
-  await card(page, ROBOTICS).getByRole("button", { name: "Going" }).click();
-  await expect(card(page, ROBOTICS).getByRole("button", { name: "Going" })).toHaveAttribute(
+  await card(page, ROBOTICS).getByRole("button", { name: "Going", exact: true }).click();
+  await expect(card(page, ROBOTICS).getByRole("button", { name: "Going", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );

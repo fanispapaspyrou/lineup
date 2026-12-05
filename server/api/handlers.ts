@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type {
+  AddLinkLine,
   EventStatusResponse,
+  GoersResponse,
   FeedEvent,
   FeedResponse,
   MeResponse,
@@ -9,6 +11,7 @@ import type {
 import { cityById } from "../../src/shared/cities.js";
 import { profileInputSchema } from "../../src/shared/profile.js";
 import { AuthError, bearerToken, type AuthUser } from "../auth/auth.js";
+import { addByLink } from "../links/add-by-link.js";
 import { buildFeed, type FeedItem } from "../scoring/feed.js";
 import { profileHash } from "../scoring/match.js";
 import { scoreUser } from "../scoring/score-user.js";
@@ -130,7 +133,7 @@ const feedQuerySchema = z.object({
   format: z.enum(["online", "local", "travel"]).nullable().catch(null),
 });
 
-function toFeedEvent(item: FeedItem): FeedEvent {
+function toFeedEvent(item: FeedItem, addedByMe: boolean, goingCount: number): FeedEvent {
   const { event } = item;
   return {
     id: event.id,
@@ -161,6 +164,8 @@ function toFeedEvent(item: FeedItem): FeedEvent {
     reason: item.reason,
     scoreSource: item.source,
     status: item.status,
+    addedByMe,
+    goingCount,
   };
 }
 
@@ -175,16 +180,20 @@ export async function getFeed(request: Request, services: Services): Promise<Res
   });
   const mine = services.store.forUser(user.id, token);
   const now = services.now();
-  const [profile, events, statuses, scores] = await Promise.all([
+  const [profile, events, statuses, scores, linkIds] = await Promise.all([
     mine.getProfile(),
     mine.readyEvents(now),
     mine.statuses(),
     mine.scores(),
+    mine.linkEventIds(),
   ]);
   if (profile === null) return json({ error: "not_onboarded" }, 409);
-  const feed = buildFeed(profile, events, statuses, scores, now, query);
+  const feed = buildFeed(profile, events, statuses, scores, now, query, linkIds);
+  const going = await mine.goingCounts(feed.items.map((item) => item.event.id));
   const body: FeedResponse = {
-    events: feed.items.map(toFeedEvent),
+    events: feed.items.map((item) =>
+      toFeedEvent(item, linkIds.has(item.event.id), going.get(item.event.id) ?? 0),
+    ),
     scoringPending: feed.scoringPending,
   };
   return json(body);
@@ -212,6 +221,70 @@ export async function postEventStatus(
   if (!saved) return json({ error: "not_found" }, 404);
   const body: EventStatusResponse = { eventId, status };
   return json(body);
+}
+
+function eventIdFrom(raw: string): number | null {
+  return /^\d{1,15}$/.test(raw) ? Number(raw) : null;
+}
+
+/** Who's Going: opted-in goers of a ready event, for signed-in users only. */
+export async function getEventGoers(
+  request: Request,
+  services: Services,
+  rawId: string,
+): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const eventId = eventIdFrom(rawId);
+  if (eventId === null) return json({ error: "not_found" }, 404);
+  const body: GoersResponse = {
+    goers: await services.store.forUser(user.id, token).goers(eventId),
+  };
+  return json(body);
+}
+
+const fromUrlSchema = z.object({ url: z.string().max(4_000) });
+
+/**
+ * Add-by-link. Streams newline-delimited JSON (AddLinkLine): a line per stage (Fetching → Reading →
+ * Scoring) so the client shows real progress, then the result line.
+ */
+export async function postEventFromUrl(request: Request, services: Services): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const parsed = fromUrlSchema.safeParse(await readJson(request));
+  if (!parsed.success) return json({ error: "invalid_url" }, 400);
+  const mine = services.store.forUser(user.id, token);
+  const deps = { ...services, linkHttp: services.linkHttp() };
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const write = (line: AddLinkLine): void => {
+        controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+      };
+      try {
+        const result = await addByLink(deps, mine, parsed.data.url, (stage) => {
+          write({ type: "stage", stage });
+        });
+        write({ type: "result", ...result });
+      } catch (error) {
+        console.error("add-by-link:", error);
+        write({
+          type: "result",
+          ok: false,
+          error: "internal",
+          message: "Something went wrong adding that link. Try again.",
+        });
+      }
+      controller.close();
+    },
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "content-type": "application/x-ndjson; charset=utf-8",
+      "cache-control": "no-store",
+      "x-accel-buffering": "no",
+    },
+  });
 }
 
 // Replay-only test endpoints (/api/__test/*): the router answers 404 for them in live mode.

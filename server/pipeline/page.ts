@@ -140,3 +140,58 @@ export function listingPage(
     contentHash: createHash("sha256").update(text).digest("hex"),
   };
 }
+
+const MAX_TITLE_CHARS = 200;
+
+function cleanTitle(raw: string): string | null {
+  const title = decodeEntities(raw).replace(/\s+/g, " ").trim().slice(0, MAX_TITLE_CHARS);
+  return title === "" ? null : title;
+}
+
+/** The `name` of the first schema.org Event in a JSON-LD value (objects, arrays, @graph). */
+function jsonLdEventName(value: unknown, depth = 0): string | null {
+  if (depth > 4 || value === null || typeof value !== "object") return null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const name = jsonLdEventName(item, depth + 1);
+      if (name !== null) return name;
+    }
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  const type = record["@type"];
+  const types = Array.isArray(type) ? type : [type];
+  if (
+    types.some((entry) => typeof entry === "string" && /Event$/.test(entry)) &&
+    typeof record.name === "string"
+  ) {
+    return cleanTitle(record.name);
+  }
+  return jsonLdEventName(record["@graph"], depth + 1);
+}
+
+/**
+ * The event's title from its own page, for events added by link (no source listing): a JSON-LD
+ * Event name, else og:title, else <title>.
+ */
+export function pageTitle(html: string): string | null {
+  for (const match of html.matchAll(
+    /<script[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi,
+  )) {
+    try {
+      const name = jsonLdEventName(JSON.parse(match[1] ?? ""));
+      if (name !== null) return name;
+    } catch {
+      // malformed JSON-LD; try the next block
+    }
+  }
+  for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attributes = tag[0];
+    if (!/(?:property|name)\s*=\s*["']og:title["']/i.test(attributes)) continue;
+    const content = /content\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attributes);
+    const title = cleanTitle(content?.[1] ?? content?.[2] ?? "");
+    if (title !== null) return title;
+  }
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  return title === null ? null : cleanTitle(title[1] ?? "");
+}

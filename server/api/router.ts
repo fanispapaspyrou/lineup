@@ -1,8 +1,10 @@
 import {
   getFeed,
+  getEventGoers,
   getMe,
   httpErrorResponse,
   json,
+  postEventFromUrl,
   postEventStatus,
   postScore,
   putMe,
@@ -79,6 +81,12 @@ route("POST", "/score", async (request, ctx) => postScore(request, await ctx.ser
 route("GET", "/feed", async (request, ctx) => getFeed(request, await ctx.services()));
 route("POST", "/events/:id/status", async (request, ctx, params) =>
   postEventStatus(request, await ctx.services(), params.id ?? ""),
+);
+route("POST", "/events/from-url", async (request, ctx) =>
+  postEventFromUrl(request, await ctx.services()),
+);
+route("GET", "/events/:id/goers", async (request, ctx, params) =>
+  getEventGoers(request, await ctx.services(), params.id ?? ""),
 );
 
 // Replay-only test endpoints: 404 in live mode, before any service is built.

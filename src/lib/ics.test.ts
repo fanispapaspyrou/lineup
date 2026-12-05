@@ -31,6 +31,8 @@ const base: FeedEvent = {
   reason: null,
   scoreSource: "llm",
   status: null,
+  addedByMe: false,
+  goingCount: 0,
 };
 
 const now = new Date("2026-12-05T10:00:00.000Z");

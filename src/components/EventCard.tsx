@@ -1,12 +1,14 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { api } from "../lib/api.ts";
 import { TYPE_LABEL } from "../lib/feed-query.ts";
 import { formatDay, formatEventDates, formatPlace } from "../lib/format.ts";
-import type { FeedEvent, UserEventStatus } from "../shared/api.ts";
+import type { FeedEvent, Goer, GoersResponse, UserEventStatus } from "../shared/api.ts";
 import {
   BookmarkIcon,
   CalendarIcon,
   DismissIcon,
   GoingIcon,
+  PeopleIcon,
   RestoreIcon,
   WarningIcon,
 } from "./icons.tsx";
@@ -76,13 +78,93 @@ function ActionButton({
   );
 }
 
+/** "N going" (opted-in goers only); tapping it lists their names and social links. */
+function WhosGoing({
+  eventId,
+  count,
+  refreshKey,
+}: {
+  eventId: number;
+  count: number;
+  /** Changes after this user's Going write lands, so an open list refetches. */
+  refreshKey: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [goers, setGoers] = useState<Goer[] | "error" | null>(null);
+  const listId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const run = { active: true };
+    api<GoersResponse>(`/events/${String(eventId)}/goers`)
+      .then((body) => {
+        if (run.active) setGoers(body.goers);
+      })
+      .catch(() => {
+        if (run.active) setGoers("error");
+      });
+    return () => {
+      run.active = false;
+    };
+  }, [open, eventId, refreshKey]);
+
+  return (
+    <div className="flex flex-col gap-2" data-testid="whos-going">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => {
+          setOpen((value) => !value);
+        }}
+        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-pill border border-line px-3 font-medium transition-colors duration-150 hover:border-ink/40"
+      >
+        <PeopleIcon className="size-4 text-accent-ink" />
+        <span>{count} going</span>
+      </button>
+      {open && (
+        <div id={listId} className="animate-rise">
+          {goers === null ? (
+            <p className="text-muted">Loading who's going…</p>
+          ) : goers === "error" ? (
+            <p className="text-muted">Couldn't load who's going.</p>
+          ) : goers.length === 0 ? (
+            <p className="text-muted">No one has shared that they're going yet.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Who's going">
+              {goers.map((goer, index) => (
+                <li key={`${goer.displayName}-${String(index)}`}>
+                  {goer.socialUrl === null ? (
+                    <span>{goer.displayName}</span>
+                  ) : (
+                    <a
+                      href={goer.socialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="font-medium underline underline-offset-4 hover:text-accent-ink"
+                    >
+                      {goer.displayName}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export interface EventCardProps {
   event: FeedEvent;
   onStatus: (event: FeedEvent, status: UserEventStatus | null) => void;
   onCalendar: (event: FeedEvent) => void;
+  /** Bumped after each Going write this session; open goer lists refetch. */
+  goersKey?: number;
 }
 
-export function EventCard({ event, onStatus, onCalendar }: EventCardProps) {
+export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCardProps) {
   const quick = event.scoreSource === "quick";
   const toggle = (status: UserEventStatus) => {
     onStatus(event, event.status === status ? null : status);
@@ -104,6 +186,11 @@ export function EventCard({ event, onStatus, onCalendar }: EventCardProps) {
         <div className="flex gap-4">
           <ScoreTile event={event} />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {event.addedByMe && (
+              <p className="self-start rounded-pill bg-accent-soft px-2.5 font-semibold text-accent-ink">
+                Added by you
+              </p>
+            )}
             <p className="text-muted">
               <span className="font-medium text-ink">{TYPE_LABEL[event.type] ?? event.type}</span>
               {" · "}
@@ -165,6 +252,8 @@ export function EventCard({ event, onStatus, onCalendar }: EventCardProps) {
             ))}
           </dl>
         )}
+
+        {event.goingCount > 0 && <WhosGoing eventId={event.id} count={event.goingCount} refreshKey={goersKey} />}
 
         {event.unverifiedFields.length > 0 && (
           <p className="flex items-start gap-1.5 text-muted" data-testid="unverified">

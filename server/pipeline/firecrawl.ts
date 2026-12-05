@@ -183,10 +183,19 @@ export class FirecrawlFallbackHttp implements Http, Renderer {
   private readonly scraper: Scraper;
   readonly budget: ScrapeBudget;
 
-  constructor(inner: Http, scraper: Scraper, budget: ScrapeBudget) {
+  /** False for add-by-link: a failed scrape there is retried ("Try again"), never remembered. */
+  private readonly rememberFailures: boolean;
+
+  constructor(
+    inner: Http,
+    scraper: Scraper,
+    budget: ScrapeBudget,
+    { rememberFailures = true }: { rememberFailures?: boolean } = {},
+  ) {
     this.inner = inner;
     this.scraper = scraper;
     this.budget = budget;
+    this.rememberFailures = rememberFailures;
   }
 
   getJson(url: string): Promise<unknown> {
@@ -200,7 +209,7 @@ export class FirecrawlFallbackHttp implements Http, Renderer {
       if (!(error instanceof HttpError) || !FALLBACK_STATUSES.has(error.status)) throw error;
       // A DB failure here must not hide the 403 from the caller's blocked-page handling.
       try {
-        if (await this.budget.hasFailed(url)) throw error;
+        if (this.rememberFailures && (await this.budget.hasFailed(url))) throw error;
         if (!(await this.budget.take())) throw error;
       } catch (budgetError) {
         if (budgetError !== error) {
@@ -215,7 +224,7 @@ export class FirecrawlFallbackHttp implements Http, Renderer {
         return html;
       } catch (scrapeError) {
         this.budget.record(false);
-        await this.budget.markFailed(url).catch(() => undefined);
+        if (this.rememberFailures) await this.budget.markFailed(url).catch(() => undefined);
         const reason = scrapeError instanceof Error ? scrapeError.message : String(scrapeError);
         throw new HttpError(
           `${error.message}; Firecrawl fallback failed: ${reason}`,

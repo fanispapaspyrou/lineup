@@ -469,17 +469,55 @@ export type Database = {
           },
         ]
       }
+      user_links: {
+        Row: {
+          added_at: string
+          event_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          event_id: number
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          event_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_links_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
       active_city_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      can_see_event: {
+        Args: { p_event_id: number; p_origin: string }
+        Returns: boolean
+      }
       event_goers: {
         Args: { p_event_id: number }
         Returns: {
           display_name: string
           social_url: string
+        }[]
+      }
+      event_going_counts: {
+        Args: { p_event_ids: number[] }
+        Returns: {
+          event_id: number
+          going: number
         }[]
       }
       fail_extraction: {

@@ -112,8 +112,12 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
 
     for (const event of survivors) {
       if ((await store.insertIfNew(event, startedAt)) !== null) itemsNew++;
-      // Events stored before their source gave listing text (or whose listing changed) get it now.
-      else await store.refreshListingText(event);
+      else {
+        // Events stored before their source gave listing text (or whose listing changed) get it now.
+        await store.refreshListingText(event);
+        // A page a user added by link that the scout also lists is public: everyone sees it.
+        await store.promoteToScout(event.canonicalUrl, startedAt);
+      }
     }
 
     await enrichPending(deps, runId, errors, llm);
