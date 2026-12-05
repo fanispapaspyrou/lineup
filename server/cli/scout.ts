@@ -6,6 +6,7 @@ import {
   runPipeline,
   type RunSummary,
 } from "../pipeline/scout.js";
+import { scoreAllUsers } from "../scoring/score-user.js";
 
 // npm run scout (live, Supabase + Anthropic) | npm run scout:replay (offline fixtures, MemoryStore).
 const { values } = parseArgs({
@@ -42,9 +43,13 @@ try {
       ? await createLiveDeps(values.config, process.env)
       : await createReplayDeps(values.replay);
   const summary = await runPipeline(deps);
+  // Then score new events for every onboarded user (SPEC "When it runs: Cron").
+  const scoring = await scoreAllUsers(deps);
   // stdout stays a single JSON summary line.
-  console.log(JSON.stringify(summary));
-  await writeStepSummary(summaryMarkdown(summary));
+  console.log(JSON.stringify({ ...summary, scoring }));
+  await writeStepSummary(
+    `${summaryMarkdown(summary)}\n### Scoring\n\n${String(scoring.users)} users${scoring.failed > 0 ? ` (${String(scoring.failed)} failed)` : ""}, ${String(scoring.llmScored)} LLM-scored, ${String(scoring.heuristic)} quick matches${scoring.notes.length > 0 ? ` (${scoring.notes.join("; ")})` : ""}\n`,
+  );
   if (summary.failed) process.exitCode = 1;
 } catch (error) {
   // Message only, no stack: Actions logs are public.

@@ -1,0 +1,291 @@
+import type { Profile } from "../../src/shared/profile.js";
+import { monthStart } from "../pipeline/enrich.js";
+import {
+  HAIKU,
+  costUsd,
+  LlmError,
+  worstCaseCostUsd,
+  type LlmClient,
+  type LlmUsage,
+} from "../pipeline/llm.js";
+import type { LocationTier } from "../pipeline/types.js";
+import type { PublicEvent, Store, UserScore } from "../store/store.js";
+import { heuristicScore, isCandidate, tierFor } from "./match.js";
+import {
+  eventCard,
+  SCORING_SYSTEM,
+  scoreOutputSchema,
+  scoringPrompt,
+  scoringUrl,
+  validateScores,
+  type ValidScore,
+} from "./prompt.js";
+
+export const BATCH_SIZE = 25;
+/** POST /score scores the top 50 unscored candidates in 2 batches of 25. */
+export const TOP_CANDIDATES = 50;
+/** 300 scored events/day per user = 12 calls of 25 (SPEC "Cost guards"). */
+export const DAILY_SCORE_CALLS = 300 / BATCH_SIZE;
+const MAX_TOKENS = 3_000;
+
+export interface ScoringDeps {
+  store: Store;
+  llm: LlmClient;
+  now: () => Date;
+  monthlyBudgetUsd: number;
+}
+
+export interface ScoreResult {
+  /** not_onboarded: no profile yet. fresh: nothing left to score for this profile (a no-op). */
+  status: "scored" | "fresh" | "not_onboarded";
+  llmScored: number;
+  heuristic: number;
+  /** Why scoring fell back to the heuristic, when it did (budget, cap, LLM error). */
+  notes: string[];
+}
+
+export interface Candidate {
+  event: PublicEvent;
+  tier: LocationTier;
+  heuristic: number;
+}
+
+/** Sort order for unscored events: heuristic score, then soonest, then oldest id. */
+export function byHeuristic(a: Candidate, b: Candidate): number {
+  if (a.heuristic !== b.heuristic) return b.heuristic - a.heuristic;
+  const aStart = a.event.startsAt ?? "9999";
+  const bStart = b.event.startsAt ?? "9999";
+  if (aStart !== bStart) return aStart < bStart ? -1 : 1;
+  return a.event.id - b.event.id;
+}
+
+/** Events this user may see, with tier and heuristic score (no I/O). */
+export function candidatesFor(
+  profile: Profile,
+  events: readonly PublicEvent[],
+  statuses: ReadonlyMap<number, string>,
+  now: Date,
+): Candidate[] {
+  const candidates: Candidate[] = [];
+  for (const event of events) {
+    const tier = tierFor(event, profile.cityId);
+    const status = statuses.get(event.id);
+    if (!isCandidate(event, profile, tier, status === "dismissed" ? "dismissed" : undefined, now))
+      continue;
+    candidates.push({ event, tier, heuristic: heuristicScore(event, profile, tier, now) });
+  }
+  return candidates.sort(byHeuristic);
+}
+
+function startOfUtcDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/** The cron looks deeper than the onboarding call (SPEC: lower-ranked events are scored by cron). */
+export const CRON_CANDIDATES = 100;
+
+/** One scoring run per user per process: a parallel POST /score waits for it instead of paying twice. */
+const inFlight = new Map<string, Promise<ScoreResult>>();
+
+/**
+ * LLM-scores the user's top `limit` candidates that lack a fresh LLM score for their current
+ * profile (SPEC "Per-user scoring"): batches of 25 in parallel, dropped ids retried once, and the
+ * heuristic ("Quick match") for whatever the LLM didn't score. Idempotent: with every top
+ * candidate fresh it does nothing.
+ */
+export function scoreUser(
+  deps: ScoringDeps,
+  userId: string,
+  limit = TOP_CANDIDATES,
+): Promise<ScoreResult> {
+  const running = inFlight.get(userId);
+  if (running !== undefined) return running;
+  const run = scoreUserOnce(deps, userId, limit).finally(() => {
+    inFlight.delete(userId);
+  });
+  inFlight.set(userId, run);
+  return run;
+}
+
+async function scoreUserOnce(
+  deps: ScoringDeps,
+  userId: string,
+  limit: number,
+): Promise<ScoreResult> {
+  const { store } = deps;
+  const now = deps.now();
+  const profile = await store.getProfile(userId);
+  if (profile === null) return { status: "not_onboarded", llmScored: 0, heuristic: 0, notes: [] };
+
+  const [events, statuses, existing] = await Promise.all([
+    store.readyEvents(now),
+    store.statusesFor(userId),
+    store.scoresFor(userId),
+  ]);
+  const fresh = new Set(
+    existing
+      .filter((score) => score.model === "haiku" && score.profileHash === profile.profileHash)
+      .map((score) => score.eventId),
+  );
+  // Only the top `limit`: a weak event the LLM keeps dropping must not pull in deeper ones.
+  const todo = candidatesFor(profile, events, statuses, now)
+    .slice(0, limit)
+    .filter((candidate) => !fresh.has(candidate.event.id));
+  if (todo.length === 0) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };
+
+  const notes: string[] = [];
+  const note = (text: string): void => {
+    if (!notes.includes(text)) notes.push(text);
+  };
+  // Budget: reserve each call's worst case up front, so parallel calls can't overshoot the caps.
+  let reservedUsd = await store.llmSpendSince(monthStart(now));
+  let callsLeft =
+    DAILY_SCORE_CALLS - (await store.llmCallsSince(userId, "score", startOfUtcDay(now)));
+
+  const scoreBatch = async (batch: readonly Candidate[]): Promise<Map<number, ValidScore>> => {
+    const cards = batch.map((candidate) => eventCard(candidate.event, candidate.tier));
+    const prompt = scoringPrompt(profile, cards);
+    const worst = worstCaseCostUsd(HAIKU, SCORING_SYSTEM.length + prompt.length, MAX_TOKENS);
+    if (callsLeft <= 0) {
+      note("daily scoring cap reached");
+      return new Map();
+    }
+    if (reservedUsd + worst > deps.monthlyBudgetUsd) {
+      note("LLM monthly budget reached");
+      return new Map();
+    }
+    callsLeft--;
+    reservedUsd += worst;
+    const ids = batch.map((candidate) => candidate.event.id);
+    const url = scoringUrl(profile.profileHash, ids);
+    let outcome = "ok";
+    let usage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
+    let valid = new Map<number, ValidScore>();
+    try {
+      const response = await deps.llm.complete({
+        model: HAIKU,
+        url,
+        system: SCORING_SYSTEM,
+        prompt,
+        schema: scoreOutputSchema,
+        maxTokens: MAX_TOKENS,
+        effort: "low",
+      });
+      usage = response.usage;
+      valid = validateScores(response.text, new Set(ids));
+      if (response.text === null) outcome = response.stopReason ?? "no_output";
+      else if (valid.size < ids.length)
+        outcome = `partial ${String(valid.size)}/${String(ids.length)}`;
+    } catch (error) {
+      outcome = "error";
+      note(error instanceof LlmError ? `LLM unavailable (${error.failure})` : "LLM call failed");
+      console.error("scoring:", error instanceof Error ? error.message : String(error));
+    }
+    try {
+      await store.recordLlmCall({
+        runId: null,
+        userId,
+        purpose: "score",
+        url,
+        model: HAIKU,
+        outcome,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        costUsd: costUsd(HAIKU, usage),
+        at: deps.now(),
+      });
+    } catch (error) {
+      console.error("scoring: cost log failed:", error instanceof Error ? error.message : error);
+    }
+    return valid;
+  };
+
+  const chunks = (list: readonly Candidate[]): Candidate[][] => {
+    const out: Candidate[][] = [];
+    for (let index = 0; index < list.length; index += BATCH_SIZE)
+      out.push(list.slice(index, index + BATCH_SIZE));
+    return out;
+  };
+
+  const scored = new Map<number, ValidScore>();
+  const merge = (results: Map<number, ValidScore>[]): void => {
+    for (const result of results) for (const [id, value] of result) scored.set(id, value);
+  };
+  merge(await Promise.all(chunks(todo).map(scoreBatch)));
+  // Ids a successful call skipped or got wrong are retried once; failed calls aren't retried here.
+  const dropped = todo.filter((candidate) => !scored.has(candidate.event.id));
+  if (dropped.length > 0 && dropped.length < todo.length && notes.length === 0) {
+    merge(await Promise.all(chunks(dropped).map(scoreBatch)));
+  }
+
+  const scoredAt = deps.now().toISOString();
+  const rows: UserScore[] = todo.map((candidate) => {
+    const llm = scored.get(candidate.event.id);
+    return llm === undefined
+      ? {
+          eventId: candidate.event.id,
+          score: candidate.heuristic,
+          reason: null,
+          model: "heuristic",
+          profileHash: profile.profileHash,
+          scoredAt,
+        }
+      : {
+          eventId: candidate.event.id,
+          score: llm.score,
+          reason: llm.reason,
+          model: "haiku",
+          profileHash: profile.profileHash,
+          scoredAt,
+        };
+  });
+  // Another instance may have LLM-scored some of these meanwhile: never downgrade those to heuristic.
+  const freshNow = new Set(
+    (await store.scoresFor(userId))
+      .filter((score) => score.model === "haiku" && score.profileHash === profile.profileHash)
+      .map((score) => score.eventId),
+  );
+  await store.saveScores(
+    userId,
+    rows.filter((row) => row.model === "haiku" || !freshNow.has(row.eventId)),
+  );
+  if (notes.length > 0) console.warn(`scoring ${userId}: ${notes.join("; ")}`);
+  return {
+    status: "scored",
+    llmScored: scored.size,
+    heuristic: rows.length - scored.size,
+    notes,
+  };
+}
+
+/**
+ * Cron step after each scout run: every onboarded user's top unscored candidates (new events
+ * mostly), one user at a time so a big user base never bursts the rate limits.
+ */
+export async function scoreAllUsers(
+  deps: ScoringDeps,
+): Promise<{
+  users: number;
+  failed: number;
+  llmScored: number;
+  heuristic: number;
+  notes: string[];
+}> {
+  const totals = { users: 0, failed: 0, llmScored: 0, heuristic: 0, notes: [] as string[] };
+  for (const userId of await deps.store.onboardedUserIds()) {
+    let result: ScoreResult;
+    try {
+      result = await scoreUser(deps, userId, CRON_CANDIDATES);
+    } catch (error) {
+      // One user's bad row or a transient error must not stop everyone else's scoring.
+      totals.failed++;
+      console.error(`scoring ${userId} failed:`, error instanceof Error ? error.message : error);
+      continue;
+    }
+    totals.users++;
+    totals.llmScored += result.llmScored;
+    totals.heuristic += result.heuristic;
+    for (const note of result.notes) if (!totals.notes.includes(note)) totals.notes.push(note);
+  }
+  return totals;
+}

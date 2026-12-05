@@ -5,13 +5,20 @@ import type {
   StoredEvent,
 } from "../pipeline/types.js";
 import { NO_DETAILS } from "../pipeline/types.js";
-import type {
-  CachedExtraction,
-  InsertOptions,
-  LlmCallRecord,
-  RunStats,
-  SourceHealth,
-  Store,
+import type { Profile, ProfileInput } from "../../src/shared/profile.js";
+import {
+  HORIZON_DAYS,
+  type CachedExtraction,
+  type InsertOptions,
+  type LlmCallRecord,
+  type LlmPurpose,
+  type PublicEvent,
+  type RunStats,
+  type SourceHealth,
+  type Store,
+  type UserEventStatus,
+  type UserScore,
+  type UserStore,
 } from "./store.js";
 
 interface EventRow {
@@ -40,8 +47,9 @@ export class MemoryStore implements Store {
   private readonly runs: RunRow[] = [];
   private readonly health = new Map<string, HealthRow>();
   private readonly settings = new Map<string, string>();
-  /** Stand-in for onboarded profiles until M2 adds them. */
-  readonly onboardedCityIds: string[] = [];
+  private readonly profiles = new Map<string, Profile>();
+  private readonly scores = new Map<string, Map<number, UserScore>>();
+  private readonly statuses = new Map<string, Map<number, UserEventStatus>>();
 
   private nextEventId = 1;
 
@@ -227,6 +235,109 @@ export class MemoryStore implements Store {
   }
 
   activeCityIds(): Promise<string[]> {
-    return Promise.resolve([...new Set(this.onboardedCityIds)]);
+    const ids = [...this.profiles.values()].flatMap((profile) =>
+      profile.cityId === null ? [] : [profile.cityId],
+    );
+    return Promise.resolve([...new Set(ids)]);
+  }
+
+  /** No JWT here: the verified user id stands in for RLS. */
+  forUser(userId: string): UserStore {
+    return new MemoryUserStore(this, userId);
+  }
+
+  getProfile(userId: string): Promise<Profile | null> {
+    const profile = this.profiles.get(userId);
+    return Promise.resolve(profile === undefined ? null : structuredClone(profile));
+  }
+
+  /** Used by MemoryUserStore (RLS stand-in: a user writes only their own row). */
+  putProfile(userId: string, input: ProfileInput, profileHash: string, now: Date): Profile {
+    const onboardedAt = this.profiles.get(userId)?.onboardedAt ?? now.toISOString();
+    const profile: Profile = { ...structuredClone(input), id: userId, profileHash, onboardedAt };
+    this.profiles.set(userId, profile);
+    return structuredClone(profile);
+  }
+
+  onboardedUserIds(): Promise<string[]> {
+    return Promise.resolve([...this.profiles.keys()]);
+  }
+
+  readyEvents(now: Date): Promise<StoredEvent[]> {
+    const nowIso = now.toISOString();
+    const horizonIso = new Date(now.getTime() + HORIZON_DAYS * 86_400_000).toISOString();
+    return Promise.resolve(
+      this.events
+        .filter(({ event }) => {
+          if (event.status !== "ready") return false;
+          if (event.startsAt !== null && event.startsAt > horizonIso) return false;
+          const end = event.endsAt ?? event.startsAt;
+          return end === null || end >= nowIso;
+        })
+        .sort((a, b) => a.event.id - b.event.id)
+        .map((row) => this.copy(row)),
+    );
+  }
+
+  scoresFor(userId: string): Promise<UserScore[]> {
+    return Promise.resolve(
+      [...(this.scores.get(userId)?.values() ?? [])].map((score) => ({ ...score })),
+    );
+  }
+
+  statusesFor(userId: string): Promise<Map<number, UserEventStatus>> {
+    return Promise.resolve(new Map(this.statuses.get(userId)));
+  }
+
+  saveScores(userId: string, scores: readonly UserScore[]): Promise<void> {
+    const mine = this.scores.get(userId) ?? new Map<number, UserScore>();
+    for (const score of scores) mine.set(score.eventId, { ...score });
+    this.scores.set(userId, mine);
+    return Promise.resolve();
+  }
+
+  llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number> {
+    const sinceIso = since.toISOString();
+    return Promise.resolve(
+      this.llmCalls.filter(
+        (call) =>
+          call.userId === userId && call.purpose === purpose && call.at.toISOString() >= sinceIso,
+      ).length,
+    );
+  }
+}
+
+function toPublic(event: StoredEvent): PublicEvent {
+  const { addedBy, listingText, dedupeHash, ...rest } = event;
+  return rest;
+}
+
+class MemoryUserStore implements UserStore {
+  readonly userId: string;
+  private readonly store: MemoryStore;
+
+  constructor(store: MemoryStore, userId: string) {
+    this.store = store;
+    this.userId = userId;
+  }
+
+  getProfile(): Promise<Profile | null> {
+    return this.store.getProfile(this.userId);
+  }
+
+  saveProfile(input: ProfileInput, profileHash: string, now: Date): Promise<Profile> {
+    return Promise.resolve(this.store.putProfile(this.userId, input, profileHash, now));
+  }
+
+  async readyEvents(now: Date): Promise<PublicEvent[]> {
+    return (await this.store.readyEvents(now)).map(toPublic);
+  }
+
+  scores(): Promise<UserScore[]> {
+    return this.store.scoresFor(this.userId);
+  }
+
+  statuses(): Promise<Map<number, UserEventStatus>> {
+    return this.store.statusesFor(this.userId);
   }
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { handleApi, modeFromEnv } from "./router.js";
 
-const ctx = { mode: "replay" as const };
+const ctx = {
+  mode: "replay" as const,
+  services: () => Promise.reject(new Error("health needs no services")),
+};
 
 describe("handleApi", () => {
   it("answers /api/health with the mode", async () => {

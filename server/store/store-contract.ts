@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { NO_DETAILS, type ExtractionUpdate, type ScoutedEvent } from "../pipeline/types.js";
+import type { ProfileInput } from "../../src/shared/profile.js";
 import type { Store } from "./store.js";
+
+/** A signed-up user the contract can act as: a real auth user and JWT on Supabase. */
+export interface ContractUser {
+  userId: string;
+  accessToken: string;
+}
 
 /**
  * Behaviour every Store must share (SPEC "Risks": MemoryStore drifting from SupabaseStore).
@@ -8,7 +15,12 @@ import type { Store } from "./store.js";
  * suite writes starts with `tag`, and its clock is in 2099, so a live run never mixes with real data
  * or real spend; the live runner deletes the tagged rows afterwards.
  */
-export function storeContract(name: string, open: () => Promise<Store>, tag: string): void {
+export function storeContract(
+  name: string,
+  open: () => Promise<Store>,
+  tag: string,
+  newUser: () => Promise<ContractUser>,
+): void {
   const now = new Date("2099-01-10T09:00:00.000Z");
   const later = new Date("2099-01-10T10:00:00.000Z");
   let counter = 0;
@@ -229,6 +241,135 @@ export function storeContract(name: string, open: () => Promise<Store>, tag: str
       const ids = await store.activeCityIds();
       expect(Array.isArray(ids)).toBe(true);
       for (const id of ids) expect(typeof id).toBe("string");
+    });
+
+    const input: ProfileInput = {
+      displayName: "Contract Alex",
+      cityId: "athens",
+      formats: ["local", "online"],
+      interests: ["ai", "robotics"],
+      goals: "Win a robotics competition",
+      socialUrl: "https://github.com/contract",
+      showGoing: true,
+      digestFrequency: "weekly",
+    };
+
+    it("saves a profile once onboarded and keeps the first onboarding time", async () => {
+      const store = await open();
+      const { userId, accessToken } = await newUser();
+      const user = store.forUser(userId, accessToken);
+      expect(await user.getProfile()).toBeNull();
+      expect(await store.getProfile(userId)).toBeNull();
+
+      const saved = await user.saveProfile(input, "hash-1", now);
+      expect(saved).toEqual({
+        ...input,
+        id: userId,
+        profileHash: "hash-1",
+        onboardedAt: now.toISOString(),
+      });
+      const edited = await user.saveProfile({ ...input, goals: "Ship" }, "hash-2", later);
+      expect(edited).toMatchObject({ goals: "Ship", profileHash: "hash-2" });
+      expect(edited.onboardedAt).toBe(now.toISOString());
+      expect(await store.getProfile(userId)).toEqual(edited);
+      expect(await user.getProfile()).toEqual(edited);
+      expect(await store.onboardedUserIds()).toContain(userId);
+      expect(await store.activeCityIds()).toContain("athens");
+    });
+
+    it("lists ready events that haven't ended, without internals for users", async () => {
+      const store = await open();
+      const { userId, accessToken } = await newUser();
+      const ready = await store.insertIfNew(scouted(), now);
+      const ended = await store.insertIfNew(scouted(), now);
+      const pending = await store.insertIfNew(scouted(), now);
+      const undated = await store.insertIfNew(scouted(), now, { origin: "link", addedBy: null });
+      const tooFar = await store.insertIfNew(scouted(), now);
+      if (
+        ready === null ||
+        ended === null ||
+        pending === null ||
+        undated === null ||
+        tooFar === null
+      ) {
+        throw new Error("insert failed");
+      }
+      // Starts past the 180-day window.
+      await store.applyExtraction(
+        tooFar,
+        update({ startsAt: "2099-08-01T08:00:00.000Z", endsAt: "2099-08-02T08:00:00.000Z" }),
+        "ready",
+        now,
+      );
+      await store.applyExtraction(ready, update(), "ready", now);
+      await store.applyExtraction(
+        ended,
+        update({ startsAt: "2099-01-01T08:00:00.000Z", endsAt: "2099-01-02T08:00:00.000Z" }),
+        "ready",
+        now,
+      );
+      await store.applyExtraction(undated, update({ startsAt: null, endsAt: null }), "ready", now);
+
+      const ids = (await store.readyEvents(now)).map((event) => event.id);
+      expect(ids).toContain(ready);
+      expect(ids).toContain(undated);
+      expect(ids).not.toContain(ended);
+      expect(ids).not.toContain(pending);
+      expect(ids).not.toContain(tooFar);
+
+      const mine = await store.forUser(userId, accessToken).readyEvents(now);
+      const event = mine.find((candidate) => candidate.id === ready);
+      expect(event).toMatchObject({ title: "Contract Hack", status: "ready", city: "Athens" });
+      expect(event).not.toHaveProperty("addedBy");
+      expect(event).not.toHaveProperty("listingText");
+      expect(event).not.toHaveProperty("dedupeHash");
+      expect(mine.map((candidate) => candidate.id)).not.toContain(ended);
+    });
+
+    it("upserts scores per user and event", async () => {
+      const store = await open();
+      const { userId, accessToken } = await newUser();
+      const id = await store.insertIfNew(scouted(), now);
+      if (id === null) throw new Error("insert failed");
+      await store.applyExtraction(id, update(), "ready", now);
+      const heuristic = {
+        eventId: id,
+        score: 5,
+        reason: null,
+        model: "heuristic" as const,
+        profileHash: "hash-1",
+        scoredAt: now.toISOString(),
+      };
+      await store.saveScores(userId, [heuristic]);
+      const llm = { ...heuristic, score: 9, reason: "Robotics in Athens", model: "haiku" as const };
+      await store.saveScores(userId, [{ ...llm, scoredAt: later.toISOString() }]);
+      const expected = [{ ...llm, scoredAt: later.toISOString() }];
+      expect(await store.scoresFor(userId)).toEqual(expected);
+      expect(await store.forUser(userId, accessToken).scores()).toEqual(expected);
+      expect(await store.statusesFor(userId)).toEqual(new Map());
+    });
+
+    it("counts a user's LLM calls by purpose since a time", async () => {
+      const store = await open();
+      const { userId } = await newUser();
+      const call = {
+        runId: null,
+        userId,
+        purpose: "score" as const,
+        url: `lineup:score/${tag}`,
+        model: "claude-haiku-5-5",
+        outcome: "ok",
+        inputTokens: 1,
+        outputTokens: 1,
+        costUsd: 0,
+        at: now,
+      };
+      await store.recordLlmCall(call);
+      await store.recordLlmCall({ ...call, at: later });
+      await store.recordLlmCall({ ...call, purpose: "extract" });
+      expect(await store.llmCallsSince(userId, "score", now)).toBe(2);
+      expect(await store.llmCallsSince(userId, "score", later)).toBe(1);
+      expect(await store.llmCallsSince(userId, "extract", now)).toBe(1);
     });
   });
 }

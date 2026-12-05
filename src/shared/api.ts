@@ -1,0 +1,75 @@
+/**
+ * JSON shapes of the /api endpoints, shared by the SPA and the server (types only, no imports).
+ */
+
+export type Tier = "online" | "local" | "country" | "abroad";
+export type UserEventStatus = "saved" | "going" | "dismissed";
+
+export interface MeResponse {
+  user: { id: string; email: string | null; name: string | null };
+  /** Null until onboarding is saved. */
+  profile: {
+    displayName: string;
+    cityId: string | null;
+    formats: ("local" | "online" | "travel")[];
+    interests: string[];
+    goals: string;
+    socialUrl: string | null;
+    showGoing: boolean;
+    digestFrequency: "off" | "daily" | "weekly";
+    profileHash: string;
+    onboardedAt: string;
+  } | null;
+}
+
+export interface FeedEvent {
+  id: number;
+  title: string;
+  type: string;
+  organiser: string | null;
+  url: string;
+  registerUrl: string | null;
+  /** UTC ISO; show in `timezone`. */
+  startsAt: string | null;
+  endsAt: string | null;
+  timezone: string;
+  locationText: string;
+  city: string | null;
+  country: string | null;
+  isOnline: boolean;
+  accessType: "open" | "application" | "invite" | null;
+  applyDeadline: string | null;
+  resultsDate: string | null;
+  cost: string | null;
+  travelSupport: string | null;
+  prizes: string | null;
+  eligibility: string | null;
+  summary: string | null;
+  tags: string[];
+  unverifiedFields: string[];
+  tier: Tier;
+  score: number;
+  /** "Why it fits you"; null for a Quick match. */
+  reason: string | null;
+  /** llm: scored for the current profile; quick: heuristic until (or instead of) an LLM score. */
+  scoreSource: "llm" | "quick";
+  status: UserEventStatus | null;
+}
+
+export interface FeedResponse {
+  events: FeedEvent[];
+  /** Fire POST /api/score in the background, then refetch. */
+  scoringPending: boolean;
+}
+
+export interface ScoreResponse {
+  status: "scored" | "fresh" | "not_onboarded";
+  llmScored: number;
+  heuristic: number;
+}
+
+export interface ApiError {
+  error: string;
+  /** Field-level messages for form errors. */
+  fields?: Record<string, string>;
+}

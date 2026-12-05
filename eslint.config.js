@@ -25,6 +25,12 @@ export default tseslint.config(
     },
   },
   {
+    rules: {
+      // `const { secret, ...rest } = row` is how fields are dropped.
+      "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
+    },
+  },
+  {
     files: ["src/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks, "react-refresh": reactRefresh },
     rules: {

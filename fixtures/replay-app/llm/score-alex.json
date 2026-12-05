@@ -1,0 +1,28 @@
+{
+  "stop_reason": "end_turn",
+  "usage": { "input_tokens": 1240, "output_tokens": 210 },
+  "output": {
+    "scores": [
+      {
+        "event_id": 2,
+        "score": 8,
+        "reason": "A selective robotics competition in Athens with €10k prizes: right on your goal of winning one this year."
+      },
+      {
+        "event_id": 3,
+        "score": 6,
+        "reason": "Local AI talks and networking, useful but passive for a builder chasing competition wins."
+      },
+      {
+        "event_id": 1,
+        "score": 9,
+        "reason": "A 48-hour AI build sprint with $25k in prizes, online so you can join from Athens."
+      },
+      {
+        "event_id": 5,
+        "score": 3,
+        "reason": "Design systems talks, far from your AI and robotics interests."
+      }
+    ]
+  }
+}

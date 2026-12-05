@@ -43,8 +43,8 @@ export function Privacy() {
             Google.
           </li>
           <li>
-            Your profile: city, preferred formats, interests, goals, an optional social link, your
-            digest frequency and whether you appear in "Who's Going".
+            Your profile: display name, city, preferred formats, interests, goals, an optional
+            social link, your digest frequency and whether you appear in "Who's Going".
           </li>
           <li>What you do with events: saved, going and dismissed, and links you add.</li>
           <li>

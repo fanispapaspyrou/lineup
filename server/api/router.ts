@@ -1,3 +1,22 @@
+import {
+  getFeed,
+  getMe,
+  httpErrorResponse,
+  json,
+  postScore,
+  putMe,
+  replayAuth,
+  replayLlmCalls,
+} from "./handlers.js";
+import {
+  createLiveServices,
+  createReplayServices,
+  lazyServices,
+  type Services,
+} from "./services.js";
+
+export { json };
+
 /**
  * Framework-free API router: Web Request in, Web Response out (SPEC "Architecture decisions").
  * Vercel runs it from api/[...route].ts; dev and E2E mount it as Vite middleware (vite-plugin.ts).
@@ -8,6 +27,8 @@ export type Mode = "live" | "replay";
 export interface ApiContext {
   /** replay = offline fakes for every external service (E2E, offline dev). */
   mode: Mode;
+  /** Built on first use, once per process. */
+  services: () => Promise<Services>;
 }
 
 type Params = Record<string, string>;
@@ -18,13 +39,6 @@ interface Route {
   /** Path segments after /api; ":name" captures a segment. */
   segments: string[];
   handler: Handler;
-}
-
-export function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-  });
 }
 
 const routes: Route[] = [];
@@ -58,9 +72,49 @@ function match(segments: string[], pathSegments: string[]): Params | null {
 }
 
 route("GET", "/health", (_request, ctx) => json({ ok: true, mode: ctx.mode }));
+route("GET", "/me", async (request, ctx) => getMe(request, await ctx.services()));
+route("PUT", "/me", async (request, ctx) => putMe(request, await ctx.services()));
+route("POST", "/score", async (request, ctx) => postScore(request, await ctx.services()));
+route("GET", "/feed", async (request, ctx) => getFeed(request, await ctx.services()));
+
+// Replay-only test endpoints: 404 in live mode, before any service is built.
+function replayOnly(handler: Handler): Handler {
+  return (request, ctx, params) =>
+    ctx.mode === "replay" ? handler(request, ctx, params) : json({ error: "not_found" }, 404);
+}
+route(
+  "POST",
+  "/__test/auth/signup",
+  replayOnly(async (request, ctx) => replayAuth(request, await ctx.services(), "signup")),
+);
+route(
+  "POST",
+  "/__test/auth/signin",
+  replayOnly(async (request, ctx) => replayAuth(request, await ctx.services(), "signin")),
+);
+route(
+  "GET",
+  "/__test/llm-calls",
+  replayOnly(async (_request, ctx) => replayLlmCalls(await ctx.services())),
+);
 
 export function modeFromEnv(env: Record<string, string | undefined>): Mode {
   return env.LINEUP_MODE === "replay" ? "replay" : "live";
+}
+
+const cachedServices = new Map<Mode, () => Promise<Services>>();
+
+/** The context for this process: one set of services per mode, built on first use. */
+export function contextFromEnv(env: NodeJS.ProcessEnv): ApiContext {
+  const mode = modeFromEnv(env);
+  let services = cachedServices.get(mode);
+  if (services === undefined) {
+    services = lazyServices(() =>
+      mode === "replay" ? createReplayServices() : createLiveServices(env),
+    );
+    cachedServices.set(mode, services);
+  }
+  return { mode, services };
 }
 
 export async function handleApi(request: Request, ctx: ApiContext): Promise<Response> {
@@ -78,6 +132,8 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
     try {
       return await candidate.handler(request, ctx, params);
     } catch (error) {
+      const handled = httpErrorResponse(error);
+      if (handled !== null) return handled;
       console.error(`api ${request.method} ${url.pathname}:`, error);
       return json({ error: "internal" }, 500);
     }

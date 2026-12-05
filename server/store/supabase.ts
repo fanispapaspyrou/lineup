@@ -8,17 +8,42 @@ import type {
   ScoutedEvent,
   StoredEvent,
 } from "../pipeline/types.js";
-import type {
-  CachedExtraction,
-  InsertOptions,
-  LlmCallRecord,
-  RunStats,
-  SourceHealth,
-  Store,
+import {
+  DIGEST_FREQUENCIES,
+  FORMATS,
+  type Profile,
+  type ProfileInput,
+} from "../../src/shared/profile.js";
+import {
+  HORIZON_DAYS,
+  type CachedExtraction,
+  type InsertOptions,
+  type LlmCallRecord,
+  type LlmPurpose,
+  type PublicEvent,
+  type RunStats,
+  type SourceHealth,
+  type Store,
+  type UserEventStatus,
+  type UserScore,
+  type UserStore,
 } from "./store.js";
 
 type Client = SupabaseClient<Database>;
 type EventRow = Database["public"]["Tables"]["events"]["Row"];
+type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+type ScoreRow = Database["public"]["Tables"]["user_event_scores"]["Row"];
+
+/** The events columns granted to signed-in users (migration 20261205150000). */
+const PUBLIC_EVENT_COLUMNS =
+  "id, source, source_id, canonical_url, title, organiser, type, starts_at, ends_at, timezone, " +
+  "location_text, city, country, is_online, scouted_city_id, access_type, register_url, " +
+  "register_steps, apply_deadline, results_date, cost, travel_support, prizes, eligibility, " +
+  "summary, tags, unverified_fields, status, origin";
+type PublicEventRow = Omit<
+  EventRow,
+  "added_by" | "listing_text" | "dedupe_hash" | "extract_attempts" | "first_seen_at" | "updated_at"
+>;
 
 const statusSchema = z.enum([
   "pending_extraction",
@@ -37,14 +62,21 @@ function iso(value: string | null): string | null {
 
 function toStoredEvent(row: EventRow): StoredEvent {
   return {
+    ...toPublicEvent(row),
+    addedBy: row.added_by,
+    dedupeHash: row.dedupe_hash,
+    ...(row.listing_text === null ? {} : { listingText: row.listing_text }),
+  };
+}
+
+function toPublicEvent(row: PublicEventRow): PublicEvent {
+  return {
     id: row.id,
     status: statusSchema.parse(row.status),
     origin: originSchema.parse(row.origin),
-    addedBy: row.added_by,
     source: row.source,
     sourceId: row.source_id,
     canonicalUrl: row.canonical_url,
-    dedupeHash: row.dedupe_hash,
     title: row.title,
     organiser: row.organiser,
     type: eventTypeSchema.parse(row.type),
@@ -59,7 +91,6 @@ function toStoredEvent(row: EventRow): StoredEvent {
     prizes: row.prizes,
     tags: row.tags,
     unverifiedFields: row.unverified_fields,
-    ...(row.listing_text === null ? {} : { listingText: row.listing_text }),
     city: row.city,
     country: row.country,
     registerSteps: row.register_steps,
@@ -90,28 +121,108 @@ function checkData<T>(operation: string, result: Result<T>): NonNullable<T> {
   return data;
 }
 
+const profileFields = z.object({
+  formats: z.array(z.enum(FORMATS)),
+  digest_frequency: z.enum(DIGEST_FREQUENCIES),
+});
+
+/** Null until onboarding has been saved (no hash or onboarding time yet). */
+function toProfile(row: ProfileRow): Profile | null {
+  if (row.profile_hash === null || row.onboarded_at === null) return null;
+  const parsed = profileFields.parse(row);
+  return {
+    id: row.id,
+    displayName: row.display_name ?? "",
+    cityId: row.city_id,
+    formats: parsed.formats,
+    interests: row.interests,
+    goals: row.goals ?? "",
+    socialUrl: row.social_url,
+    showGoing: row.show_going,
+    digestFrequency: parsed.digest_frequency,
+    profileHash: row.profile_hash,
+    onboardedAt: new Date(row.onboarded_at).toISOString(),
+  };
+}
+
+const scoreModelSchema = z.enum(["haiku", "heuristic"]);
+const userStatusSchema = z.enum(["saved", "going", "dismissed"]);
+
+function toUserScore(row: ScoreRow): UserScore {
+  return {
+    eventId: row.event_id,
+    score: row.score,
+    reason: row.reason,
+    model: scoreModelSchema.parse(row.model),
+    profileHash: row.profile_hash,
+    scoredAt: new Date(row.scored_at).toISOString(),
+  };
+}
+
 /**
- * Production Store over Supabase Postgres with the service-role key (ingestion, scoring, digests).
- * User-scoped reads will use a JWT-scoped client so RLS applies (M2).
+ * Ready events in the feed window: not ended (end, else start, still ahead, or undated) and
+ * starting within HORIZON_DAYS. PostgREST's `or` takes one flat list, so this is the expanded form.
+ */
+function windowFilter(now: Date): string {
+  const at = now.toISOString();
+  const horizon = new Date(now.getTime() + HORIZON_DAYS * 86_400_000).toISOString();
+  return [
+    `and(ends_at.gte.${at},starts_at.is.null)`,
+    `and(ends_at.gte.${at},starts_at.lte.${horizon})`,
+    `and(ends_at.is.null,starts_at.gte.${at},starts_at.lte.${horizon})`,
+    `and(ends_at.is.null,starts_at.is.null)`,
+  ].join(",");
+}
+
+/** PostgREST returns at most max_rows (1000) per request, so the feed reads in pages. */
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 10;
+
+async function readAllPages<T>(
+  operation: string,
+  page: (from: number, to: number) => PromiseLike<Result<T[] | null>>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let index = 0; index < MAX_PAGES; index++) {
+    const from = index * PAGE_SIZE;
+    const batch = checkData(operation, await page(from, from + PAGE_SIZE - 1));
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+function env(source: NodeJS.ProcessEnv, ...names: string[]): string {
+  for (const name of names) {
+    const value = source[name];
+    if (value !== undefined && value !== "") return value;
+  }
+  throw new Error(`missing ${names.join(" (or ")}${names.length > 1 ? ")" : ""}`);
+}
+
+const NO_SESSION = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
+
+/**
+ * Production Store over Supabase Postgres. The Store methods use the service-role key (ingestion,
+ * scoring, digests); forUser builds a client from the user's JWT, so RLS applies to user reads.
  */
 export class SupabaseStore implements Store {
   private readonly db: Client;
+  private readonly url: string;
+  /** Only the API needs it (forUser); the scout CLI runs without. */
+  private readonly anonKey: string | null;
 
-  constructor(db: Client) {
+  constructor(db: Client, url: string, anonKey: string | null) {
     this.db = db;
+    this.url = url;
+    this.anonKey = anonKey;
   }
 
-  static fromEnv(env: NodeJS.ProcessEnv): SupabaseStore {
-    const url = env.SUPABASE_URL ?? env.VITE_SUPABASE_URL;
-    const key = env.SUPABASE_SERVICE_ROLE_KEY;
-    if (url === undefined || url === "")
-      throw new Error("missing SUPABASE_URL (or VITE_SUPABASE_URL)");
-    if (key === undefined || key === "") throw new Error("missing SUPABASE_SERVICE_ROLE_KEY");
-    return new SupabaseStore(
-      createClient<Database>(url, key, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      }),
-    );
+  static fromEnv(source: NodeJS.ProcessEnv): SupabaseStore {
+    const url = env(source, "SUPABASE_URL", "VITE_SUPABASE_URL");
+    const key = env(source, "SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = source.SUPABASE_ANON_KEY ?? source.VITE_SUPABASE_ANON_KEY ?? "";
+    return new SupabaseStore(createClient<Database>(url, key, { auth: NO_SESSION }), url, anonKey);
   }
 
   async insertIfNew(
@@ -378,5 +489,170 @@ export class SupabaseStore implements Store {
   async activeCityIds(): Promise<string[]> {
     const data = check("active cities", await this.db.rpc("active_city_ids"));
     return z.array(z.string()).parse(data);
+  }
+
+  forUser(userId: string, accessToken: string): UserStore {
+    if (this.anonKey === null)
+      throw new Error("missing SUPABASE_ANON_KEY (or VITE_SUPABASE_ANON_KEY)");
+    const db = createClient<Database>(this.url, this.anonKey, {
+      auth: NO_SESSION,
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    });
+    return new SupabaseUserStore(db, userId);
+  }
+
+  async getProfile(userId: string): Promise<Profile | null> {
+    const row = check(
+      "get profile",
+      await this.db.from("profiles").select("*").eq("id", userId).maybeSingle(),
+    );
+    return row === null ? null : toProfile(row);
+  }
+
+  async onboardedUserIds(): Promise<string[]> {
+    const rows = checkData(
+      "onboarded users",
+      await this.db.from("profiles").select("id").not("onboarded_at", "is", null),
+    );
+    return rows.map((row) => row.id);
+  }
+
+  async readyEvents(now: Date): Promise<StoredEvent[]> {
+    const rows = await readAllPages("ready events", (from, to) =>
+      this.db
+        .from("events")
+        .select("*")
+        .eq("status", "ready")
+        .or(windowFilter(now))
+        .order("id")
+        .range(from, to),
+    );
+    return rows.map(toStoredEvent);
+  }
+
+  async scoresFor(userId: string): Promise<UserScore[]> {
+    return readScores(this.db, userId);
+  }
+
+  async statusesFor(userId: string): Promise<Map<number, UserEventStatus>> {
+    return readStatuses(this.db, userId);
+  }
+
+  async saveScores(userId: string, scores: readonly UserScore[]): Promise<void> {
+    if (scores.length === 0) return;
+    check(
+      "save scores",
+      await this.db.from("user_event_scores").upsert(
+        scores.map((score) => ({
+          user_id: userId,
+          event_id: score.eventId,
+          score: score.score,
+          reason: score.reason,
+          model: score.model,
+          profile_hash: score.profileHash,
+          scored_at: score.scoredAt,
+        })),
+      ),
+    );
+  }
+
+  async llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number> {
+    const result = await this.db
+      .from("llm_calls")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("purpose", purpose)
+      .gte("at", since.toISOString());
+    check("count llm calls", result);
+    return result.count ?? 0;
+  }
+}
+
+async function readScores(db: Client, userId: string): Promise<UserScore[]> {
+  const rows = checkData(
+    "read scores",
+    await db.from("user_event_scores").select("*").eq("user_id", userId),
+  );
+  return rows.map(toUserScore);
+}
+
+async function readStatuses(db: Client, userId: string): Promise<Map<number, UserEventStatus>> {
+  const rows = checkData(
+    "read statuses",
+    await db.from("user_event_status").select("event_id, status").eq("user_id", userId),
+  );
+  return new Map(rows.map((row) => [row.event_id, userStatusSchema.parse(row.status)]));
+}
+
+/** One user's reads and writes through a client carrying their JWT: RLS enforces ownership. */
+class SupabaseUserStore implements UserStore {
+  readonly userId: string;
+  private readonly db: Client;
+
+  constructor(db: Client, userId: string) {
+    this.db = db;
+    this.userId = userId;
+  }
+
+  async getProfile(): Promise<Profile | null> {
+    const row = check(
+      "get own profile",
+      await this.db.from("profiles").select("*").eq("id", this.userId).maybeSingle(),
+    );
+    return row === null ? null : toProfile(row);
+  }
+
+  async saveProfile(input: ProfileInput, profileHash: string, now: Date): Promise<Profile> {
+    const existing = check(
+      "read onboarding time",
+      await this.db.from("profiles").select("onboarded_at").eq("id", this.userId).maybeSingle(),
+    );
+    const at = now.toISOString();
+    const row = checkData(
+      "save profile",
+      await this.db
+        .from("profiles")
+        .upsert({
+          id: this.userId,
+          display_name: input.displayName,
+          city_id: input.cityId,
+          formats: input.formats,
+          interests: input.interests,
+          goals: input.goals,
+          social_url: input.socialUrl,
+          show_going: input.showGoing,
+          digest_frequency: input.digestFrequency,
+          profile_hash: profileHash,
+          onboarded_at: existing?.onboarded_at ?? at,
+          updated_at: at,
+        })
+        .select("*")
+        .single(),
+    );
+    const profile = toProfile(row);
+    if (profile === null) throw new Error("save profile: row is not onboarded");
+    return profile;
+  }
+
+  async readyEvents(now: Date): Promise<PublicEvent[]> {
+    const rows = await readAllPages("ready events (user)", (from, to) =>
+      this.db
+        .from("events")
+        .select(PUBLIC_EVENT_COLUMNS)
+        .eq("status", "ready")
+        .or(windowFilter(now))
+        .order("id")
+        .range(from, to)
+        .overrideTypes<PublicEventRow[], { merge: false }>(),
+    );
+    return rows.map(toPublicEvent);
+  }
+
+  scores(): Promise<UserScore[]> {
+    return readScores(this.db, this.userId);
+  }
+
+  statuses(): Promise<Map<number, UserEventStatus>> {
+    return readStatuses(this.db, this.userId);
   }
 }
