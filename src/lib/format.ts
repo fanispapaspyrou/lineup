@@ -25,3 +25,15 @@ export function formatDay(iso: string, timezone: string): string {
     year: "numeric",
   }).format(new Date(iso));
 }
+
+/** Where the event happens, for the card's meta line. */
+export function formatPlace(event: {
+  isOnline: boolean;
+  city: string | null;
+  country: string | null;
+  locationText: string;
+}): string {
+  if (event.isOnline) return "Online";
+  const cityCountry = [event.city, event.country].filter((part) => part !== null).join(", ");
+  return cityCountry === "" ? event.locationText : cityCountry;
+}

@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import type { FeedEvent } from "../shared/api.ts";
+import { buildIcs, icsFileName } from "./ics.ts";
+
+const base: FeedEvent = {
+  id: 42,
+  title: "Athens Autonomous Robotics Competition",
+  type: "competition",
+  organiser: "Athena Robotics Lab",
+  url: "https://example.test/events/athens-robotics-competition",
+  registerUrl: null,
+  startsAt: "2027-02-20T07:00:00.000Z",
+  endsAt: "2027-02-21T16:00:00.000Z",
+  timezone: "Europe/Athens",
+  locationText: "Athens, Greece",
+  city: "Athens",
+  country: "Greece",
+  isOnline: false,
+  accessType: "application",
+  applyDeadline: null,
+  resultsDate: null,
+  cost: null,
+  travelSupport: null,
+  prizes: null,
+  eligibility: null,
+  summary: "Build robots; win things.",
+  tags: [],
+  unverifiedFields: [],
+  tier: "local",
+  score: 8,
+  reason: null,
+  scoreSource: "llm",
+  status: null,
+};
+
+const now = new Date("2026-12-05T10:00:00.000Z");
+
+describe("buildIcs", () => {
+  it("writes one UTC event with escaped text and CRLF lines", () => {
+    const ics = buildIcs(base, now);
+    expect(ics).not.toBeNull();
+    const lines = (ics ?? "").split("\r\n");
+    expect(lines).toContain("DTSTART:20270220T070000Z");
+    expect(lines).toContain("DTEND:20270221T160000Z");
+    expect(lines).toContain("DTSTAMP:20261205T100000Z");
+    expect(lines).toContain("SUMMARY:Athens Autonomous Robotics Competition");
+    expect(lines).toContain("LOCATION:Athens\\, Greece");
+    expect(lines).toContain("UID:event-42@meetlineup.app");
+    expect(ics).toContain("DESCRIPTION:Build robots\\; win things.\\n\\nhttps://example.test/");
+    expect(ics?.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("gives an event without an end (or a bad one) two hours", () => {
+    for (const endsAt of [null, "2027-02-20T06:00:00.000Z"]) {
+      expect(buildIcs({ ...base, endsAt }, now)).toContain("DTEND:20270220T090000Z");
+    }
+  });
+
+  it("exports date-only listings as all-day events with an exclusive end", () => {
+    // normalize.ts stores 20–21 Mar (Athens) as 00:00 to 23:59:59 local with "time" unverified.
+    const dateOnly = {
+      ...base,
+      startsAt: "2027-03-19T22:00:00.000Z",
+      endsAt: "2027-03-21T21:59:59.000Z",
+      unverifiedFields: ["time"],
+    };
+    const lines = (buildIcs(dateOnly, now) ?? "").split("\r\n");
+    expect(lines).toContain("DTSTART;VALUE=DATE:20270320");
+    expect(lines).toContain("DTEND;VALUE=DATE:20270322");
+    const oneDay = buildIcs({ ...dateOnly, endsAt: null }, now) ?? "";
+    expect(oneDay).toContain("DTEND;VALUE=DATE:20270321");
+    // A known start time with an unverified end stays a timed event.
+    const timed = buildIcs({ ...dateOnly, startsAt: "2027-03-20T07:00:00.000Z" }, now) ?? "";
+    expect(timed).toContain("DTSTART:20270320T070000Z");
+  });
+
+  it("escapes every kind of line break", () => {
+    const ics = buildIcs({ ...base, title: "One\rTwo\r\nThree\nFour" }, now) ?? "";
+    expect(ics).toContain("SUMMARY:One\\nTwo\\nThree\\nFour");
+    expect(ics.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
+  });
+
+  it("returns null without a start date", () => {
+    expect(buildIcs({ ...base, startsAt: null }, now)).toBeNull();
+  });
+
+  it("folds long lines at 75 octets without splitting characters", () => {
+    const ics = buildIcs({ ...base, summary: "Ρομποτική ".repeat(30) }, now) ?? "";
+    const encoder = new TextEncoder();
+    for (const line of ics.split("\r\n"))
+      expect(encoder.encode(line).length).toBeLessThanOrEqual(75);
+    const unfolded = ics.replace(/\r\n /g, "");
+    expect(unfolded).toContain("Ρομποτική Ρομποτική");
+  });
+});
+
+describe("icsFileName", () => {
+  it("slugs the title", () => {
+    expect(icsFileName(base)).toBe("athens-autonomous-robotics-competition.ics");
+    expect(icsFileName({ ...base, title: "!!!" })).toBe("event.ics");
+  });
+});

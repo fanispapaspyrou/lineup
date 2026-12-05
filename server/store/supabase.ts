@@ -655,4 +655,39 @@ class SupabaseUserStore implements UserStore {
   statuses(): Promise<Map<number, UserEventStatus>> {
     return readStatuses(this.db, this.userId);
   }
+
+  async setStatus(eventId: number, status: UserEventStatus | null, now: Date): Promise<boolean> {
+    // RLS on events lets the user see ready events only.
+    const visible = check(
+      "find event for status",
+      await this.db
+        .from("events")
+        .select("id")
+        .eq("id", eventId)
+        .eq("status", "ready")
+        .maybeSingle(),
+    );
+    if (visible === null) return false;
+    if (status === null) {
+      check(
+        "clear status",
+        await this.db
+          .from("user_event_status")
+          .delete()
+          .eq("user_id", this.userId)
+          .eq("event_id", eventId),
+      );
+    } else {
+      check(
+        "set status",
+        await this.db.from("user_event_status").upsert({
+          user_id: this.userId,
+          event_id: eventId,
+          status,
+          updated_at: now.toISOString(),
+        }),
+      );
+    }
+    return true;
+  }
 }

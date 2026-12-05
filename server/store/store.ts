@@ -91,6 +91,11 @@ export interface UserStore {
   readyEvents(now: Date): Promise<PublicEvent[]>;
   scores(): Promise<UserScore[]>;
   statuses(): Promise<Map<number, UserEventStatus>>;
+  /**
+   * Sets (or with null clears) this user's Save / Going / Dismiss on a ready event. False when the
+   * event isn't one the user can see.
+   */
+  setStatus(eventId: number, status: UserEventStatus | null, now: Date): Promise<boolean>;
 }
 
 /**

@@ -109,6 +109,50 @@ describe("API in replay mode", () => {
     ]);
   });
 
+  it("saves, filters and clears Save / Going / Dismiss (SPEC E2E step 8)", async () => {
+    const ctx = replayContext();
+    const token = await signUp(ctx, "alex@example.test");
+    await call(ctx, "PUT", "/me", { token, body: alex });
+    const feed = (await call(ctx, "GET", "/feed", { token })).body as FeedResponse;
+    const design = feed.events.find((event) => event.title.startsWith("Product Design"));
+    const robotics = feed.events.find((event) => event.title.startsWith("Athens Autonomous"));
+    if (design === undefined || robotics === undefined) throw new Error("seed changed");
+
+    const path = (id: number) => `/events/${String(id)}/status`;
+    expect(
+      (await call(ctx, "POST", path(design.id), { token, body: { status: "dismissed" } })).body,
+    ).toEqual({ eventId: design.id, status: "dismissed" });
+    await call(ctx, "POST", path(robotics.id), { token, body: { status: "going" } });
+
+    const all = await call(ctx, "GET", "/feed", { token });
+    expect(titles(all.body)).not.toContain(design.title);
+    expect(titles((await call(ctx, "GET", "/feed?view=dismissed", { token })).body)).toEqual([
+      design.title,
+    ]);
+    const going = (await call(ctx, "GET", "/feed?view=going", { token })).body as FeedResponse;
+    expect(going.events.map((event) => [event.title, event.status])).toEqual([
+      [robotics.title, "going"],
+    ]);
+
+    await call(ctx, "POST", path(design.id), { token, body: { status: null } });
+    expect(titles((await call(ctx, "GET", "/feed", { token })).body)).toContain(design.title);
+
+    expect(
+      (await call(ctx, "POST", path(design.id), { token, body: { status: "maybe" } })).status,
+    ).toBe(400);
+    expect(
+      (await call(ctx, "POST", "/events/999999/status", { token, body: { status: "saved" } }))
+        .status,
+    ).toBe(404);
+    expect(
+      (await call(ctx, "POST", "/events/abc/status", { token, body: { status: "saved" } })).status,
+    ).toBe(404);
+    expect(
+      (await call(ctx, "POST", path(design.id), { token: "forged", body: { status: "saved" } }))
+        .status,
+    ).toBe(401);
+  });
+
   it("validates the profile", async () => {
     const ctx = replayContext();
     const token = await signUp(ctx, "sam@example.test");

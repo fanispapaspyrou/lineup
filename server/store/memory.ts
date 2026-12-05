@@ -289,6 +289,17 @@ export class MemoryStore implements Store {
     return Promise.resolve(new Map(this.statuses.get(userId)));
   }
 
+  /** UserStore.setStatus for one user; only ready events, as RLS allows in Supabase. */
+  setStatusFor(userId: string, eventId: number, status: UserEventStatus | null): boolean {
+    const row = this.events.find(({ event }) => event.id === eventId);
+    if (row?.event.status !== "ready") return false;
+    const mine = this.statuses.get(userId) ?? new Map<number, UserEventStatus>();
+    if (status === null) mine.delete(eventId);
+    else mine.set(eventId, status);
+    this.statuses.set(userId, mine);
+    return true;
+  }
+
   saveScores(userId: string, scores: readonly UserScore[]): Promise<void> {
     const mine = this.scores.get(userId) ?? new Map<number, UserScore>();
     for (const score of scores) mine.set(score.eventId, { ...score });
@@ -339,5 +350,9 @@ class MemoryUserStore implements UserStore {
 
   statuses(): Promise<Map<number, UserEventStatus>> {
     return this.store.statusesFor(this.userId);
+  }
+
+  setStatus(eventId: number, status: UserEventStatus | null): Promise<boolean> {
+    return Promise.resolve(this.store.setStatusFor(this.userId, eventId, status));
   }
 }
