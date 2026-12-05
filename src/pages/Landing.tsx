@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { InstallApp } from "../components/InstallApp.tsx";
 import { buttonBase, Wordmark } from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
 
@@ -139,12 +140,17 @@ export function Landing() {
                   Hackathons, conferences, meetups and competitions, scouted every morning and
                   scored 0 to 10 for you, with the reason why.
                 </p>
-                <Link
-                  to={primary.to}
-                  className={`${buttonBase} bg-ink px-8 text-paper hover:bg-ink-soft`}
-                >
-                  {primary.label}
-                </Link>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    to={primary.to}
+                    className={`${buttonBase} bg-ink px-8 text-paper hover:bg-ink-soft`}
+                  >
+                    {primary.label}
+                  </Link>
+                  <InstallApp
+                    className={`${buttonBase} border-2 border-ink text-ink hover:bg-ink/10`}
+                  />
+                </div>
               </div>
               <SampleBill />
             </div>

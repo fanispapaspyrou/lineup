@@ -1,3 +1,4 @@
+import { InstallApp } from "../components/InstallApp.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { AddByLink } from "../components/AddByLink.tsx";
@@ -345,6 +346,7 @@ export function AppHome() {
   return (
     <div className="min-h-dvh">
       <Masthead to="/app">
+        <InstallApp className={mastLinkClass} />
         <Link to="/onboarding" className={mastLinkClass}>
           Profile
         </Link>

@@ -1,3 +1,5 @@
+// First: Chrome's one-shot install event can fire before React mounts.
+import "./lib/install.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";

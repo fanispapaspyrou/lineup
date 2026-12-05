@@ -35,7 +35,7 @@ export function Masthead({ to = "/", children }: { to?: string; children?: React
 
 /** A link or button in the masthead. */
 export const mastLinkClass =
-  "inline-flex min-h-11 items-center rounded-control px-3 font-medium text-paper transition-colors duration-150 hover:bg-ink-soft";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2.5 font-medium text-paper transition-colors duration-150 hover:bg-ink-soft sm:px-3";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost" | "accent";
