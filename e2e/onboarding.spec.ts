@@ -79,3 +79,29 @@ test("a returning user signs in straight to their lineup", async ({ page }) => {
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { name: "Your lineup" })).toBeVisible();
 });
+
+test("edits the profile from the feed and saves without changes", async ({ page }) => {
+  await onboardAlex(page, `alex+edit${String(Date.now())}@example.test`);
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
+  await expect(page.getByLabel("Your goal", { exact: true })).toHaveValue(
+    "Win a robotics competition this year",
+  );
+  await expect(page.getByRole("button", { name: "robotics", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Saving the untouched form must succeed (it used to send server-only fields and fail).
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+
+  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByLabel("Your goal", { exact: true }).fill("Ship a robot this spring");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByLabel("Your goal", { exact: true })).toHaveValue(
+    "Ship a robot this spring",
+  );
+});
