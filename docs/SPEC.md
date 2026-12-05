@@ -1,0 +1,206 @@
+# Lineup — Spec
+
+## Goal
+
+An installable PWA for ambitious tech people (students, builders, founders, engineers) who don't want to miss high-signal hackathons, conferences, meetups and competitions. Lineup scouts curated sources daily, extracts **verified** facts once per event, then scores every event 0–10 **for each user** with a one-line "Why this fits you". It is a personalized lineup with Save / Going / Dismiss, calendar export, add-by-link, email digests and an opt-in "Who's Going".
+
+**Mode:** hackathon sprint, solo. Hard deadline **Monday 2026-12-07, 12:00 (Athens)**. Live demo at a meetup Monday evening. Demo devices: a phone (390×844, primary) and a laptop projector (1440×900).
+
+## Users
+
+- **Primary:** students, builders, founders and engineers who want a few strong events and not a firehose. They sign up in under 30 seconds and come back via digest emails.
+- **Demo audience:** meetup attendees signing up live on their phones. So sign-up must not depend on sending email.
+
+## Core flow (the one that must work)
+
+Landing → Sign up (Google or email+password) → 30-second onboarding (city, formats, interests, goals, optional social link, Who's Going opt-in) → **feed visible at once in heuristic order, LLM scores filled in within ~4 s** → act on events (Save / Going / Dismiss / Add to calendar) → paste a link to add an event → receive a digest of 8+/10 matches.
+
+## In scope (Monday MVP)
+
+1. **Auth + onboarding.** Supabase Auth with Google OAuth and email/password (email confirmation **off**, so nothing is rate-limited at the demo). The Google OAuth consent screen is published **without a custom logo**: for basic `openid/email/profile` scopes that goes live instantly, while uploading a logo triggers Google's manual verification (days). Onboarding is one screen with these fields:
+   - city, from a curated list plus "Other / anywhere";
+   - formats, as three toggles: in person nearby / online / willing to travel;
+   - interests, as chips plus free text;
+   - goals, 1–2 sentences, ≤ 280 chars;
+   - an optional social link (LinkedIn / X / GitHub / site);
+   - "Show me in Who's Going" (default **off**);
+   - digest frequency (default weekly).
+
+   All of it is editable later in Settings.
+
+2. **Global ingestion pipeline** ported from `events_agent` and run by a CLI (`npm run scout`) from a GitHub Actions cron. It runs **once for everyone** (see "Ingestion").
+3. **Personalized feed:**
+   - each event card shows:
+     - score 0–10 and "Why it fits you";
+     - title, type, organiser, dates in the event's timezone, place/online;
+     - access type (Open / Application required / Invite) with the application deadline and results date;
+     - prizes and travel support when known;
+     - ⚠ unverified fields.
+   - filters: type, format (online / local / travel), "8+ only", Saved, Going, Dismissed.
+   - actions: Save / Going / Dismiss, plus 1-click **client-side `.ics`** "Add to calendar" on every card.
+4. **Add event by link:** paste a URL → canonicalize → cache hit returns the stored event, otherwise fetch (Firecrawl fallback) + extract → score for this user → card appears at the top of the feed, marked "Added by you".
+5. **Email digests via Resend:** events scored ≥ 8 that the user hasn't seen in a digest, sent daily or weekly (Mondays) or off. A **"Send digest now"** button in Settings for the demo. One-click unsubscribe link.
+6. **Who's Going (opt-in):** a card shows "N going" plus a list of display name + social link for users who marked Going **and** opted in. Visible to signed-in users only. No chat.
+7. **Installable PWA:** manifest, icons (192/512/maskable), service worker caching the app shell (network-first for `/api`), mobile-first UI, iOS add-to-home-screen meta. Clean landing page.
+
+## Out of scope (Monday)
+
+Telegram/Discord bots; in-app chat; AI chatbot for adding events (URL input only); Web Push (incl. iOS); Google Calendar OAuth sync; auto-registering; billing; reminders/status machine beyond Save/Going/Dismiss (the `events_agent` applied → accepted/rejected flow is not ported); magic links; admin UI; geocoding arbitrary cities; Eventbrite/Meetup sources.
+
+## Architecture decisions
+
+- **One repo, TypeScript everywhere (Node ≥ 24 for Vercel):** the SPA, API and ingestion CLI share types and the ported pipeline code.
+- **Front end: React + Vite + Tailwind** (GSAP only if a motion need appears): fastest path to a polished mobile-first PWA.
+- **API: one Vercel catch-all function (`api/[...route].ts`) → a framework-free router of Web `Request → Response` handlers** (`server/api/`). In dev and E2E the same router is mounted as Vite middleware, so there's no `vercel dev` (CLI not installed) and only one cold start. It also stays far under Hobby's function count limit. `vercel.json` sets `"functions": {"api/[...route].ts": {"maxDuration": 60}}` explicitly; without it Hobby's 10 s default kills add-by-link.
+- **Supabase Postgres + Auth + RLS:** the browser uses supabase-js **for auth only**. All data goes through `/api`. User-scoped queries run with a Supabase client built from the **user's JWT**, so RLS enforces ownership. The service-role key is used only by ingestion, scoring and digests.
+- **`Store` interface with two implementations:** `SupabaseStore` (prod) and `MemoryStore` (E2E/offline dev, seeded from fixtures). Docker isn't installed, so there's no local Supabase. A manual `npm run smoke:live` script exercises the real Supabase store.
+- **Every external call behind an interface with a fake** (as in `events_agent`): `Http`, `LlmClient`, `Scraper`, `Mailer`, `Auth`. `LINEUP_MODE=replay` wires the fakes, giving deterministic offline runs with no scrapers, Resend or paid LLM calls.
+- **Ingestion is global, scoring is per user:** facts are extracted once per URL and cached forever in `extractions`. Per-user scoring reads only the compact structured event card (~120 tokens), never the page.
+- **Claude Haiku 5.5 (`claude-haiku-5-5`) with structured outputs for both extraction and scoring.** Sonnet 5.5 escalation is kept for extraction but triggered **only by weak critical fields** (dates, access, deadline), at most 10 per run, since there is no per-user score at ingestion.
+- **Rules first, LLM second, evidence required:** port `filter.ts` (with a global tech keyword list instead of personal keywords), evidence validation and date-quote checks from `extract.ts` unchanged in spirit. Anything unclear is shown as unverified, never guessed.
+- **Curated cities (`src/shared/cities.ts`, ~8 entries: Athens, London, Berlin, Paris, Amsterdam, Lisbon, New York, San Francisco)** with lat/lng, country, IANA zone and aliases. `luma-nearby` runs only for cities that have ≥ 1 user (Athens always). This replaces `criteria.home` for tiering and for zoning date-only listings.
+- **Location tier computed per user at scoring time:** `online` / `local` (event city or nearest scouted city = user's city) / `country` / `abroad`, using the ported `normalize.ts` logic with the user's city as "home".
+- **GitHub Actions cron** (daily 05:17 UTC + backup 15:47 UTC, `concurrency: scout`): ingest → score new events for all onboarded users → send due digests. Free, and the same pattern as `events_agent`.
+- **Resend for email; Google OAuth + email/password for auth:** email sending is never on the sign-up path.
+- **No Telegram, no Worker, no Turso:** the bot, webhook, reminders and libSQL store are not ported.
+
+## Ingestion (global, cron/CLI)
+
+1. **Fetch** from the ported adapters: `devpost`, `mlh`, `hacktrack`, `luma-nearby` (per active city), and `luma` / `rss` / `ics` / `page` from `config/sources.yaml`. Port them with their fixture tests. A failure in one adapter only affects that adapter. Source health is tracked in `source_health`.
+2. **Normalize + dedupe** by canonical URL, dedupe hash and (source, source_id). Date-only listings are zoned in the scouted city's zone (luma-nearby/luma) or UTC (others) and flagged `timezone` unverified.
+3. **Global rule filter (free):** wanted event types, a broad tech include list (AI, ML, software, developer, hackathon, startup, founder, data, robotics, cloud, security, product, web, mobile, design…), a small exclude list (spam terms), not ended, starts within 180 days.
+4. **Extract once per URL** with Haiku and a JSON schema. The schema contains every `events_agent` field with evidence + confidence, **minus `worth`**, **plus**:
+   - `is_tech_event` (with evidence),
+   - `summary`: a neutral 1–2 sentence description, ≤ 240 chars,
+   - `tags`: ≤ 6 topic tags from a fixed vocabulary plus free tags.
+
+   Validate in code as `events_agent` does. Then set the status: `ready` / `closed` (ended or deadline passed) / `rejected` (not tech) / `extraction_failed` (after 3 attempts). Blocked pages use the Firecrawl fallback, then listing text.
+
+5. **Cost guards:** max LLM calls per run (default 150), Firecrawl pages per run/month (15 / 500), global monthly LLM cap `LLM_MONTHLY_BUDGET_USD` (default $10). It is checked before each call against the worst case and summed from `llm_calls`.
+
+## Per-user scoring
+
+- **Input:** the user profile (city + tier context, formats, interests, goals) plus up to 25 event cards per call: id, title, type, dates, place, **tier for this user**, access, deadline, cost, travel support, prizes, eligibility, summary, tags.
+- **Output:** a structured array `{event_id, score: int 0–10, reason: ≤ 140 chars}`. Code validation drops unknown ids, non-integer or out-of-range scores, and empty reasons; dropped events are retried once in the next batch. The scale is ported from `events_agent` (9–10 exceptional … 0–2 not for them), with distance counted against unless travel is funded.
+- **Hard pre-filters (free):** skip ended or dismissed events; skip `abroad` unless "willing to travel"; skip online-only unless "online" is on.
+- **When it runs:**
+  - **On onboarding or profile change, client-driven:** `PUT /me` saves the profile and returns immediately, with no LLM call. The feed page renders cards at once in free heuristic order (tag/interest overlap, tier, recency) and fires `POST /api/score` in the background. That call LLM-scores the top 50 candidates in **2 batches of 25** (~3–4 s), and the scores and reasons animate in. Onboarding never waits on Haiku. Two batches per user keeps a room of 15–20 simultaneous sign-ups at ~40 concurrent Haiku calls, well under rate limits. Lower-ranked events are scored by the cron or by "Load more".
+  - **Cron:** new `ready` events × all onboarded users.
+  - **Add-by-link:** that one event for that user.
+
+  Scores are keyed by `profile_hash`; a profile edit marks old scores stale and rescores.
+
+- **Failure:** if the LLM is down or over budget, the heuristic score is stored with `model = 'heuristic'` and shown as "Quick match" without a reason. The cron upgrades it later.
+- **Cost guards:** per-user caps of 300 scored events/day and 10 add-by-link extractions/day, plus the global monthly cap. `POST /api/score` is idempotent per (user, profile_hash): a repeat call while scores are fresh is a no-op. Back-of-envelope: 50 events ≈ 6k input tokens ≈ $0.001 per onboarding.
+
+## Data model (Supabase Postgres; migrations in `supabase/migrations/`)
+
+- `profiles`: id (= auth.users.id), display_name, city_id (text, null = anywhere), formats (text[]: local / online / travel), interests (text[]), goals, social_url, show_going (bool, default false), digest_frequency (off / daily / weekly), profile_hash, onboarded_at, last_digest_at, created_at, updated_at.
+- `events`: id, source, source_id, canonical_url (unique), dedupe_hash (unique, nullable), title, organiser, type, starts_at, ends_at, timezone, location_text, city, country, is_online, scouted_city_id, access_type, register_url, register_steps, apply_deadline, results_date, cost, travel_support, prizes, eligibility, summary, tags (text[]), unverified_fields (text[]), listing_text, status (pending_extraction / ready / closed / rejected / extraction_failed), extract_attempts, origin (scout / link), added_by (uuid, nullable), first_seen_at, updated_at. Unique also on (source, source_id).
+- `extractions`: url (pk), content_hash, model, raw_json, input_tokens, output_tokens, cost_usd, created_at.
+- `user_event_scores`: (user_id, event_id) pk, score, reason, model (haiku / heuristic), profile_hash, scored_at.
+- `user_event_status`: (user_id, event_id) pk, status (saved / going / dismissed), updated_at.
+- `digests`: id, user_id, kind (scheduled / manual), event_ids (bigint[]), resend_id, status (sent / logged / failed), sent_at.
+- `llm_calls`: id, run_id, user_id, purpose (extract / escalate / score), url, model, outcome, input_tokens, output_tokens, cost_usd, at.
+- `runs`, `source_health`, `settings` (Firecrawl counters): as in `events_agent`.
+- **RLS:**
+  - `profiles`: a user selects and updates only their own row.
+  - `events`: authenticated users may select `status = 'ready'`.
+  - `user_event_scores` and `user_event_status`: own rows only; users may write their own status rows.
+  - `digests`: own rows, read-only.
+  - Everything else: no policies (service role only).
+  - Who's Going goes through a `security definer` function `event_goers(event_id)` that returns only display_name + social_url of opted-in goers.
+
+## API (all under `/api`, JSON, JWT bearer)
+
+`GET /me`, `PUT /me` (onboarding + settings; saves and returns, never calls the LLM) · `POST /score` (background scoring of the top 50 unscored for the current profile) · `GET /feed?type=&format=&min=&view=` · `POST /events/:id/status` · `POST /events/from-url` · `GET /events/:id/goers` · `POST /digest/send-now` · `GET /unsubscribe?token=` (HMAC-signed, no auth) · replay mode only: `GET /__test/outbox`, `GET /__test/llm-calls`.
+
+## External services
+
+| Service                                  | Use                                                     | Access / tool                                                                         | Cost                               |
+| ---------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------- |
+| Supabase                                 | Auth, Postgres, RLS                                     | `supabase` CLI via npx (migrations/db push; no Docker needed for remote), supabase-js | free tier                          |
+| Vercel                                   | SPA + API hosting, custom domain                        | `vercel` CLI via npx or Git integration                                               | Hobby, free                        |
+| Anthropic                                | extraction + scoring (Haiku 5.5, Sonnet 5.5 escalation) | `@anthropic-ai/sdk`, API key                                                          | ~$1–5 for the weekend, capped      |
+| Firecrawl (optional)                     | blocked pages                                           | REST + `FIRECRAWL_API_KEY`                                                            | free 1,000 pages/mo, capped at 500 |
+| Resend                                   | digests                                                 | REST/SDK + verified domain                                                            | free 3,000/mo, 100/day             |
+| Google Cloud                             | OAuth client for Supabase Google sign-in                | console                                                                               | free                               |
+| GitHub Actions                           | daily scout + scoring + digests                         | `gh` CLI                                                                              | free                               |
+| Devpost / MLH / Luma / HackTrack / feeds | sources                                                 | public endpoints                                                                      | free                               |
+
+## Failure handling
+
+- **Source down / format changed:** that adapter fails alone and is recorded in `runs.errors` and `source_health`. Fixture tests catch format drift.
+- **Event page blocked:** Firecrawl fallback (budgeted), then listing/feed text as weaker evidence (ported).
+- **LLM down / refusal / invalid JSON:**
+  - extraction: the event stays `pending_extraction`, with attempts counted as in `events_agent`;
+  - scoring: heuristic "Quick match" fallback;
+  - add-by-link: a clear error with "Try again". The URL is not cached as failed unless the page was 404/410.
+- **Slow AI response:**
+  - extraction calls time out at 25 s;
+  - add-by-link has a 45 s overall budget (Vercel max duration set to 60 s) and shows staged progress (Fetching → Reading → Scoring);
+  - onboarding scoring runs from the client after the feed has rendered, with heuristic order until scores arrive. A failed or slow `POST /score` leaves "Quick match" cards and a quiet retry.
+- **Bad input to add-by-link:**
+  - non-http(s), private/loopback/link-local IPs (SSRF guard, checked after DNS resolution and on every redirect), > 5 MB or non-HTML responses: refused with a message;
+  - `is_tech_event = false` or no event found: "This doesn't look like a tech event page";
+  - a duplicate URL hits the cache, with no LLM call.
+- **Resend not verified / down:**
+  - while `MAIL_MODE=owner-only` (no verified domain yet), only `OWNER_EMAIL` receives mail and other digests are recorded with `status = 'logged'`;
+  - send errors are recorded as `failed` and retried by the next cron;
+  - "Send digest now" is limited to 3/hour per user.
+- **Auth:** expired JWT → 401 → the client refreshes the session or shows sign-in. Google OAuth must be **published** (not in Testing) so any Google account can sign in, and published **without a custom logo** so no verification review is triggered.
+- **Over budget:** extraction stops for the run, scoring falls back to the heuristic, add-by-link returns "Lineup is at its AI budget today; try later". Each case is logged once.
+
+## Risks
+
+- **Two days of runway:** milestones are ordered so a demo-able vertical slice exists by Sunday afternoon; email and PWA polish come last.
+- **Deploy/DNS/OAuth surprises right before the demo:** all infrastructure (Supabase project, Vercel + domain + SSL, Resend DNS, Google OAuth redirect URIs) is created **by Sunday morning (end of M2)**. Every later milestone deploys to the real URL. Monday morning is bugfixes and phone rehearsal only.
+- **Google OAuth verification:** uploading a consent-screen logo triggers a multi-day review. Publish with no logo.
+- **Anthropic rate limits during a sign-up rush:** 2 scoring batches per user, plus the heuristic fallback when a call is rate-limited.
+- **Live data thin at demo time:** seed production on **Saturday night**, re-run Sunday, and keep a replay fixture set that can seed a demo DB (`npm run seed:fixtures`) as a fallback.
+- **Domain bought this weekend:** DNS/Resend verification may lag. The `MAIL_MODE=owner-only` fallback keeps "Send digest now" demo-able to your own inbox.
+- **`luma-nearby` is undocumented** and may change; Devpost blocks event pages (listing fallback is ported).
+- **Vercel Node version:** `events_agent` targets Node 26. The ported code must run on Vercel's latest supported Node; pin `engines` accordingly.
+- **MemoryStore drifting from SupabaseStore:** a shared contract test suite runs against MemoryStore in CI and against Supabase via `npm run smoke:live`.
+
+## Milestones
+
+| #   | Milestone                                                                                                                                                                                                                                                                                                                                                                                                                            | Target                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| M0  | Project setup: scaffold, checks, Playwright smoke, hooks, AGENTS.md                                                                                                                                                                                                                                                                                                                                                                  | Sat 5 Dec                   |
+| M1  | Port the pipeline: sources + fixtures, normalize, filter, page/http/firecrawl, extraction (no worth; +summary/tags/is_tech), LLM + budget; `Store` interface + MemoryStore + SupabaseStore; migrations; `npm run scout` + replay. **Seed the live DB.**                                                                                                                                                                              | Sat night                   |
+| M2  | Auth (Google + email/password), onboarding, per-user scoring (`POST /score`, 2×25 batches, heuristic fallback, profile hash), `/api` router, Vite middleware. **Infra live:** Supabase project + migrations, Vercel project with `vercel.json` maxDuration 60, domain + SSL, Resend domain DNS, Google OAuth (published, no logo) with prod redirect URIs, GH Actions secrets. From here on every milestone deploys to the real URL. | Sun morning                 |
+| M3  | Feed UI: cards, filters, Save/Going/Dismiss, `.ics`, empty/loading/error states (frontend-workflow + impeccable)                                                                                                                                                                                                                                                                                                                     | Sun midday                  |
+| M4  | Add-by-link (SSRF guard, cache, staged progress) + Who's Going                                                                                                                                                                                                                                                                                                                                                                       | Sun afternoon               |
+| M5  | Digests (Resend, cron, Send now, unsubscribe), PWA (manifest, icons, SW), landing page                                                                                                                                                                                                                                                                                                                                               | Sun evening                 |
+| M6  | Bugfixes and rehearsal only: final live scout run, phone PWA install test, Google + email sign-up on a real phone, add-by-link, Send digest now. No new infrastructure.                                                                                                                                                                                                                                                              | Mon morning (done by 12:00) |
+
+## End-to-end acceptance test (`npm run e2e`, `LINEUP_MODE=replay`, fully offline)
+
+Fixtures: 6 ready events in MemoryStore, with recorded scoring responses for profile "Athens, local + online, AI + robotics". The events are:
+
+- (a) an online AI hackathon, open, score 9;
+- (b) an Athens robotics competition, application with a deadline and results date, score 8;
+- (c) an Athens AI meetup, score 6;
+- (d) a Berlin conference with no travel support, abroad (hidden: travel off);
+- (e) an online design meetup, score 3;
+- (f) an ended event (never shown).
+
+Plus one recorded page + extraction for `https://example.test/events/robotics-summit`.
+
+1. Open `/` → landing shows the headline and a "Get started" button → click it.
+2. Sign up with email `alex@example.test` / password → onboarding: city Athens, formats local + online, interests AI and robotics, goals "Win a robotics competition this year", social `https://github.com/alex`, Who's Going **on** → Continue.
+3. The feed renders straight after onboarding (heuristic order), then `POST /api/score` completes and the feed shows (a), (b), (c), (e) in that order by score. (d) and (f) are absent. Card (a) shows "9" and its "Why it fits you" text. Card (b) shows "Application required", its deadline and its results date.
+4. Filter "8+ only" → only (a) and (b) remain. Clear the filter.
+5. Click "Add to calendar" on (b) → a `.ics` file downloads, containing `SUMMARY:` with (b)'s title and the correct `DTSTART`.
+6. Paste `https://example.test/events/robotics-summit` into Add by link → the card appears marked "Added by you" with a score and reason. Paste the same URL again → "Already in your lineup", and `/__test/llm-calls` shows exactly 1 extraction call for that URL.
+7. Click Going on (b) → it shows "1 going". In a second browser context, sign up `sam@example.test` (Athens, same interests) → (b) shows "Alex" linking to `https://github.com/alex`.
+8. As Alex, Dismiss (e) → it disappears from the feed and appears under the Dismissed filter.
+9. Settings: set digest to Weekly → "Send digest now" → `/__test/outbox` has 1 email to `alex@example.test` containing (a) and (b) and not (c) or (e).
+
+## How we'll verify
+
+- `npm run check` (typecheck + lint, zero warnings, Vitest incl. ported adapter fixture tests, extraction validation, scoring validation, Store contract tests on MemoryStore, build) and `npm run e2e` (the Playwright test above) pass on every change.
+- `npm run smoke:live` against the real Supabase project (manual, before the demo).
+- UI: frontend-workflow verify loop, with screenshots at 390×844 and 1440×900.
+- Demo rehearsal Monday morning on a real phone: install the PWA, sign up with Google, see the scored feed, add by link, Send digest now.
