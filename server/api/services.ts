@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { ReplayAuth, SupabaseAuth, type Auth } from "../auth/auth.js";
+import { mailFromEnv, type DigestDeps } from "../digest/digest.js";
+import { OutboxMailer, ResendMailer } from "../digest/mailer.js";
 import { FirecrawlFallbackHttp, FirecrawlScraper, ScrapeBudget } from "../pipeline/firecrawl.js";
 import { ReplayHttp, type Http } from "../pipeline/http.js";
 import { AnthropicLlm, ReplayLlm, type LlmClient } from "../pipeline/llm.js";
@@ -22,9 +24,14 @@ export interface Services {
   linkHttp: () => Http;
   now: () => Date;
   monthlyBudgetUsd: number;
+  /** Digests (Send now, unsubscribe), or why mail isn't configured: the rest of the app still runs. */
+  digest: DigestDeps | { error: string };
   /** Replay only: test endpoints under /api/__test/ use these. */
-  replay?: { auth: ReplayAuth; llm: ReplayLlm; store: MemoryStore };
+  replay?: { auth: ReplayAuth; llm: ReplayLlm; store: MemoryStore; outbox: OutboxMailer };
 }
+
+/** Replay digests sign unsubscribe links with a fixed secret (never used live). */
+const REPLAY_UNSUBSCRIBE_SECRET = "replay-unsubscribe-secret-not-for-live";
 
 /** Recorded scoring responses and a frozen clock for E2E (SPEC "End-to-end acceptance test"). */
 export const REPLAY_APP_DIR = "fixtures/replay-app";
@@ -42,9 +49,12 @@ export async function createReplayServices(dir = REPLAY_APP_DIR): Promise<Servic
   const now = new Date(config.now);
   const store = new MemoryStore();
   await seedEvents(store, await loadSeedEvents(), now);
-  const auth = new ReplayAuth();
+  const auth = new ReplayAuth((user) => {
+    if (user.email !== null) store.setUserEmail(user.id, user.email);
+  });
   const llm = new ReplayLlm(dir);
   const http = new ReplayHttp(dir);
+  const outbox = new OutboxMailer();
   return {
     store,
     auth,
@@ -52,7 +62,18 @@ export async function createReplayServices(dir = REPLAY_APP_DIR): Promise<Servic
     linkHttp: () => http,
     now: () => now,
     monthlyBudgetUsd: 10,
-    replay: { auth, llm, store },
+    digest: {
+      store,
+      mailer: outbox,
+      now: () => now,
+      mail: {
+        mode: "all",
+        ownerEmail: null,
+        unsubscribeSecret: REPLAY_UNSUBSCRIBE_SECRET,
+        appUrl: "http://localhost:5173",
+      },
+    },
+    replay: { auth, llm, store, outbox },
   };
 }
 
@@ -79,9 +100,19 @@ export function createLiveServices(env: NodeJS.ProcessEnv): Services {
       rememberFailures: false,
     });
   };
+  const mail = mailFromEnv(env);
   return {
     store,
     linkHttp,
+    digest:
+      "error" in mail
+        ? mail
+        : {
+            store,
+            mailer: new ResendMailer(mail.apiKey, mail.from),
+            mail: mail.config,
+            now: () => new Date(),
+          },
     auth: new SupabaseAuth(url, anonKey),
     llm: new AnthropicLlm(
       new Anthropic({ apiKey, timeout: SCORING_TIMEOUT_MS, maxRetries: 1 }),

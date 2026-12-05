@@ -6,6 +6,13 @@ import {
   runPipeline,
   type RunSummary,
 } from "../pipeline/scout.js";
+import {
+  mailFromEnv,
+  sendDueDigests,
+  type DigestDeps,
+  type DigestRunSummary,
+} from "../digest/digest.js";
+import { OutboxMailer, ResendMailer } from "../digest/mailer.js";
 import { scoreAllUsers } from "../scoring/score-user.js";
 
 // npm run scout (live, Supabase + Anthropic) | npm run scout:replay (offline fixtures, MemoryStore).
@@ -37,6 +44,12 @@ function summaryMarkdown(summary: RunSummary): string {
   return lines.join("\n");
 }
 
+function digestMarkdown(digests: DigestRunSummary | string): string {
+  if (typeof digests === "string") return `### Digests\n\nskipped: ${digests}\n`;
+  const errors = digests.errors.length > 0 ? ` (${digests.errors.join("; ")})` : "";
+  return `### Digests\n\n${String(digests.due)} due: ${String(digests.sent)} sent, ${String(digests.logged)} logged (owner-only), ${String(digests.empty)} with nothing new, ${String(digests.failed)} failed${errors}\n`;
+}
+
 try {
   const deps =
     values.replay === undefined
@@ -45,10 +58,37 @@ try {
   const summary = await runPipeline(deps);
   // Then score new events for every onboarded user (SPEC "When it runs: Cron").
   const scoring = await scoreAllUsers(deps);
+  // Then send due daily/weekly digests (SPEC "Architecture decisions: GitHub Actions cron").
+  let digestDeps: DigestDeps | string;
+  if (values.replay === undefined) {
+    const mail = mailFromEnv(process.env);
+    digestDeps =
+      "error" in mail
+        ? mail.error
+        : {
+            store: deps.store,
+            mailer: new ResendMailer(mail.apiKey, mail.from),
+            mail: mail.config,
+            now: deps.now,
+          };
+  } else {
+    digestDeps = {
+      store: deps.store,
+      mailer: new OutboxMailer(),
+      mail: {
+        mode: "all",
+        ownerEmail: null,
+        unsubscribeSecret: "replay-unsubscribe-secret-not-for-live",
+        appUrl: "http://localhost:5173",
+      },
+      now: deps.now,
+    };
+  }
+  const digests = typeof digestDeps === "string" ? digestDeps : await sendDueDigests(digestDeps);
   // stdout stays a single JSON summary line.
-  console.log(JSON.stringify({ ...summary, scoring }));
+  console.log(JSON.stringify({ ...summary, scoring, digests }));
   await writeStepSummary(
-    `${summaryMarkdown(summary)}\n### Scoring\n\n${String(scoring.users)} users${scoring.failed > 0 ? ` (${String(scoring.failed)} failed)` : ""}, ${String(scoring.llmScored)} LLM-scored, ${String(scoring.heuristic)} quick matches${scoring.notes.length > 0 ? ` (${scoring.notes.join("; ")})` : ""}\n`,
+    `${summaryMarkdown(summary)}\n${digestMarkdown(digests)}\n### Scoring\n\n${String(scoring.users)} users${scoring.failed > 0 ? ` (${String(scoring.failed)} failed)` : ""}, ${String(scoring.llmScored)} LLM-scored, ${String(scoring.heuristic)} quick matches${scoring.notes.length > 0 ? ` (${scoring.notes.join("; ")})` : ""}\n`,
   );
   if (summary.failed) process.exitCode = 1;
 } catch (error) {

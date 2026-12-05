@@ -65,6 +65,12 @@ export class AuthError extends Error {
 export class ReplayAuth implements Auth {
   private readonly accounts = new Map<string, ReplayAccount>();
   private readonly tokens = new Map<string, AuthUser>();
+  /** Lets the replay store learn each account's email, as Supabase keeps it in auth.users. */
+  private readonly onSignUp: ((user: AuthUser) => void) | undefined;
+
+  constructor(onSignUp?: (user: AuthUser) => void) {
+    this.onSignUp = onSignUp;
+  }
 
   private hash(password: string, salt: Buffer): Buffer {
     return scryptSync(password, salt, 32);
@@ -78,6 +84,7 @@ export class ReplayAuth implements Auth {
     const salt = randomBytes(16);
     const user: AuthUser = { id: randomUUID(), email: key, name: null };
     this.accounts.set(key, { user, salt, hash: this.hash(password, salt) });
+    this.onSignUp?.(user);
     return this.issue(user);
   }
 

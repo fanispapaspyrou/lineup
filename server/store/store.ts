@@ -4,7 +4,7 @@ import type {
   ScoutedEvent,
   StoredEvent,
 } from "../pipeline/types.js";
-import type { Profile, ProfileInput } from "../../src/shared/profile.js";
+import type { DigestFrequency, Profile, ProfileInput } from "../../src/shared/profile.js";
 
 /** A source adapter's failure streak after this run. */
 export interface SourceHealth {
@@ -78,6 +78,20 @@ export interface UserScore {
 export interface Goer {
   displayName: string;
   socialUrl: string | null;
+}
+
+export type DigestKind = "scheduled" | "manual";
+/** sent: delivered to Resend. logged: kept back by MAIL_MODE=owner-only. failed: retried next cron. */
+export type DigestStatus = "sent" | "logged" | "failed";
+
+/** One digest attempt for a user (SPEC "Email digests via Resend"). */
+export interface DigestRecord {
+  kind: DigestKind;
+  eventIds: number[];
+  /** Resend's message id when sent. */
+  resendId: string | null;
+  status: DigestStatus;
+  sentAt: string;
 }
 
 /** An event as signed-in users may read it: column grants hide who added it and pipeline internals. */
@@ -186,4 +200,13 @@ export interface Store {
   addUserLink(userId: string, eventId: number, now: Date): Promise<void>;
   /** Ids of events the user added by link (service role: scoring). */
   linkEventIdsFor(userId: string): Promise<Set<number>>;
+
+  // Digests (service role: cron, Send now, unsubscribe).
+  /** The user's sign-in email, or null for an unknown user or one without an email. */
+  userEmail(userId: string): Promise<string | null>;
+  /** The user's digests sent at or after `since`, newest first. */
+  digestsSince(userId: string, since: Date): Promise<DigestRecord[]>;
+  recordDigest(userId: string, digest: Omit<DigestRecord, "sentAt">, now: Date): Promise<void>;
+  /** Unsubscribe: sets digest frequency without touching anything else (no rescoring). */
+  setDigestFrequency(userId: string, frequency: DigestFrequency): Promise<void>;
 }

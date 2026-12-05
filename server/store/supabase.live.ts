@@ -25,7 +25,7 @@ async function newUser(): Promise<ContractUser> {
   const client = createClient<Database>(url, anonKey, { auth: noSession });
   const session = await client.auth.signInWithPassword({ email, password });
   if (session.error !== null) throw new Error(`sign in: ${session.error.message}`);
-  return { userId: created.data.user.id, accessToken: session.data.session.access_token };
+  return { userId: created.data.user.id, accessToken: session.data.session.access_token, email };
 }
 
 storeContract(

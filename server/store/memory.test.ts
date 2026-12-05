@@ -6,5 +6,5 @@ storeContract(
   "MemoryStore",
   () => Promise.resolve(new MemoryStore()),
   "mem",
-  () => Promise.resolve({ userId: randomUUID(), accessToken: "memory" }),
+  () => Promise.resolve({ userId: randomUUID(), accessToken: "memory", email: null }),
 );
