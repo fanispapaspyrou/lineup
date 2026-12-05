@@ -1,0 +1,134 @@
+import { readFile } from "node:fs/promises";
+import { parse, YAMLError } from "yaml";
+import { z } from "zod";
+import { cityById } from "../../src/shared/cities.js";
+import { eventTypeSchema } from "./event-type.js";
+import { feedName } from "./sources/feed.js";
+
+function isValidRegExp(pattern: string): boolean {
+  try {
+    new RegExp(pattern);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export { eventTypeSchema, type EventType } from "./event-type.js";
+
+/** A curated city id (src/shared/cities.ts). */
+const cityId = z.string().refine((id) => cityById(id) !== undefined, "unknown city id");
+
+/**
+ * Feed sources (Luma, RSS, ICS): their URL, a name (logs use it, never the URL, which may hold a
+ * secret token), the type for items whose title names none, and optionally the curated city the
+ * feed is about (its zone reads date-only listings; without one they are read in UTC).
+ */
+const feedOptions = {
+  url: z.url(),
+  name: z.string().trim().min(1),
+  type: eventTypeSchema.optional(),
+  city: cityId.optional(),
+};
+
+/**
+ * Global scout configuration (config/sources.yaml). Ingestion runs once for everyone, so there is
+ * no personal profile here: per-user fit is decided at scoring time.
+ */
+export const scoutConfigSchema = z.strictObject({
+  keywords: z.strictObject({
+    include: z.array(z.string()).default([]),
+    exclude: z.array(z.string()).default([]),
+  }),
+  eventTypes: z.array(eventTypeSchema).min(1),
+  dateWindowDays: z.number().int().positive().default(180),
+  limits: z
+    .strictObject({
+      maxLlmCallsPerRun: z.number().int().positive().default(150),
+      /** Sonnet re-checks of weak critical fields (dates, access, deadline) per run. */
+      maxEscalationsPerRun: z.number().int().nonnegative().default(10),
+      /** Firecrawl pages (blocked pages, `render: true` listings); the free plan has 1,000 a month. */
+      maxFirecrawlPagesPerMonth: z.number().int().nonnegative().default(500),
+      maxFirecrawlPagesPerRun: z.number().int().nonnegative().default(15),
+    })
+    .prefault({}),
+  sources: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.strictObject({ kind: z.literal("devpost") }),
+        z.strictObject({ kind: z.literal("mlh") }),
+        z.strictObject({ kind: z.literal("luma"), ...feedOptions }),
+        z.strictObject({ kind: z.literal("rss"), ...feedOptions }),
+        z.strictObject({ kind: z.literal("ics"), ...feedOptions }),
+        // Every public Luma event near each active city (cities with ≥ 1 user; Athens always).
+        z.strictObject({ kind: z.literal("luma-nearby") }),
+        z.strictObject({ kind: z.literal("hacktrack") }),
+        // A site with no feed: the links on a listing page that match `linkPattern`.
+        z.strictObject({
+          kind: z.literal("page"),
+          ...feedOptions,
+          linkPattern: z
+            .string()
+            .min(1)
+            .refine(isValidRegExp, "must be a valid regular expression"),
+          /** Fetch through Firecrawl (needs FIRECRAWL_API_KEY): for listings built by JavaScript. */
+          render: z.boolean().optional(),
+        }),
+      ]),
+    )
+    .min(1)
+    .superRefine((sources, ctx) => {
+      // The name keys each source's failure streak, so two entries must never share one.
+      const names = new Set<string>();
+      const urls = new Set<string>();
+      for (const [index, source] of sources.entries()) {
+        const key = "name" in source ? feedName(source.kind, source) : source.kind;
+        if (names.has(key)) {
+          ctx.addIssue({ code: "custom", path: [index], message: `duplicate source "${key}"` });
+        }
+        names.add(key);
+        if ("url" in source) {
+          const urlKey = `${source.kind} ${source.url}`;
+          if (urls.has(urlKey)) {
+            ctx.addIssue({
+              code: "custom",
+              path: [index],
+              message: `"${key}" repeats another feed's URL`,
+            });
+          }
+          urls.add(urlKey);
+        }
+      }
+    }),
+});
+
+export type ScoutConfig = z.infer<typeof scoutConfigSchema>;
+export type SourceConfig = ScoutConfig["sources"][number];
+
+export class ConfigError extends Error {
+  override name = "ConfigError";
+}
+
+export function parseScoutConfig(text: string): ScoutConfig {
+  let raw: unknown;
+  try {
+    raw = parse(text);
+  } catch (error) {
+    if (error instanceof YAMLError) {
+      // Position only: yaml's message quotes source lines, which may hold a feed URL with a token.
+      const at = error.linePos?.[0];
+      const where = at ? ` at line ${String(at.line)}, column ${String(at.col)}` : "";
+      throw new ConfigError(`sources config is not valid YAML (${error.code})${where}`);
+    }
+    throw error;
+  }
+  const result = scoutConfigSchema.safeParse(raw);
+  if (!result.success) {
+    throw new ConfigError(`Invalid sources config:\n${z.prettifyError(result.error)}`);
+  }
+  return result.data;
+}
+
+export async function loadScoutConfig(path: string): Promise<ScoutConfig> {
+  return parseScoutConfig(await readFile(path, "utf8"));
+}

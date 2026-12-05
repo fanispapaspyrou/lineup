@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { FetchHttp, HttpError } from "./http.js";
+
+function serving(body: BodyInit, headers: Record<string, string> = {}, status = 200): FetchHttp {
+  const fetchFn = (() => Promise.resolve(new Response(body, { status, headers }))) as typeof fetch;
+  return new FetchHttp(fetchFn);
+}
+
+describe("FetchHttp.getText", () => {
+  it("reads HTML pages", async () => {
+    const http = serving("<p>Hi</p>", { "content-type": "text/html; charset=utf-8" });
+    expect(await http.getText("https://a.example/")).toBe("<p>Hi</p>");
+  });
+
+  it("refuses binaries such as PDFs", async () => {
+    const http = serving("%PDF-1.7", { "content-type": "application/pdf" });
+    await expect(http.getText("https://a.example/x.pdf")).rejects.toThrow(/not a web page/);
+  });
+
+  it("stops reading a chunked body past 5 MB", async () => {
+    const chunk = new Uint8Array(1_000_000).fill(97);
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent++;
+        if (sent > 20) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const http = serving(stream, { "content-type": "text/html" });
+    await expect(http.getText("https://a.example/")).rejects.toThrow(/too large/);
+    expect(sent).toBeLessThan(10);
+  });
+
+  it("reports the HTTP status of a failed page", async () => {
+    const http = serving("gone", {}, 410);
+    const error: unknown = await http.getText("https://a.example/").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error instanceof HttpError ? error.status : 0).toBe(410);
+  });
+});

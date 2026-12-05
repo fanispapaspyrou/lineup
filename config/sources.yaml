@@ -1,0 +1,62 @@
+# Global scout configuration (SPEC "Ingestion"). One run serves every user: no personal profile here.
+eventTypes: [hackathon, conference, competition, meetup, workshop, fellowship, summer_school]
+keywords:
+  # Broad tech list: an event needs one of these in its title, organiser or tags (or a matching type).
+  include:
+    - AI
+    - artificial intelligence
+    - ML
+    - machine learning
+    - LLM
+    - GenAI
+    - software
+    - developer
+    - developers
+    - dev
+    - devs
+    - engineering
+    - engineers
+    - hackathon
+    - hack
+    - startup
+    - startups
+    - founder
+    - founders
+    - data
+    - robotics
+    - cloud
+    - security
+    - cybersecurity
+    - product
+    - web
+    - mobile
+    - design
+    - tech
+    - code
+    - coding
+    - open source
+    - Python
+    - JavaScript
+    - React
+    - DevOps
+    - Kubernetes
+    - API
+    - agents
+    - quantum
+    - blockchain
+    - hardware
+    - IoT
+  # Spam and off-topic terms.
+  exclude: [crypto trading, forex, NFT, casino, betting, MLM]
+dateWindowDays: 180
+limits:
+  maxLlmCallsPerRun: 150
+  maxEscalationsPerRun: 10
+  maxFirecrawlPagesPerMonth: 500
+  maxFirecrawlPagesPerRun: 15
+sources:
+  - kind: devpost
+  - kind: mlh
+  - kind: hacktrack
+  # One per active city (≥ 1 onboarded user), Athens always.
+  - kind: luma-nearby

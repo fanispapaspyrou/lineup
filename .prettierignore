@@ -3,3 +3,4 @@ dev-dist
 playwright-report
 test-results
 package-lock.json
+server/db/database.types.ts

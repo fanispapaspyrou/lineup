@@ -1,0 +1,8 @@
+# Replay fixture: devpost + mlh with recorded pages and LLM answers (frozen clock in replay.json).
+eventTypes: [hackathon, competition, meetup]
+keywords:
+  include: [AI, robotics]
+  exclude: [crypto]
+sources:
+  - kind: devpost
+  - kind: mlh

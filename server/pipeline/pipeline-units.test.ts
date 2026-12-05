@@ -1,0 +1,229 @@
+import { describe, expect, it } from "vitest";
+import { CITIES, cityById } from "../../src/shared/cities.js";
+import { parseScoutConfig, type ScoutConfig } from "./config.js";
+import { applyRules } from "./filter.js";
+import {
+  canonicalUrl,
+  containsPhrase,
+  dedupeHash,
+  locationTier,
+  matchCity,
+  normalizeItem,
+} from "./normalize.js";
+import type { SourceItem } from "./types.js";
+
+const criteria: ScoutConfig = parseScoutConfig(`
+keywords: { include: [AI, robotics], exclude: [crypto] }
+eventTypes: [hackathon]
+dateWindowDays: 90
+sources: [{ kind: devpost }]
+`);
+
+function city(id: string) {
+  const found = cityById(id);
+  if (found === undefined) throw new Error(`no city ${id}`);
+  return found;
+}
+
+const now = new Date("2026-12-01T09:00:00Z");
+
+function item(overrides: Partial<SourceItem> = {}): SourceItem {
+  return {
+    source: "devpost",
+    sourceId: "1",
+    url: "https://a.devpost.com/",
+    title: "AI Hackathon",
+    organiser: "Org",
+    type: "hackathon",
+    startDate: "2026-12-10",
+    endDate: "2026-12-12",
+    locationText: "Online",
+    isOnline: true,
+    accessType: "open",
+    registerUrl: "https://a.devpost.com/",
+    prizes: null,
+    tags: [],
+    unverifiedFields: [],
+    ...overrides,
+  };
+}
+
+describe("canonicalUrl", () => {
+  it("drops tracking params, hash, www and trailing slash; upgrades to https", () => {
+    expect(canonicalUrl("http://WWW.Example.com/events/x/?utm_source=a&b=2&a=1#top")).toBe(
+      "https://example.com/events/x?a=1&b=2",
+    );
+    expect(canonicalUrl("https://kiroween.devpost.com/")).toBe("https://kiroween.devpost.com/");
+  });
+});
+
+describe("containsPhrase", () => {
+  it("matches whole words only, ignoring case and accents", () => {
+    expect(containsPhrase("Machine Learning/AI", "ai")).toBe(true);
+    expect(containsPhrase("Said the maintainer", "AI")).toBe(false);
+    expect(containsPhrase("Αθήνα, Ελλάδα", "αθηνα")).toBe(true);
+  });
+});
+
+describe("dedupeHash", () => {
+  it("ignores case and punctuation in title and organiser", () => {
+    expect(dedupeHash("AI Hack!", "2026-12-10", "Org")).toBe(
+      dedupeHash("ai hack", "2026-12-10", "ORG"),
+    );
+    expect(dedupeHash("AI Hack", "2026-12-10", "Org")).not.toBe(
+      dedupeHash("AI Hack", "2026-12-11", "Org"),
+    );
+  });
+});
+
+describe("locationTier", () => {
+  const home = { ...city("athens"), aliases: [] };
+  it.each([
+    [{ isOnline: true, locationText: "Online" }, "online", true],
+    [{ isOnline: false, locationText: "Athens, Greece" }, "local", true],
+    [{ isOnline: false, locationText: "Thessaloniki, Greece" }, "country", true],
+    [{ isOnline: false, locationText: "Berlin, Germany" }, "abroad", true],
+    [{ isOnline: false, locationText: "Athens, GA" }, "local", false],
+    [{ isOnline: false, locationText: "Athens, Georgia, United States" }, "abroad", true],
+    [{ isOnline: false, locationText: "Athens, OH, USA" }, "abroad", true],
+    [{ isOnline: false, locationText: "Athens, Ohio, U.S." }, "abroad", true],
+    [{ isOnline: false, locationText: "Athens, Attica" }, "local", false],
+    [{ isOnline: false, locationText: "Athens, Turkey" }, "abroad", true],
+    // Country words inside an Athens address or sentence are not a country.
+    [{ isOnline: false, locationText: "Join us in Athens" }, "local", false],
+    [{ isOnline: false, locationText: "Athens, Panama Street" }, "local", false],
+    [{ isOnline: false, locationText: "Athens, Chad Hall" }, "local", false],
+    [{ isOnline: false, locationText: "Athens; also online from Italy" }, "local", false],
+    [{ isOnline: false, locationText: "Athens, Attica (U.S. Embassy)" }, "local", false],
+  ] as const)("%j → %s", (input, tier, certain) => {
+    expect(locationTier(input, home)).toEqual({ tier, certain });
+  });
+});
+
+describe("locationTier with city aliases", () => {
+  const home = city("athens");
+  it.each([
+    ["WHEN Hub, Sokratous 29, Athina 105 52, Greece", "local", true],
+    ["Glyfada, Greece", "local", true],
+    ["Patras, Greece", "country", true],
+  ] as const)("%s → %s", (locationText, tier, certain) => {
+    expect(locationTier({ isOnline: false, locationText }, home)).toEqual({ tier, certain });
+  });
+});
+
+describe("matchCity", () => {
+  it.each([
+    ["Athens, Greece", "athens"],
+    ["Glyfada, Greece", "athens"],
+    ["Kreuzberg, Berlin, Germany", "berlin"],
+    ["Brooklyn, New York, United States", "new-york"],
+    ["Athens, GA", null], // a city name alone is ambiguous
+    ["Thessaloniki, Greece", null],
+  ] as const)("%s → %s", (locationText, id) => {
+    expect(matchCity({ isOnline: false, locationText })?.id ?? null).toBe(id);
+  });
+
+  it("never matches online events and covers every curated city", () => {
+    expect(matchCity({ isOnline: true, locationText: "Athens, Greece" })).toBeNull();
+    for (const each of CITIES) {
+      expect(
+        matchCity({ isOnline: false, locationText: `${each.name}, ${each.country}` })?.id,
+      ).toBe(each.id);
+    }
+  });
+});
+
+describe("normalizeItem", () => {
+  it("reads date-only in-person listings of a scouted city in its zone, flagged", () => {
+    const event = normalizeItem(
+      item({ scoutedCityId: "athens", isOnline: false, locationText: "Somewhere downtown" }),
+    );
+    expect(event.startsAt).toBe("2026-12-09T22:00:00.000Z");
+    expect(event.endsAt).toBe("2026-12-12T21:59:59.000Z");
+    expect(event.timezone).toBe("Europe/Athens");
+    expect(event.scoutedCityId).toBe("athens");
+    expect(event.unverifiedFields).toEqual(expect.arrayContaining(["time", "timezone"]));
+  });
+
+  it("uses a zone the source states, unflagged, even for online events", () => {
+    const event = normalizeItem(item({ scoutedCityId: "athens", timezone: "America/New_York" }));
+    expect(event.timezone).toBe("America/New_York");
+    expect(event.startsAt).toBe("2026-12-10T05:00:00.000Z");
+    expect(event.unverifiedFields).not.toContain("timezone");
+  });
+
+  it("never gives an online event the scouted city's zone", () => {
+    const event = normalizeItem(item({ scoutedCityId: "athens" }));
+    expect(event.timezone).toBe("UTC");
+    expect(event.unverifiedFields).toContain("timezone");
+  });
+
+  it("uses UTC and flags the timezone for other sources' online events", () => {
+    const event = normalizeItem(item());
+    expect(event.timezone).toBe("UTC");
+    expect(event.scoutedCityId).toBeNull();
+    expect(event.unverifiedFields).toEqual(expect.arrayContaining(["time", "timezone"]));
+  });
+
+  it("uses a curated city's zone when the location names it, still flagged", () => {
+    const event = normalizeItem(item({ isOnline: false, locationText: "Berlin, Germany" }));
+    expect(event.timezone).toBe("Europe/Berlin");
+    expect(event.unverifiedFields).toEqual(expect.arrayContaining(["time", "timezone"]));
+  });
+});
+
+describe("applyRules", () => {
+  const rule = (overrides: Partial<SourceItem>) =>
+    applyRules(normalizeItem(item(overrides)), criteria, now);
+
+  it("keeps a matching upcoming event", () => {
+    expect(rule({})).toEqual({ keep: true });
+  });
+
+  it.each([
+    [{ type: "conference" as const }, /type/],
+    [{ title: "AI x Crypto" }, /excluded keyword "crypto"/],
+    [{ title: "Blockchain Hack" }, /no include keyword/],
+    [{ startDate: "2026-11-01", endDate: "2026-11-30" }, /ended/],
+    [{ startDate: "2027-06-01", endDate: "2027-06-02" }, /window/],
+  ])("drops %j", (overrides, reason) => {
+    const result = rule(overrides);
+    expect(result.keep).toBe(false);
+    if (!result.keep) expect(result.reason).toMatch(reason);
+  });
+
+  it("matches keywords in tags and keeps events whose dates are unknown", () => {
+    expect(
+      rule({ title: "Winter Build", tags: ["Robotics"], startDate: null, endDate: null }),
+    ).toEqual({
+      keep: true,
+    });
+  });
+
+  it("counts the event type as an include keyword, but never as an exclude one", () => {
+    const byType = (include: string[], exclude: string[], overrides: Partial<SourceItem>) => {
+      const typed: ScoutConfig = {
+        ...criteria,
+        eventTypes: ["hackathon", "summer_school", "conference"],
+        keywords: { include, exclude },
+      };
+      return applyRules(normalizeItem(item(overrides)), typed, now);
+    };
+    // Title has no include word, but the event is a hackathon.
+    expect(byType(["hackathon"], [], { title: "DeltaHacks 12" })).toEqual({ keep: true });
+    // Multi-word types match with spaces ("summer_school" → "summer school").
+    expect(
+      byType(["summer school"], [], { title: "IIASA Young Scientists", type: "summer_school" }),
+    ).toEqual({ keep: true });
+    // Another type does not match.
+    expect(byType(["hackathon"], [], { title: "Policy Forum", type: "conference" }).keep).toBe(
+      false,
+    );
+    // Excluding a type's name does not drop the type.
+    expect(byType(["AI"], ["hackathon"], { title: "AI Build Night" })).toEqual({ keep: true });
+  });
+
+  it("keeps an open hackathon that started before today but ends later", () => {
+    expect(rule({ startDate: "2026-11-01", endDate: "2026-12-20" })).toEqual({ keep: true });
+  });
+});
