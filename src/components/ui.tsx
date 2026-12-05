@@ -1,27 +1,57 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 
-export function Wordmark({ to = "/" }: { to?: string }) {
+export function Wordmark({
+  to = "/",
+  onInk = false,
+  onAccent = false,
+}: {
+  to?: string;
+  onInk?: boolean;
+  /** On the orange field the full stop turns paper, or it would vanish. */
+  onAccent?: boolean;
+}) {
   return (
-    <Link to={to} className="font-display text-2xl font-extrabold tracking-tight text-ink">
-      lineup<span className="text-accent">.</span>
+    <Link
+      to={to}
+      className={`font-bill text-bill-md leading-none ${onInk ? "text-paper" : "text-ink"}`}
+    >
+      lineup<span className={onAccent ? "text-paper" : "text-accent"}>.</span>
     </Link>
   );
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" };
+/** The ink band across the top of every page: the poster's masthead. */
+export function Masthead({ to = "/", children }: { to?: string; children?: ReactNode }) {
+  return (
+    <header className="bg-ink text-paper">
+      <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:px-6">
+        <Wordmark to={to} onInk />
+        {children !== undefined && <nav className="flex items-center gap-1">{children}</nav>}
+      </div>
+    </header>
+  );
+}
+
+/** A link or button in the masthead. */
+export const mastLinkClass =
+  "inline-flex min-h-11 items-center rounded-control px-3 font-medium text-paper transition-colors duration-150 hover:bg-ink-soft";
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "ghost" | "accent";
+};
+
+const BUTTON_LOOK = {
+  primary: "bg-ink text-paper hover:bg-ink-soft",
+  accent: "bg-accent text-ink hover:bg-accent/90",
+  ghost: "border border-ink/25 bg-card text-ink hover:border-ink",
+} as const;
+
+export const buttonBase =
+  "inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-6 font-semibold transition-[background-color,border-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 
 export function Button({ variant = "primary", className = "", ...props }: ButtonProps) {
-  const look =
-    variant === "primary"
-      ? "bg-ink text-paper hover:bg-ink/90"
-      : "border border-line bg-card text-ink hover:border-ink/40";
-  return (
-    <button
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-pill px-6 font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${look} ${className}`}
-      {...props}
-    />
-  );
+  return <button className={`${buttonBase} ${BUTTON_LOOK[variant]} ${className}`} {...props} />;
 }
 
 export function FieldLabel({
@@ -35,7 +65,7 @@ export function FieldLabel({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <label htmlFor={htmlFor} className="font-medium">
+      <label htmlFor={htmlFor} className="font-semibold">
         {children}
       </label>
       {hint !== undefined && <span className="text-muted">{hint}</span>}
@@ -44,7 +74,7 @@ export function FieldLabel({
 }
 
 export const inputClass =
-  "min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base text-ink placeholder:text-muted/70 focus:border-ink";
+  "min-h-12 w-full rounded-control border border-ink/25 bg-card px-4 text-base text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-muted hover:border-ink/50 focus:border-ink focus:shadow-focus focus:outline-none aria-[invalid=true]:border-danger";
 
 export function ErrorText({ id, children }: { id?: string; children: ReactNode }) {
   return (
@@ -69,10 +99,8 @@ export function Chip({
       type="button"
       aria-pressed={pressed}
       onClick={onToggle}
-      className={`min-h-11 rounded-pill border px-4 text-base transition-colors duration-150 ${
-        pressed
-          ? "border-ink bg-ink text-paper"
-          : "border-line bg-card text-ink hover:border-ink/40"
+      className={`min-h-11 rounded-pill border px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 ${
+        pressed ? "border-ink bg-ink text-paper" : "border-ink/25 bg-card text-ink hover:border-ink"
       }`}
     >
       {children}

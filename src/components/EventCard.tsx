@@ -19,23 +19,30 @@ const ACCESS_LABEL = {
   invite: "Invite only",
 } as const;
 
-function ScoreTile({ event }: { event: FeedEvent }) {
-  const quick = event.scoreSource === "quick";
-  const tone = quick
-    ? "border border-dashed border-line bg-paper text-muted"
-    : event.score >= 8
-      ? "bg-accent text-card"
-      : "bg-ink text-paper";
+/** Billing follows the score: an 8+ is a headliner, a Quick match is pencilled in. */
+function billing(event: FeedEvent): "headliner" | "support" | "pencilled" {
+  if (event.scoreSource === "quick") return "pencilled";
+  return event.score >= 8 ? "headliner" : "support";
+}
+
+function ScoreNumeral({ event }: { event: FeedEvent }) {
+  const bill = billing(event);
+  // Billing steps down per tier, as on a real bill: size and colour both carry the score.
+  const look = {
+    headliner: "text-bill-3xl text-accent sm:text-bill-4xl",
+    support: "text-bill-xl text-ink sm:text-bill-2xl",
+    pencilled: "text-bill-lg text-outline sm:text-bill-xl",
+  }[bill];
   return (
     <div
-      className={`flex size-14 shrink-0 items-center justify-center rounded-2xl font-display transition-colors duration-300 ease-out sm:size-16 ${tone}`}
-      aria-label={`Score ${String(event.score)} out of 10${quick ? ", quick match" : ""}`}
+      className="w-16 shrink-0 sm:w-24"
+      aria-label={`Score ${String(event.score)} out of 10${bill === "pencilled" ? ", quick match" : ""}`}
       role="img"
     >
       {/* Keyed, so a new score replays the arrival animation. */}
       <span
         key={`${event.scoreSource}-${String(event.score)}`}
-        className="animate-rise text-3xl font-extrabold leading-none tabular-nums sm:text-4xl"
+        className={`block animate-settle font-bill leading-numeral tabular-nums ${look}`}
         data-testid="score"
       >
         {event.score}
@@ -62,7 +69,11 @@ function ActionButton({
   ariaLabel?: string;
 }) {
   const on = pressed === true;
-  const tone = on ? (accent ? "text-accent-ink" : "text-ink") : "text-muted hover:text-ink";
+  const tone = on
+    ? accent
+      ? "bg-accent text-ink hover:bg-accent/90"
+      : "bg-ink text-paper hover:bg-ink-soft"
+    : "text-ink hover:bg-ink/5";
   return (
     <button
       type="button"
@@ -70,7 +81,7 @@ function ActionButton({
       disabled={disabled}
       aria-pressed={pressed}
       aria-label={ariaLabel}
-      className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 transition-[color,background-color,transform] duration-150 hover:bg-paper active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${tone} ${on ? "font-semibold" : "font-medium"}`}
+      className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-control px-1 [&>svg]:shrink-0 sm:min-h-11 sm:flex-row sm:gap-1.5 font-medium transition-[color,background-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:active:scale-100 sm:px-3 ${tone}`}
     >
       {children}
       <span>{label}</span>
@@ -117,7 +128,7 @@ function WhosGoing({
         onClick={() => {
           setOpen((value) => !value);
         }}
-        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-pill border border-line px-3 font-medium transition-colors duration-150 hover:border-ink/40"
+        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-pill border border-ink/25 bg-card px-3 font-medium transition-[border-color,scale] duration-150 ease-out hover:border-ink active:scale-97"
       >
         <PeopleIcon className="size-4 text-accent-ink" />
         <span>{count} going</span>
@@ -165,7 +176,7 @@ export interface EventCardProps {
 }
 
 export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCardProps) {
-  const quick = event.scoreSource === "quick";
+  const bill = billing(event);
   const toggle = (status: UserEventStatus) => {
     onStatus(event, event.status === status ? null : status);
   };
@@ -174,100 +185,116 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
   if (event.travelSupport !== null)
     facts.push({ label: "Travel support", value: event.travelSupport });
   if (event.cost !== null) facts.push({ label: "Cost", value: event.cost });
+  const type = TYPE_LABEL[event.type] ?? event.type;
+  // Link and RSS events can arrive with no venue at all: then the type stands alone.
+  const place = formatPlace(event).trim();
 
   return (
     <li
-      className="flex flex-col rounded-card border border-line bg-card"
+      className={`flex flex-col gap-4 py-6 ${
+        bill === "headliner" ? "border-t-3 border-ink" : "border-t border-ink/30"
+      }`}
       data-testid="event-card"
       data-event-id={event.id}
       data-flip-id={event.id}
     >
-      <article className="flex flex-col gap-3 p-4 sm:p-5">
-        <div className="flex gap-4">
-          <ScoreTile event={event} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {event.addedByMe && (
-              <p className="self-start rounded-pill bg-accent-soft px-2.5 font-semibold text-accent-ink">
-                Added by you
-              </p>
-            )}
-            <p className="text-muted">
-              <span className="font-medium text-ink">{TYPE_LABEL[event.type] ?? event.type}</span>
-              {" · "}
-              {formatPlace(event)}
+      <article className="flex flex-col gap-4">
+        <div className="flex gap-3 sm:gap-4">
+          <ScoreNumeral event={event} />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
+              {event.addedByMe && (
+                <span className="rounded-pill bg-ink px-2.5 font-semibold leading-7 text-paper">
+                  Added by you
+                </span>
+              )}
+              <span>
+                <span className="font-semibold text-ink">{type}</span>
+                {event.isOnline ? ", online" : place === "" ? "" : ` in ${place}`}
+              </span>
             </p>
-            <h2 className="text-xl font-bold leading-tight tracking-tight">
+            <h2
+              className={`font-bill break-words ${
+                bill === "headliner"
+                  ? "text-bill-xl sm:text-bill-2xl"
+                  : "text-bill-md sm:text-bill-lg"
+              }`}
+            >
               <a
                 href={event.url}
                 target="_blank"
                 rel="noreferrer"
-                className="underline-offset-4 hover:underline"
+                className="decoration-2 hover:underline"
               >
                 {event.title}
               </a>
             </h2>
             <p className="text-muted">
               {formatEventDates(event.startsAt, event.endsAt, event.timezone)}
-              {event.organiser !== null && <> · {event.organiser}</>}
+              {event.organiser !== null && <>, by {event.organiser}</>}
             </p>
           </div>
         </div>
 
-        {quick ? (
-          <p className="text-muted">
-            <span className="font-medium">Quick match</span>
-            {event.summary !== null && <> · {event.summary}</>}
-          </p>
-        ) : (
-          <p
-            className="animate-rise rounded-xl bg-accent-soft/60 px-3 py-2"
-            data-testid="reason"
-          >
-            <span className="sr-only">Why it fits you: </span>
-            {event.reason}
-          </p>
-        )}
+        <div className="flex flex-col gap-3 sm:pl-28">
+          {bill === "pencilled" ? (
+            <p className="text-muted">
+              <span className="font-semibold text-ink">Quick match.</span>
+              {event.summary !== null && <> {event.summary}</>}
+            </p>
+          ) : (
+            <p
+              className={`animate-rise font-medium text-ink ${bill === "headliner" ? "text-lg" : ""}`}
+              data-testid="reason"
+            >
+              <span className="sr-only">Why it fits you: </span>
+              {event.reason}
+            </p>
+          )}
 
-        {(event.accessType !== null || facts.length > 0) && (
-          <dl className="flex flex-col gap-1">
-            {event.accessType !== null && (
-              <div>
-                <dt className="sr-only">Access</dt>
-                <dd>
-                  <span className="font-semibold">{ACCESS_LABEL[event.accessType]}</span>
-                  {event.applyDeadline !== null && (
-                    <> · apply by {formatDay(event.applyDeadline, event.timezone)}</>
-                  )}
-                  {event.resultsDate !== null && (
-                    <> · results {formatDay(event.resultsDate, event.timezone)}</>
-                  )}
-                </dd>
-              </div>
-            )}
-            {facts.map((fact) => (
-              <div key={fact.label} className="flex gap-1.5">
-                <dt className="text-muted">{fact.label}:</dt>
-                <dd className="min-w-0">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+          {(event.accessType !== null || facts.length > 0) && (
+            <dl className="flex flex-col gap-1">
+              {event.accessType !== null && (
+                <div>
+                  <dt className="sr-only">Access</dt>
+                  <dd>
+                    <span className="font-semibold">{ACCESS_LABEL[event.accessType]}</span>
+                    {event.applyDeadline !== null && (
+                      <>, apply by {formatDay(event.applyDeadline, event.timezone)}</>
+                    )}
+                    {event.resultsDate !== null && (
+                      <>, results {formatDay(event.resultsDate, event.timezone)}</>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {facts.map((fact) => (
+                <div key={fact.label} className="flex gap-2">
+                  <dt className="shrink-0 text-muted">{fact.label}</dt>
+                  <dd className="min-w-0">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
 
-        {event.goingCount > 0 && <WhosGoing eventId={event.id} count={event.goingCount} refreshKey={goersKey} />}
+          {event.goingCount > 0 && (
+            <WhosGoing eventId={event.id} count={event.goingCount} refreshKey={goersKey} />
+          )}
 
-        {event.unverifiedFields.length > 0 && (
-          <p className="flex items-start gap-1.5 text-muted" data-testid="unverified">
-            <WarningIcon className="mt-1 size-4 shrink-0 text-accent-ink" />
-            <span>
-              <span className="font-medium text-accent-ink">Unverified:</span>{" "}
-              {event.unverifiedFields.join(", ")}. Check the event page.
-            </span>
-          </p>
-        )}
+          {event.unverifiedFields.length > 0 && (
+            <p className="flex items-start gap-1.5 text-muted" data-testid="unverified">
+              <WarningIcon className="mt-1 size-4 shrink-0 text-accent-ink" />
+              <span>
+                <span className="font-semibold text-accent-ink">Unverified:</span>{" "}
+                {event.unverifiedFields.join(", ")}. Check the event page.
+              </span>
+            </p>
+          )}
+        </div>
       </article>
 
       <div
-        className="grid grid-cols-4 gap-1 border-t border-line px-2 py-1.5"
+        className="-mx-2 grid grid-cols-4 gap-1 sm:mx-0 sm:ml-25 sm:flex sm:flex-wrap"
         role="group"
         aria-label={`Actions for ${event.title}`}
       >
@@ -326,20 +353,16 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
 
 export function EventCardSkeleton() {
   return (
-    <li
-      aria-hidden="true"
-      className="flex flex-col gap-3 rounded-card border border-line bg-card p-4 sm:p-5"
-    >
-      <div className="flex gap-4">
-        <div className="size-14 shrink-0 animate-pulse rounded-2xl bg-paper sm:size-16" />
-        <div className="flex flex-1 flex-col gap-2 pt-1">
-          <div className="h-4 w-1/3 animate-pulse rounded-pill bg-paper" />
-          <div className="h-5 w-4/5 animate-pulse rounded-pill bg-paper" />
-          <div className="h-4 w-1/2 animate-pulse rounded-pill bg-paper" />
+    <li aria-hidden="true" className="flex flex-col gap-4 border-t border-ink/30 py-6">
+      <div className="flex gap-3 sm:gap-4">
+        <div className="h-12 w-16 shrink-0 animate-pulse rounded-control bg-line/60 sm:w-24" />
+        <div className="flex flex-1 flex-col gap-2.5 pt-1">
+          <div className="h-4 w-1/3 animate-pulse rounded-pill bg-line/60" />
+          <div className="h-7 w-4/5 animate-pulse rounded-control bg-line/60" />
+          <div className="h-4 w-1/2 animate-pulse rounded-pill bg-line/60" />
         </div>
       </div>
-      <div className="h-4 w-full animate-pulse rounded-pill bg-paper" />
-      <div className="h-4 w-2/3 animate-pulse rounded-pill bg-paper" />
+      <div className="h-12 animate-pulse rounded-control bg-line/40 sm:ml-28" />
     </li>
   );
 }

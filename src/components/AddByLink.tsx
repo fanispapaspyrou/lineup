@@ -2,7 +2,7 @@ import { useId, useState, type SyntheticEvent } from "react";
 import { apiStream } from "../lib/api.ts";
 import type { AddLinkLine, AddLinkStage } from "../shared/api.ts";
 import { LinkIcon } from "./icons.tsx";
-import { inputClass } from "./ui.tsx";
+import { buttonBase, inputClass } from "./ui.tsx";
 
 const STAGES: { stage: AddLinkStage; label: string }[] = [
   { stage: "fetching", label: "Fetching" },
@@ -30,7 +30,12 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
 
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
-    if (working || url.trim() === "") return;
+    if (working) return;
+    if (url.trim() === "") {
+      setState({ kind: "error", message: "Paste the link to an event page first." });
+      document.getElementById(inputId)?.focus();
+      return;
+    }
     setState({ kind: "working", stage: null });
     let result: Extract<AddLinkLine, { type: "result" }> | null = null;
     try {
@@ -43,7 +48,10 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
     }
     const final = result as Extract<AddLinkLine, { type: "result" }> | null;
     if (final === null) {
-      setState({ kind: "error", message: "Couldn't reach Lineup. Check your connection and try again." });
+      setState({
+        kind: "error",
+        message: "Couldn't reach Lineup. Check your connection and try again.",
+      });
     } else if (final.ok) {
       setUrl("");
       setState({ kind: "idle" });
@@ -67,7 +75,8 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
       aria-busy={working}
       data-testid="add-by-link"
     >
-      <label htmlFor={inputId} className="font-medium">
+      {/* Phones keep the field's placeholder as the cue; the label stays for screen readers. */}
+      <label htmlFor={inputId} className="max-sm:sr-only font-semibold">
         Add an event by link
       </label>
       <div className="flex gap-2">
@@ -94,8 +103,8 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
         </div>
         <button
           type="submit"
-          disabled={working || url.trim() === ""}
-          className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-pill bg-ink px-5 font-medium text-paper transition-[background-color,transform] duration-150 hover:bg-ink/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={working}
+          className={`${buttonBase} shrink-0 bg-ink px-5 text-paper hover:bg-ink-soft`}
         >
           {working ? "Adding…" : state.kind === "error" ? "Try again" : "Add"}
         </button>
@@ -111,7 +120,7 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
             const step = reached(stage);
             return (
               <li key={stage} className="flex items-center gap-2">
-                {index > 0 && <span aria-hidden="true" className="h-px w-4 bg-line" />}
+                {index > 0 && <span aria-hidden="true" className="h-px w-4 bg-ink/25" />}
                 <span
                   className={`flex items-center gap-1.5 ${step === "now" ? "font-semibold text-ink" : step === "done" ? "text-ink" : ""}`}
                   aria-current={step === "now" ? "step" : undefined}

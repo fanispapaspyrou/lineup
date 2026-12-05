@@ -2,12 +2,21 @@
 
 Full spec: docs/SPEC.md. This file records the visual direction (frontend-workflow, fast mode).
 
-## Direction: festival lineup poster
-- Feel: a printed lineup poster on warm paper. Confident display type, lots of air, one hot accent
-  that marks what matters (scores, the primary action). Not a SaaS dashboard.
-- Fonts: **Bricolage Grotesque** (display, headings, score numerals) + **Geist** (body, UI).
-- Colour: paper `#f6f3ee`, card `#fffdf9`, ink `#15130f`, muted `#5f5a52`, line `#ddd6cb`,
-  one accent **signal orange `#e8491d`** (text on light uses `#b8340f` for contrast).
-- Shape: cards 20px radius, pills fully round. Density: comfortable on a 390px phone.
-- Motion: CSS transitions only; scores fade/slide in when the LLM result lands.
-- Tokens live in `src/index.css` `@theme`; components use tokens only.
+## Direction: the festival bill (v2, Dec 2026)
+
+- Thesis: your feed is a festival bill, and events are billed by how well they fit you. A 9 is a
+  headliner (biggest condensed type, orange score); a 5 is lower on the bill (smaller type, ink
+  score); a Quick match is pencilled in (outlined score, no fill). It refuses the SaaS stack of
+  identical rounded cards: bill rows are separated by ink rules, not boxed.
+- Ground: warm paper. Ink owns the masthead band on every page; signal orange owns the landing
+  hero as a full field and marks only headliner scores, the primary action and live status in the app.
+- Fonts: **Bricolage Grotesque** at its condensed width (wdth 75, weight 700–800) for billing
+  (page titles, event titles, score numerals); **Geist** for body and UI. Mixed case, never caps labels.
+- Colour: paper `#f6f3ee`, card `#fffdf9`, ink `#15130f`, ink-soft `#2a2620`, muted `#5f5a52`,
+  muted-on-ink `#b9b1a4`, line `#d9d1c4`, accent `#e8491d` (text on paper uses `#b8340f`;
+  ink text on the orange field is 4.8:1).
+- Shape: controls 12px radius, chips fully round, bill rows square with rules. Comfortable at 390px.
+- Desktop (1440×900 projector): a sticky left rail (title, add by link, filters) beside the bill.
+- Motion: CSS only. One authored moment: when LLM scores land, numerals settle in and the bill
+  reorders (FLIP). Presses scale to 0.97; nothing animates on page load except the landing bill.
+- Tokens live in `src/index.css` `@theme`; components use tokens only. Light theme only for now.
