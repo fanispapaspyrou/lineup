@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useEffect, useId, useState, type SyntheticEvent, type KeyboardEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { Button, Chip, ErrorText, FieldLabel, inputClass, Wordmark } from "../components/ui.tsx";
@@ -7,6 +8,7 @@ import type { MeResponse } from "../shared/api.ts";
 import { CITIES } from "../shared/cities.ts";
 import {
   INTEREST_SUGGESTIONS,
+  type profileInputSchema,
   MAX_GOALS_CHARS,
   MAX_INTEREST_CHARS,
   MAX_INTERESTS,
@@ -32,6 +34,8 @@ function nameFromEmail(email: string | null): string {
   const local = email?.split("@")[0]?.split(/[._+-]/)[0] ?? "";
   return local === "" ? "" : local.charAt(0).toUpperCase() + local.slice(1);
 }
+
+type ProfileInputBody = z.input<typeof profileInputSchema>;
 
 interface Form {
   displayName: string;
@@ -96,7 +100,17 @@ export function Onboarding() {
                 showGoing: false,
                 digestFrequency: "weekly",
               }
-            : { ...profile, cityId: profile.cityId ?? "", socialUrl: profile.socialUrl ?? "" },
+            : {
+                // Only the editable fields: the server rejects anything else (profileHash, ...).
+                displayName: profile.displayName,
+                cityId: profile.cityId ?? "",
+                formats: profile.formats,
+                interests: profile.interests,
+                goals: profile.goals,
+                socialUrl: profile.socialUrl ?? "",
+                showGoing: profile.showGoing,
+                digestFrequency: profile.digestFrequency,
+              },
         );
       })
       .catch(() => {
@@ -147,7 +161,7 @@ export function Onboarding() {
     try {
       await api("/me", {
         method: "PUT",
-        body: JSON.stringify({ ...form, cityId: form.cityId === "" ? null : form.cityId }),
+        body: JSON.stringify(toPayload(form)),
       });
       void navigate("/app", { replace: true });
     } catch (caught) {
@@ -376,6 +390,20 @@ export function Onboarding() {
       </form>
     </Shell>
   );
+}
+
+/** The PUT /me body, field by field, so nothing else in the form state can leak into it. */
+function toPayload(form: Form): ProfileInputBody {
+  return {
+    displayName: form.displayName,
+    cityId: form.cityId === "" ? null : form.cityId,
+    formats: form.formats,
+    interests: form.interests,
+    goals: form.goals,
+    socialUrl: form.socialUrl,
+    showGoing: form.showGoing,
+    digestFrequency: form.digestFrequency,
+  };
 }
 
 function focusFirstError(errors: Record<string, string>) {
