@@ -1,0 +1,102 @@
+import type {
+  EventStatus,
+  ExtractionUpdate,
+  ScoutedEvent,
+  StoredEvent,
+} from "../pipeline/types.js";
+
+/** A source adapter's failure streak after this run. */
+export interface SourceHealth {
+  consecutiveFailures: number;
+  /** When the current streak started (null after a success). */
+  failingSince: string | null;
+}
+
+export interface RunStats {
+  itemsFetched: number;
+  itemsNew: number;
+  itemsLlm: number;
+  costUsd: number;
+  errors: string[];
+}
+
+/** A cached LLM extraction for one page URL (SPEC: extract once per URL, cached forever). */
+export interface CachedExtraction {
+  url: string;
+  contentHash: string;
+  model: string;
+  rawJson: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+}
+
+export type LlmPurpose = "extract" | "escalate" | "score";
+
+export interface LlmCallRecord {
+  /** Null for calls outside a scout run (scoring from the API, add-by-link). */
+  runId: number | null;
+  userId: string | null;
+  purpose: LlmPurpose;
+  url: string;
+  model: string;
+  /** ok, or why the output was unusable (refusal, max_tokens, invalid, error). */
+  outcome: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  at: Date;
+}
+
+export interface InsertOptions {
+  /** Defaults to "scout". */
+  origin?: StoredEvent["origin"];
+  addedBy?: string | null;
+}
+
+/**
+ * All data access (AGENTS.md): SupabaseStore in production, MemoryStore for E2E and offline runs.
+ * Both pass the same contract suite (store-contract.ts). User-facing methods arrive with M2.
+ */
+export interface Store {
+  /**
+   * Inserts the event as pending_extraction unless its canonical URL, dedupe hash or
+   * (source, source id) is already known. Returns the new id, or null for a duplicate.
+   */
+  insertIfNew(event: ScoutedEvent, now: Date, options?: InsertOptions): Promise<number | null>;
+  /** Updates the listing text of an already stored event that is still waiting for extraction. */
+  refreshListingText(event: ScoutedEvent): Promise<void>;
+  getEvent(eventId: number): Promise<StoredEvent | null>;
+  /** Events in one status, oldest first (tests, seeding, scoring). */
+  eventsByStatus(status: EventStatus, limit: number): Promise<StoredEvent[]>;
+  /** Events waiting for page extraction that haven't ended, least recently tried first. */
+  eventsPendingExtraction(now: Date, limit: number): Promise<StoredEvent[]>;
+  getExtraction(url: string): Promise<CachedExtraction | null>;
+  /** Saves (or replaces) the cached extraction for a URL. */
+  saveExtraction(extraction: CachedExtraction, now: Date): Promise<void>;
+  /** Writes extracted fields and the resulting status, if the event is still pending extraction. */
+  applyExtraction(
+    eventId: number,
+    update: ExtractionUpdate,
+    status: EventStatus,
+    now: Date,
+  ): Promise<void>;
+  /** Moves an event to the back of the extraction queue (its page or call failed, not counted). */
+  deferExtraction(eventId: number, now: Date): Promise<void>;
+  /** Counts an unusable LLM answer for the event; after `maxAttempts` it becomes extraction_failed. */
+  failExtraction(eventId: number, maxAttempts: number, now: Date): Promise<void>;
+  recordLlmCall(call: LlmCallRecord): Promise<void>;
+  /**
+   * LLM spend (USD) since `since`: the larger of the per-call log and the per-run totals, so a
+   * failed cost-log write can't hide spend from the monthly cap.
+   */
+  llmSpendSince(since: Date): Promise<number>;
+  startRun(now: Date): Promise<number>;
+  finishRun(runId: number, stats: RunStats, now: Date): Promise<void>;
+  /** Records one fetch of a source (`error` null on success) and returns its failure streak. */
+  recordSourceRun(name: string, error: string | null, now: Date): Promise<SourceHealth>;
+  getSetting(key: string): Promise<string | null>;
+  saveSetting(key: string, value: string, now: Date): Promise<void>;
+  /** Curated city ids with at least one onboarded user (luma-nearby scouts these). */
+  activeCityIds(): Promise<string[]>;
+}

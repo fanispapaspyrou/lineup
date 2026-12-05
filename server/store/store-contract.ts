@@ -1,0 +1,234 @@
+import { describe, expect, it } from "vitest";
+import { NO_DETAILS, type ExtractionUpdate, type ScoutedEvent } from "../pipeline/types.js";
+import type { Store } from "./store.js";
+
+/**
+ * Behaviour every Store must share (SPEC "Risks": MemoryStore drifting from SupabaseStore).
+ * Runs on MemoryStore in `npm run check` and on Supabase in `npm run smoke:live`. Every key the
+ * suite writes starts with `tag`, and its clock is in 2099, so a live run never mixes with real data
+ * or real spend; the live runner deletes the tagged rows afterwards.
+ */
+export function storeContract(name: string, open: () => Promise<Store>, tag: string): void {
+  const now = new Date("2099-01-10T09:00:00.000Z");
+  const later = new Date("2099-01-10T10:00:00.000Z");
+  let counter = 0;
+
+  function scouted(overrides: Partial<ScoutedEvent> = {}): ScoutedEvent {
+    counter++;
+    return {
+      source: `${tag}-src`,
+      sourceId: `${tag}-${String(counter)}`,
+      canonicalUrl: `https://contract.example/${tag}/${String(counter)}`,
+      dedupeHash: `${tag}-hash-${String(counter)}`,
+      title: "Contract Hack",
+      organiser: "Org",
+      type: "hackathon",
+      startsAt: "2099-02-01T08:00:00.000Z",
+      endsAt: "2099-02-02T18:00:00.000Z",
+      timezone: "Europe/Athens",
+      locationText: "Athens, Greece",
+      isOnline: false,
+      scoutedCityId: "athens",
+      accessType: "open",
+      registerUrl: null,
+      prizes: "€1,000",
+      tags: ["ai", "robotics"],
+      unverifiedFields: ["time"],
+      ...overrides,
+    };
+  }
+
+  function update(overrides: Partial<ExtractionUpdate> = {}): ExtractionUpdate {
+    return {
+      ...NO_DETAILS,
+      organiser: "Org",
+      startsAt: "2099-02-01T09:00:00.000Z",
+      endsAt: "2099-02-02T17:00:00.000Z",
+      timezone: "Europe/Athens",
+      locationText: "Technopolis, Athens, Greece",
+      isOnline: false,
+      accessType: "application",
+      registerUrl: "https://contract.example/apply",
+      prizes: "€1,000",
+      tags: ["robotics"],
+      unverifiedFields: [],
+      city: "Athens",
+      country: "Greece",
+      applyDeadline: "2099-01-20T21:59:59.000Z",
+      summary: "A robotics hackathon.",
+      ...overrides,
+    };
+  }
+
+  describe(`Store contract: ${name}`, () => {
+    it("inserts new events and refuses duplicates by URL, dedupe hash or source id", async () => {
+      const store = await open();
+      const first = scouted();
+      const id = await store.insertIfNew(first, now);
+      expect(id).toEqual(expect.any(Number));
+      expect(
+        await store.insertIfNew({ ...scouted(), canonicalUrl: first.canonicalUrl }, now),
+      ).toBeNull();
+      expect(
+        await store.insertIfNew({ ...scouted(), dedupeHash: first.dedupeHash }, now),
+      ).toBeNull();
+      expect(await store.insertIfNew({ ...scouted(), sourceId: first.sourceId }, now)).toBeNull();
+      // A null dedupe hash never collides with another null.
+      expect(await store.insertIfNew(scouted({ dedupeHash: null }), now)).not.toBeNull();
+      expect(await store.insertIfNew(scouted({ dedupeHash: null }), now)).not.toBeNull();
+    });
+
+    it("round-trips every field of a stored event", async () => {
+      const store = await open();
+      const event = scouted({ listingText: "Listing: Contract Hack" });
+      const id = await store.insertIfNew(event, now, { origin: "link" });
+      if (id === null) throw new Error("not inserted");
+      const stored = await store.getEvent(id);
+      const { listingText, ...rest } = event;
+      expect(stored).toMatchObject({
+        ...rest,
+        ...NO_DETAILS,
+        id,
+        status: "pending_extraction",
+        origin: "link",
+        addedBy: null,
+        listingText,
+      });
+      expect(await store.getEvent(-1)).toBeNull();
+    });
+
+    it("applies an extraction only while the event is pending", async () => {
+      const store = await open();
+      const id = await store.insertIfNew(scouted(), now);
+      if (id === null) throw new Error("not inserted");
+      await store.applyExtraction(id, update(), "ready", later);
+      expect(await store.getEvent(id)).toMatchObject({ ...update(), status: "ready" });
+      await store.applyExtraction(id, update({ summary: "changed" }), "closed", later);
+      expect(await store.getEvent(id)).toMatchObject({
+        summary: "A robotics hackathon.",
+        status: "ready",
+      });
+      const ready = await store.eventsByStatus("ready", 1000);
+      expect(ready.map((e) => e.id)).toContain(id);
+    });
+
+    it("lists pending events least recently tried first, without ended ones", async () => {
+      const store = await open();
+      const a = await store.insertIfNew(scouted(), now);
+      const b = await store.insertIfNew(scouted(), now);
+      const ended = await store.insertIfNew(scouted({ endsAt: "2099-01-01T00:00:00.000Z" }), now);
+      if (a === null || b === null || ended === null) throw new Error("not inserted");
+      await store.deferExtraction(a, later);
+      const pending = (await store.eventsPendingExtraction(now, 1000)).map((e) => e.id);
+      expect(pending).not.toContain(ended);
+      expect(pending.indexOf(b)).toBeLessThan(pending.indexOf(a));
+    });
+
+    it("fails an extraction after the maximum number of attempts", async () => {
+      const store = await open();
+      const id = await store.insertIfNew(scouted(), now);
+      if (id === null) throw new Error("not inserted");
+      await store.failExtraction(id, 2, now);
+      expect((await store.getEvent(id))?.status).toBe("pending_extraction");
+      await store.failExtraction(id, 2, now);
+      expect((await store.getEvent(id))?.status).toBe("extraction_failed");
+    });
+
+    it("refreshes listing text only while pending", async () => {
+      const store = await open();
+      const event = scouted({ listingText: "old" });
+      const id = await store.insertIfNew(event, now);
+      if (id === null) throw new Error("not inserted");
+      await store.refreshListingText({ ...event, listingText: "new" });
+      expect((await store.getEvent(id))?.listingText).toBe("new");
+      await store.applyExtraction(id, update(), "ready", later);
+      await store.refreshListingText({ ...event, listingText: "newer" });
+      expect((await store.getEvent(id))?.listingText).toBe("new");
+    });
+
+    it("caches extractions per URL and replaces them", async () => {
+      const store = await open();
+      const url = `https://contract.example/${tag}/page`;
+      expect(await store.getExtraction(url)).toBeNull();
+      const cached = {
+        url,
+        contentHash: "h1",
+        model: "claude-haiku-5-5",
+        rawJson: "{}",
+        inputTokens: 100,
+        outputTokens: 50,
+        costUsd: 0.000035,
+      };
+      await store.saveExtraction(cached, now);
+      expect(await store.getExtraction(url)).toEqual(cached);
+      await store.saveExtraction(
+        { ...cached, model: "claude-sonnet-5-5", contentHash: "h2" },
+        later,
+      );
+      expect(await store.getExtraction(url)).toMatchObject({
+        model: "claude-sonnet-5-5",
+        contentHash: "h2",
+      });
+    });
+
+    it("sums LLM spend as the larger of the call log and the run totals", async () => {
+      const store = await open();
+      const since = new Date("2099-01-10T00:00:00.000Z");
+      const base = await store.llmSpendSince(since);
+      const runId = await store.startRun(now);
+      await store.recordLlmCall({
+        runId,
+        userId: null,
+        purpose: "extract",
+        url: `https://contract.example/${tag}/call`,
+        model: "claude-haiku-5-5",
+        outcome: "ok",
+        inputTokens: 1000,
+        outputTokens: 100,
+        costUsd: 0.25,
+        at: now,
+      });
+      expect(await store.llmSpendSince(since)).toBeCloseTo(base + 0.25);
+      await store.finishRun(
+        runId,
+        { itemsFetched: 1, itemsNew: 1, itemsLlm: 1, costUsd: 0.5, errors: ["note"] },
+        later,
+      );
+      // A lost call-log row can't hide spend: the run total counts too.
+      expect(await store.llmSpendSince(since)).toBeGreaterThanOrEqual(base + 0.5 - 1e-9);
+    });
+
+    it("tracks a source's failure streak and resets it on success", async () => {
+      const store = await open();
+      const source = `${tag}-health`;
+      expect(await store.recordSourceRun(source, "boom", now)).toEqual({
+        consecutiveFailures: 1,
+        failingSince: now.toISOString(),
+      });
+      expect(await store.recordSourceRun(source, "boom again", later)).toEqual({
+        consecutiveFailures: 2,
+        failingSince: now.toISOString(),
+      });
+      expect(await store.recordSourceRun(source, null, later)).toEqual({
+        consecutiveFailures: 0,
+        failingSince: null,
+      });
+    });
+
+    it("stores settings", async () => {
+      const store = await open();
+      const key = `${tag}-setting`;
+      expect(await store.getSetting(key)).toBeNull();
+      await store.saveSetting(key, "1", now);
+      await store.saveSetting(key, "2", later);
+      expect(await store.getSetting(key)).toBe("2");
+    });
+
+    it("lists active cities as known city ids", async () => {
+      const store = await open();
+      const ids = await store.activeCityIds();
+      expect(Array.isArray(ids)).toBe(true);
+      for (const id of ids) expect(typeof id).toBe("string");
+    });
+  });
+}
