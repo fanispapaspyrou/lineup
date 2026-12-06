@@ -7,7 +7,7 @@ test("landing leads to sign-up, and the API runs in replay mode", async ({ page,
   expect(await health.json()).toEqual({ ok: true, mode: "replay" });
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("events that matter");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("opportunities that matter");
   await page.getByRole("link", { name: "Get started" }).click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();

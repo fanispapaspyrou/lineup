@@ -108,6 +108,28 @@
   -webkit-text-stroke: 1.5px var(--color-muted);
 }
 
+/* Collapsible line: animate between these with transition-[grid-template-rows]. */
+@utility rows-collapsed {
+  grid-template-rows: 0fr;
+}
+@utility rows-open {
+  grid-template-rows: 1fr;
+}
+
+/* A step numeral not yet reached by the landing rail: pencilled in, billed when the line arrives. */
+@utility numeral-pencil {
+  /* Must beat the numeral's own text colour utility, which Tailwind emits later. */
+  color: transparent !important;
+  -webkit-text-stroke: 1.5px var(--color-muted);
+}
+
+/* SplitText line masks (landing-motion): billing type sits at 0.86 line-height, so give the clip
+   room for descenders without moving the line. */
+.split-line-mask {
+  padding-block: 0.12em;
+  margin-block: -0.12em;
+}
+
 @layer base {
   html {
     background: var(--color-paper);

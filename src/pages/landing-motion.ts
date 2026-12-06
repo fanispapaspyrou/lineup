@@ -1,0 +1,163 @@
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
+import type { RefObject } from "react";
+
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
+
+// Calm tempo (PRODUCT.md "Landing motion"): short rises, soft strong ease-out, short staggers.
+// Opacity, not autoAlpha: text waiting for its reveal must stay in the tab order.
+const RISE = { y: 14, opacity: 0, duration: 0.7, ease: "power3.out" } as const;
+const LINES = { yPercent: 105, duration: 0.95, stagger: 0.09, ease: "power4.out" } as const;
+const RULE = { scaleX: 0, duration: 0.9, ease: "expo.out" } as const;
+
+const all = <T extends Element>(root: Element, selector: string) => [
+  ...root.querySelectorAll<T>(selector),
+];
+
+/**
+ * Lines rise out of a mask. Split once fonts are in (line breaks depend on them), then revert to
+ * plain text when done, so later resizes reflow normally.
+ */
+function maskedLines(target: Element, context: gsap.Context) {
+  gsap.set(target, { autoAlpha: 0 });
+  void document.fonts.ready.then(() => {
+    // The page may have unmounted (or StrictMode remounted it) while fonts loaded.
+    if (context.isReverted || !target.isConnected) return;
+    context.add(() => {
+      const split = SplitText.create(target, {
+        type: "lines",
+        mask: "lines",
+        linesClass: "split-line",
+      });
+      gsap.set(target, { autoAlpha: 1 });
+      gsap.from(split.lines, {
+        ...LINES,
+        onComplete: () => {
+          split.revert();
+        },
+      });
+    });
+  });
+}
+
+/**
+ * The landing's motion, scoped to `scope`. Elements opt in with data attributes:
+ * hero-title / hero-rise / hero-bill for the entrance, section-title and reveal-item (with a
+ * data-rule and data-reveal-body inside) for scroll reveals, rail / rail-fill / step-num for the
+ * scroll-drawn steps rail. Reduced motion leaves everything in its final state.
+ */
+export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillReady: () => void) {
+  useGSAP(
+    () => {
+      const root = scope.current;
+      if (root === null) return;
+      const mm = gsap.matchMedia();
+
+      mm.add("(prefers-reduced-motion: reduce)", () => {
+        onBillReady();
+      });
+
+      mm.add("(prefers-reduced-motion: no-preference)", (context) => {
+        // Hero: headline, then copy and actions, then the bill arrives and starts scoring.
+        const title = root.querySelector("[data-hero-title]");
+        if (title !== null) maskedLines(title, context);
+        const hero = gsap.timeline();
+        hero.from(
+          all(root, "[data-hero-chrome]"),
+          { autoAlpha: 0, duration: 0.5, ease: "power2.out" },
+          0,
+        );
+        hero.from(all(root, "[data-hero-rise]"), { ...RISE, stagger: 0.08 }, 0.35);
+        hero.from(all(root, "[data-hero-bill]"), { ...RISE, y: 28, duration: 0.9 }, 0.5);
+        hero.call(onBillReady, [], 0.8);
+
+        // Section titles rise out of their mask when they scroll in. Work started later joins
+        // the context, so unmount still reverts it.
+        for (const heading of all(root, "[data-section-title]")) {
+          gsap.set(heading, { autoAlpha: 0 });
+          ScrollTrigger.create({
+            trigger: heading,
+            start: "top 85%",
+            once: true,
+            onEnter: () => {
+              maskedLines(heading, context);
+            },
+          });
+        }
+
+        // Each item rules its line first, then its text rises under it.
+        const items = all<HTMLElement>(root, "[data-reveal-item]");
+        for (const item of items) {
+          gsap.set(all(item, "[data-rule]"), { scaleX: 0 });
+          gsap.set(all(item, "[data-reveal-body]"), { y: RISE.y, opacity: 0 });
+        }
+        ScrollTrigger.batch(items, {
+          start: "top 88%",
+          once: true,
+          onEnter: (batch) => {
+            context.add(() => {
+              batch.forEach((item, index) => {
+                const tl = gsap.timeline({ delay: index * 0.1 });
+                tl.to(all(item, "[data-rule]"), { ...RULE, scaleX: 1 });
+                tl.to(all(item, "[data-reveal-body]"), { ...RISE, y: 0, opacity: 1 }, 0.15);
+              });
+            });
+          },
+        });
+
+        // The bill grows after it scores (and on every re-pick), pushing everything below down:
+        // re-measure trigger positions when the page height changes.
+        let lastHeight = root.offsetHeight;
+        let pending = 0;
+        const heightWatch = new ResizeObserver(() => {
+          if (root.offsetHeight === lastHeight) return;
+          lastHeight = root.offsetHeight;
+          window.clearTimeout(pending);
+          pending = window.setTimeout(() => {
+            ScrollTrigger.refresh();
+          }, 150);
+        });
+        heightWatch.observe(root);
+
+        // Steps rail: the orange line follows the scroll, and each pencilled-in numeral is
+        // billed (filled) as the line reaches it, and pencilled in again on the way back up.
+        const rail = root.querySelector("[data-rail]");
+        const fill = root.querySelector("[data-rail-fill]");
+        if (rail !== null && fill !== null) {
+          gsap.fromTo(
+            fill,
+            { scaleY: 0 },
+            {
+              scaleY: 1,
+              ease: "none",
+              scrollTrigger: { trigger: rail, start: "top 65%", end: "bottom 65%", scrub: 0.6 },
+            },
+          );
+          for (const numeral of all(root, "[data-step-num]")) {
+            numeral.classList.add("numeral-pencil");
+            ScrollTrigger.create({
+              trigger: numeral,
+              start: "center 65%",
+              onEnter: () => {
+                numeral.classList.remove("numeral-pencil");
+              },
+              onLeaveBack: () => {
+                numeral.classList.add("numeral-pencil");
+              },
+            });
+          }
+        }
+        return () => {
+          heightWatch.disconnect();
+          window.clearTimeout(pending);
+          for (const numeral of all(root, "[data-step-num]")) {
+            numeral.classList.remove("numeral-pencil");
+          }
+        };
+      });
+    },
+    { scope },
+  );
+}
