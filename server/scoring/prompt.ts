@@ -2,6 +2,7 @@ import { z } from "zod";
 import { cityById, type City } from "../../src/shared/cities.js";
 import { matchCity } from "../pipeline/normalize.js";
 import type { Profile } from "../../src/shared/profile.js";
+import type { ScoreParts } from "../../src/shared/api.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent } from "../store/store.js";
 
@@ -37,7 +38,7 @@ Score every event in five parts, each 0, 1 or 2. The total (0-10) is the sum, ad
 - logistics: 2 = easy for them (local, or online if they want online, or travel they are willing to make with travel funded; affordable, timing workable); 1 = some effort (same country, a cost, or abroad for someone willing to travel); 0 = hard (abroad for someone not willing to travel unless travel is funded, expensive, deadline about to close).
 
 Rules:
-- Compare the events in the batch with each other before scoring, so a stronger event never scores lower than a weaker one.
+- Judge each event strictly on its own against the five parts above, independent of the other events in the batch, so the same event gets the same score every time.
 - Use only facts on the card. A null field is unknown, not absent: don't count it against the event. Fields listed in "unverified" were stated but not confirmed: give them little weight.
 - "tier" is where the event is for them (local, country, abroad, online); "distance_km" is from their city when known. Distance alone sets the most logistics can be: for someone "willing to travel", an abroad event is at most 1 with no travel_support listed (not 0) and up to 2 when travel is funded; for anyone else, an abroad event is 0, or at most 1 when travel is funded; a same-country event is at most 1. A cost or a closing deadline can still lower it.
 - "liked" and "passed_on" are events they saved or dismissed: lean towards what they liked and away from what they passed on, but the profile comes first.
@@ -248,6 +249,7 @@ export interface ValidScore {
   /** Sum of the five parts, 0–10. */
   score: number;
   reason: string;
+  parts: ScoreParts;
 }
 
 /** An off-topic event never scores above this, nor one the person isn't eligible for above 2. */
@@ -304,6 +306,13 @@ export function validateScores(
       score: totalScore(parsed.data),
       reason:
         reason.length > MAX_REASON_CHARS ? `${reason.slice(0, MAX_REASON_CHARS - 1)}…` : reason,
+      parts: {
+        fit: parsed.data.fit,
+        handsOn: parsed.data.hands_on,
+        payoff: parsed.data.payoff,
+        chance: parsed.data.chance,
+        logistics: parsed.data.logistics,
+      },
     });
   }
   return valid;

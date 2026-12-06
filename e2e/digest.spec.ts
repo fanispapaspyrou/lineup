@@ -14,12 +14,7 @@ interface OutboxMessage {
 test("sends the digest now and unsubscribes from its link", async ({ page }) => {
   const email = `alex+digest${String(Date.now())}@example.test`;
   await onboardAlex(page, email);
-  await expect(page.getByTestId("event-card").getByTestId("score")).toHaveText([
-    "9",
-    "8",
-    "6",
-    "3",
-  ]);
+  await expect(page.getByTestId("event-card").getByTestId("score")).toHaveText(["9", "8", "6"]);
 
   await page.getByRole("link", { name: "Profile" }).click();
   const weekly = page.getByRole("button", { name: "Weekly", exact: true });

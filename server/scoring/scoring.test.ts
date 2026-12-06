@@ -232,24 +232,27 @@ describe("eventCard and scoringPrompt", () => {
     const person = JSON.parse(prompt.split("\n")[1] ?? "") as { formats: string[] };
     // The rule softens distance only for someone "willing to travel": the label must match it.
     expect(person.formats).toContain("willing to travel");
-    expect(SCORING_SYSTEM).toContain('for someone "willing to travel", an abroad event is at most 1');
+    expect(SCORING_SYSTEM).toContain(
+      'for someone "willing to travel", an abroad event is at most 1',
+    );
   });
 
-  it("builds taste from saved, going and dismissed events, at most 6 of each", () => {
-    const events = Array.from({ length: 9 }, (_, index) =>
+  it("builds taste from saved, going, dismissed and hidden events, at most 6 of each", () => {
+    const events = Array.from({ length: 10 }, (_, index) =>
       event({ id: index + 1, title: `E${String(index + 1)}` }),
     );
-    const statuses = new Map<number, "saved" | "going" | "dismissed">([
+    const statuses = new Map<number, "saved" | "going" | "dismissed" | "hidden">([
       [1, "saved"],
       [2, "going"],
       [3, "dismissed"],
+      [10, "hidden"],
       [42, "saved"],
       ...[4, 5, 6, 7, 8, 9].map((id) => [id, "saved"] as [number, "saved"]),
     ]);
     const taste = tasteFrom(events, statuses);
     expect(taste.liked).toHaveLength(6);
     expect(taste.liked.slice(0, 2).map((item) => item.title)).toEqual(["E1", "E2"]);
-    expect(taste.passedOn.map((item) => item.title)).toEqual(["E3"]);
+    expect(taste.passedOn.map((item) => item.title)).toEqual(["E3", "E10"]);
   });
 });
 
@@ -269,7 +272,11 @@ describe("validateScores", () => {
     });
     const valid = validateScores(text, new Set([1, 2, 3, 4, 5, 6]));
     expect([...valid.keys()]).toEqual([1, 5]);
-    expect(valid.get(1)).toEqual({ score: 9, reason: "Great fit" });
+    expect(valid.get(1)).toEqual({
+      score: 9,
+      reason: "Great fit",
+      parts: { fit: 2, handsOn: 2, payoff: 1, chance: 2, logistics: 2 },
+    });
     expect(valid.get(5)?.reason).toHaveLength(140);
     expect(validateScores("not json", new Set([1])).size).toBe(0);
     expect(validateScores(null, new Set([1])).size).toBe(0);
@@ -353,25 +360,112 @@ function deps(store: MemoryStore, llm: LlmClient, monthlyBudgetUsd = 10) {
 }
 
 describe("scoreUser", () => {
-  it("scores the top 50 in 5 batches of 10 at high effort and is a no-op once fresh", async () => {
+  it("scores the top 50 in 3 batches of 20 at medium effort and is a no-op once fresh", async () => {
     const store = await storeWith(60);
     const llm = new FakeLlm((ids) =>
       answer(ids.map((id) => ({ event_id: id, score: id % 11, reason: `reason ${String(id)}` }))),
     );
     const result = await scoreUser(deps(store, llm), "u1");
     expect(result).toMatchObject({ status: "scored", llmScored: 50, heuristic: 0 });
-    expect(llm.requests).toHaveLength(5);
-    expect(llm.requests.every((request) => request.prompt.split("\n").length === 4 + 10)).toBe(
-      true,
-    );
-    expect(llm.requests.every((request) => request.effort === "high")).toBe(true);
-    expect(store.llmCalls.filter((call) => call.purpose === "score")).toHaveLength(5);
+    expect(llm.requests).toHaveLength(3);
+    expect(llm.requests.map((request) => request.prompt.split("\n").length - 4)).toEqual([
+      20, 20, 10,
+    ]);
+    expect(llm.requests.every((request) => request.effort === "medium")).toBe(true);
+    expect(store.llmCalls.filter((call) => call.purpose === "score")).toHaveLength(3);
     // Idempotent per (user, profile hash): the top 50 are fresh, so a repeat call is a no-op.
     expect((await scoreUser(deps(store, llm), "u1")).status).toBe("fresh");
-    expect(llm.requests).toHaveLength(5);
+    expect(llm.requests).toHaveLength(3);
     // The cron looks deeper and scores the remaining 10.
     expect(await scoreUser(deps(store, llm), "u1", 100)).toMatchObject({ llmScored: 10 });
-    expect(llm.requests).toHaveLength(6);
+    expect(llm.requests).toHaveLength(4);
+  });
+
+  it("keeps cron scoring calls out of the user's daily interactive cap", async () => {
+    const store = await storeWith(3);
+    const runId = await store.startRun(now);
+    for (let index = 0; index < DAILY_SCORE_CALLS; index++) {
+      await store.recordLlmCall({
+        runId,
+        userId: "u1",
+        purpose: "score",
+        url: "cron",
+        model: "claude-haiku-5-5",
+        outcome: "ok",
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: 0,
+        at: now,
+      });
+    }
+    const llm = new FakeLlm((ids) =>
+      answer(ids.map((id) => ({ event_id: id, score: 8, reason: "fits" }))),
+    );
+    const result = await scoreUser(deps(store, llm), "u1");
+    expect(result).toMatchObject({ status: "scored", llmScored: 3, heuristic: 0 });
+    expect(llm.requests).toHaveLength(1);
+  });
+
+  it("preserves cached scores when editing a profile and changing it back", async () => {
+    const store = await storeWith(3);
+    const llm = new FakeLlm((ids) =>
+      answer(ids.map((id) => ({ event_id: id, score: 8, reason: "fits" }))),
+    );
+    await scoreUser(deps(store, llm), "u1");
+    expect(llm.requests).toHaveLength(1);
+
+    // Edit goals -> new profile hash scores cleanly.
+    const edited = { ...input, goals: "Explore cloud security" };
+    await store.forUser("u1").saveProfile(edited, profileHash(edited), now);
+    await scoreUser(deps(store, llm), "u1");
+    expect(llm.requests).toHaveLength(2);
+
+    // Revert to original goals -> instant cache hit, 0 LLM calls.
+    await store.forUser("u1").saveProfile(input, profileHash(input), now);
+    const reverted = await scoreUser(deps(store, llm), "u1");
+    expect(reverted.status).toBe("fresh");
+    expect(llm.requests).toHaveLength(2);
+  });
+
+  it("prioritizes user-added link events ahead of the heuristic cut", async () => {
+    const store = await storeWith(55);
+    const linkId = await store.insertIfNew(
+      {
+        source: "link",
+        sourceId: "https://example.test/philoxenia",
+        canonicalUrl: "https://example.test/philoxenia",
+        dedupeHash: null,
+        title: "Philoxenia SF",
+        organiser: "Hustle Hours",
+        type: "other",
+        startsAt: null,
+        endsAt: null,
+        timezone: "UTC",
+        locationText: "San Francisco",
+        isOnline: false,
+        scoutedCityId: null,
+        accessType: null,
+        registerUrl: null,
+        prizes: null,
+        tags: [],
+        unverifiedFields: [],
+      },
+      now,
+      { origin: "link", addedBy: "u1" },
+    );
+    if (linkId === null) throw new Error("link insert failed");
+    const linkEvent = await store.getEvent(linkId);
+    if (linkEvent === null) throw new Error("link missing");
+    await store.applyExtraction(linkId, { ...linkEvent, ...NO_DETAILS }, "ready", now);
+    await store.addUserLink("u1", linkId);
+
+    const scoredIds: number[] = [];
+    const llm = new FakeLlm((ids) => {
+      scoredIds.push(...ids);
+      return answer(ids.map((id) => ({ event_id: id, score: 8, reason: "fits" })));
+    });
+    await scoreUser(deps(store, llm), "u1");
+    expect(scoredIds).toContain(linkId);
   });
 
   it("shares one run between parallel calls for the same user", async () => {
@@ -394,6 +488,7 @@ describe("scoreUser", () => {
       eventId: 1,
       score: 9,
       reason: "fits",
+      parts: { fit: 2, handsOn: 2, payoff: 2, chance: 1, logistics: 2 },
       model: "haiku" as const,
       profileHash: profile.profileHash,
       scoredAt: now.toISOString(),
@@ -490,6 +585,7 @@ describe("scoreUser", () => {
     const llm = new FakeLlm(() => answer([]));
     const result = await scoreUser(deps(store, llm), "u1");
     expect(result.notes).toEqual(["daily scoring cap reached"]);
+    expect(result.capped).toBe(true);
     expect(llm.requests).toHaveLength(0);
   });
 

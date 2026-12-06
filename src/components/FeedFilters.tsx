@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { FILTER_TYPES, FORMATS, TYPE_LABEL, VIEWS, type FeedQuery } from "../lib/feed-query.ts";
+import {
+  FILTER_TYPES,
+  FORMATS,
+  TYPE_LABEL,
+  VIEWS,
+  type FeedFormat,
+  type FeedQuery,
+} from "../lib/feed-query.ts";
 
 function FilterChip({
   pressed,
@@ -36,10 +43,19 @@ function Divider() {
 export function FeedFilters({
   query,
   onChange,
+  enabledFormats,
 }: {
   query: FeedQuery;
   onChange: (next: FeedQuery) => void;
+  /** Formats turned on in the user's profile; disabled formats are hidden unless active in the URL. */
+  enabledFormats?: readonly FeedFormat[];
 }) {
+  const visibleFormats =
+    enabledFormats === undefined
+      ? FORMATS
+      : FORMATS.filter(
+          (format) => enabledFormats.includes(format.value) || query.format === format.value,
+        );
   return (
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="Show" className="grid grid-cols-4 border-b border-ink/25">
@@ -78,8 +94,8 @@ export function FeedFilters({
         >
           8+ only
         </FilterChip>
-        <Divider />
-        {FORMATS.map((format) => (
+        {visibleFormats.length > 0 && <Divider />}
+        {visibleFormats.map((format) => (
           <FilterChip
             key={format.value}
             pressed={query.format === format.value}

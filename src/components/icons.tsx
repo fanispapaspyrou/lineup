@@ -82,3 +82,31 @@ export function PeopleIcon({ className = "size-4" }: IconProps) {
     </svg>
   );
 }
+
+export function TrashIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 7h16" />
+      <path d="M9 7V4.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V7" />
+      <path d="M6.5 7 7.5 19.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7" />
+      <path d="M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+export function ChevronIcon({
+  open = false,
+  className = "size-4",
+}: {
+  open?: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      {...base}
+      className={`${className} transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}

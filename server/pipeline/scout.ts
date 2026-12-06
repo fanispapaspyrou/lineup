@@ -17,6 +17,7 @@ import { buildSources } from "./sources/index.js";
 import type { ScoutedEvent } from "./types.js";
 
 export interface RunSummary {
+  runId: number;
   mode: "live" | "replay";
   sources: number;
   itemsFetched: number;
@@ -232,6 +233,7 @@ export async function runPipeline(
   }
 
   return {
+    runId,
     mode: deps.mode,
     sources: sources.length,
     itemsFetched,

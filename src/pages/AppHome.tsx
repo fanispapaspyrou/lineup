@@ -4,6 +4,7 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { AddByLink } from "../components/AddByLink.tsx";
 import { EventCard, EventCardSkeleton } from "../components/EventCard.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
+import { ChevronIcon } from "../components/icons.tsx";
 import { Button, Masthead, mastLinkClass } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
 import { auth } from "../lib/auth.ts";
@@ -12,6 +13,7 @@ import {
   paramsFromQuery,
   queryFromParams,
   VIEWS,
+  type FeedFormat,
   type FeedQuery,
   type FeedView,
 } from "../lib/feed-query.ts";
@@ -19,22 +21,31 @@ import { downloadIcs } from "../lib/ics.ts";
 import { useFlip } from "../lib/use-flip.ts";
 import { useSession } from "../lib/session-context.ts";
 import type {
+  ClearDismissedResponse,
   EventStatusResponse,
   FeedEvent,
   FeedResponse,
   MeResponse,
+  ScoreResponse,
+  ScoringState,
   UserEventStatus,
 } from "../shared/api.ts";
 
+/** Default "For you" cutoff: strong matches stay up front; lower scores sit behind a toggle. */
+const STRONG_MIN_SCORE = 6;
+const FEATURED_PAGE = 25;
+const LOWER_PAGE = 20;
+
 /** Whether an event still belongs in the list after its status changes. */
 function belongs(view: FeedView, status: UserEventStatus | null): boolean {
+  if (status === "hidden") return false;
   return view === "all" ? status !== "dismissed" : status === view;
 }
 
 type Load =
   | { state: "loading" }
   | { state: "error" }
-  | { state: "ready"; events: FeedEvent[]; refreshing: boolean };
+  | { state: "ready"; events: FeedEvent[]; refreshing: boolean; scoringState: ScoringState };
 
 interface Toast {
   id: number;
@@ -64,8 +75,37 @@ export function AppHome() {
   const query = queryFromParams(searchParams);
   const queryKey = paramsFromQuery(query).toString();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const [enabledFormats, setEnabledFormats] = useState<FeedFormat[] | undefined>(undefined);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [scoring, setScoring] = useState(false);
+  // Per-filter view state: automatically resets whenever queryKey changes (zero setState-in-effect).
+  const [viewUi, setViewUi] = useState<{
+    key: string;
+    showLower: boolean;
+    featuredLimit: number;
+    lowerLimit: number;
+    confirmClear: boolean;
+  }>({
+    key: queryKey,
+    showLower: false,
+    featuredLimit: FEATURED_PAGE,
+    lowerLimit: LOWER_PAGE,
+    confirmClear: false,
+  });
+  const activeUi =
+    viewUi.key === queryKey
+      ? viewUi
+      : {
+          key: queryKey,
+          showLower: false,
+          featuredLimit: FEATURED_PAGE,
+          lowerLimit: LOWER_PAGE,
+          confirmClear: false,
+        };
+  const updateUi = (patch: Partial<Omit<typeof activeUi, "key">>) => {
+    setViewUi({ ...activeUi, ...patch, key: queryKey });
+  };
+  const [clearing, setClearing] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [toastPaused, setToastPaused] = useState(false);
   // Bumped by "Try again" to rerun the loading effects (and the scoring that follows).
@@ -93,9 +133,13 @@ export function AppHome() {
     load.state === "ready" ? load.events.map((event) => event.id).join(",") : "",
   );
 
-  const showToast = useCallback((message: string, action?: Toast["action"]) => {
-    setToast({ id: Date.now(), message, ...(action === undefined ? {} : { action }) });
-  }, []);
+  const showToast = (message: string, action?: Toast["action"]) => {
+    setToast((previous) => ({
+      id: (previous?.id ?? 0) + 1,
+      message,
+      ...(action === undefined ? {} : { action }),
+    }));
+  };
 
   // Hovering or focusing the toast holds it, so Undo stays reachable by keyboard.
   useEffect(() => {
@@ -146,7 +190,12 @@ export function AppHome() {
     try {
       const feed = await api<FeedResponse>(`/feed${key === "" ? "" : `?${key}`}`);
       if (request !== latestRequest.current) return null;
-      setLoad({ state: "ready", events: withOverrides(feed.events, view), refreshing: false });
+      setLoad({
+        state: "ready",
+        events: withOverrides(feed.events, view),
+        refreshing: false,
+        scoringState: feed.scoringState,
+      });
       return feed;
     } catch (error) {
       // An old list under new filters would be wrong: show the error with its retry instead.
@@ -168,6 +217,16 @@ export function AppHome() {
       .then((me) => {
         if (!run.active) return;
         showGoing.current = me.profile?.showGoing === true;
+        if (me.profile !== null) {
+          let formats: FeedFormat[] = [...me.profile.formats];
+          // Users with no curated home city ("Other / anywhere") see every in-person event as
+          // abroad/travel, never "local", so drop Nearby and keep Travel.
+          if (me.profile.cityId === null) {
+            formats = formats.filter((format) => format !== "local");
+            if (!formats.includes("travel")) formats.push("travel");
+          }
+          setEnabledFormats(formats);
+        }
         setOnboarded(me.profile !== null);
       })
       .catch(() => {
@@ -190,8 +249,13 @@ export function AppHome() {
         scoredOnce.current = true;
         setScoring(true);
         try {
-          await api("/score", { method: "POST" });
-          await fetchFeed();
+          const result = await api<ScoreResponse>("/score", { method: "POST" });
+          const next = await fetchFeed();
+          if (result.capped === true && next !== null) {
+            setLoad((current) =>
+              current.state === "ready" ? { ...current, scoringState: "capped" } : current,
+            );
+          }
         } catch {
           // Quick matches stay; the next visit retries quietly.
         } finally {
@@ -229,7 +293,7 @@ export function AppHome() {
   const setStatus = (
     event: FeedEvent,
     status: UserEventStatus | null,
-    { undo = false }: { undo?: boolean } = {},
+    { undo = false, renderedIds }: { undo?: boolean; renderedIds?: readonly number[] } = {},
   ) => {
     const view = query.view;
     const overrides = statusOverrides.current;
@@ -237,9 +301,9 @@ export function AppHome() {
     const previousOverride = overrides.get(event.id);
     overrides.set(event.id, status);
     if (load.state === "ready" && !belongs(view, status)) {
-      const index = load.events.findIndex((item) => item.id === event.id);
-      if (index !== -1)
-        focusAfter.current = load.events[index + 1]?.id ?? load.events[index - 1]?.id ?? "heading";
+      const ids = renderedIds ?? load.events.map((item) => item.id);
+      const index = ids.indexOf(event.id);
+      if (index !== -1) focusAfter.current = ids[index + 1] ?? ids[index - 1] ?? "heading";
     }
     setLoad((current) =>
       current.state === "ready"
@@ -270,10 +334,17 @@ export function AppHome() {
               setStatus({ ...event, status }, event.status, { undo: true });
             },
           });
+        } else if (status === "hidden") {
+          showToast(`Removed “${event.title}” permanently`, {
+            label: "Undo",
+            run: () => {
+              setStatus({ ...event, status }, event.status, { undo: true });
+            },
+          });
         } else if (!belongs(view, status)) {
           showToast(
             status === null
-              ? "Removed from this list"
+              ? "Restored to your lineup"
               : `Moved to ${status === "going" ? "Going" : "Saved"}`,
           );
         }
@@ -316,6 +387,29 @@ export function AppHome() {
     card.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [load, pinnedId]);
 
+  const clearAllDismissed = async () => {
+    if (clearing) return;
+    setClearing(true);
+    try {
+      const { cleared } = await api<ClearDismissedResponse>("/events/dismissed/clear", {
+        method: "POST",
+      });
+      for (const [id, status] of statusOverrides.current) {
+        if (status === "dismissed") statusOverrides.current.set(id, "hidden");
+      }
+      focusAfter.current = "heading";
+      updateUi({ confirmClear: false });
+      await fetchFeed();
+      showToast(
+        cleared === 1 ? "Removed 1 dismissed event" : `Removed ${String(cleared)} dismissed events`,
+      );
+    } catch {
+      showToast("Couldn't clear dismissed events. Try again.");
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const retry = () => {
     setLoad({ state: "loading" });
     setAttempt((count) => count + 1);
@@ -334,14 +428,60 @@ export function AppHome() {
           ...load.events.filter((event) => event.id === pinnedId),
           ...load.events.filter((event) => event.id !== pinnedId),
         ];
+
+  const curateForYou = query.view === "all" && !query.topOnly;
+  const featured = curateForYou
+    ? shown.filter(
+        (event) => event.score >= STRONG_MIN_SCORE || event.addedByMe || event.id === pinnedId,
+      )
+    : shown;
+  const lowerScored = curateForYou
+    ? shown.filter(
+        (event) => event.score < STRONG_MIN_SCORE && !event.addedByMe && event.id !== pinnedId,
+      )
+    : [];
+  // If nothing reaches 6+, show the lower-scored matches right away with a clear note rather than an empty wall.
+  const onlyLowerAvailable = curateForYou && featured.length === 0 && lowerScored.length > 0;
+  const visibleFeatured = (onlyLowerAvailable ? lowerScored : featured).slice(
+    0,
+    activeUi.featuredLimit,
+  );
+  const remainingFeatured =
+    (onlyLowerAvailable ? lowerScored : featured).length - visibleFeatured.length;
+  const visibleLower =
+    activeUi.showLower && !onlyLowerAvailable ? lowerScored.slice(0, activeUi.lowerLimit) : [];
+  const remainingLower = lowerScored.length - visibleLower.length;
+  const renderedIds = [...visibleFeatured, ...visibleLower].map((event) => event.id);
+  const handleCardStatus = (event: FeedEvent, status: UserEventStatus | null) => {
+    setStatus(event, status, { renderedIds });
+  };
+
   const viewLabel = VIEWS.find((view) => view.value === query.view)?.label ?? "";
   const statusLine = scoring
-    ? "Scoring events for you…"
+    ? "Scoring your top events…"
     : load.state === "ready"
       ? query.view === "all"
-        ? `${String(count)} ${count === 1 ? "event" : "events"}, best match first`
+        ? onlyLowerAvailable
+          ? `${String(lowerScored.length)} ${lowerScored.length === 1 ? "event" : "events"} below 6, best first`
+          : lowerScored.length > 0
+            ? `${String(featured.length)} strong ${featured.length === 1 ? "match" : "matches"} (6+) · ${String(lowerScored.length)} under 6 tucked away`
+            : `${String(count)} ${count === 1 ? "event" : "events"}, best match first`
         : `${String(count)} ${viewLabel.toLowerCase()}`
       : "";
+  const scoringBanner =
+    load.state === "ready" && !scoring && query.view === "all"
+      ? load.scoringState === "capped"
+        ? {
+            title: "Daily AI scoring limit reached",
+            body: "New profile changes show quick estimates (capped at 7) until midnight UTC, when AI scores refresh automatically.",
+          }
+        : load.scoringState === "fallback"
+          ? {
+              title: "Showing quick estimates for some events",
+              body: "AI scoring was temporarily busy and will upgrade these automatically on the next refresh.",
+            }
+          : null
+      : null;
 
   return (
     <div className="min-h-dvh">
@@ -386,10 +526,71 @@ export function AppHome() {
 
           <AddByLink onAdded={addedByLink} />
 
-          <FeedFilters query={query} onChange={changeQuery} />
+          <FeedFilters
+            query={query}
+            onChange={changeQuery}
+            {...(enabledFormats === undefined ? {} : { enabledFormats })}
+          />
         </div>
 
         <section aria-label="Lineup" className="pt-2 lg:pt-12">
+          {scoringBanner !== null && (
+            <div
+              role="status"
+              data-testid="scoring-banner"
+              className="mb-6 flex flex-col gap-1 rounded-control border border-ink/25 bg-card px-4 py-3"
+            >
+              <p className="font-semibold text-ink">{scoringBanner.title}</p>
+              <p className="text-muted">{scoringBanner.body}</p>
+            </div>
+          )}
+
+          {load.state === "ready" &&
+            query.view === "dismissed" &&
+            shown.length > 0 &&
+            !hasRefinements(query) && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-ink/20 bg-card px-4 py-3">
+                <p className="text-muted">
+                  Dismissed events stay out of your lineup. Restore one, or remove them permanently.
+                </p>
+                {activeUi.confirmClear ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      disabled={clearing}
+                      onClick={() => {
+                        updateUi({ confirmClear: false });
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <button
+                      type="button"
+                      disabled={clearing}
+                      onClick={() => void clearAllDismissed()}
+                      className="inline-flex min-h-11 items-center justify-center rounded-control bg-danger px-4 font-semibold text-paper transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
+                    >
+                      {clearing ? "Removing…" : `Remove all ${String(shown.length)}`}
+                    </button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      updateUi({ confirmClear: true });
+                    }}
+                  >
+                    Clear all
+                  </Button>
+                )}
+              </div>
+            )}
+
+          {onlyLowerAvailable && (
+            <p className="mb-4 rounded-control border border-ink/20 bg-card px-4 py-3 text-muted">
+              No 6+ matches right now — showing the {String(lowerScored.length)} closest below 6.
+            </p>
+          )}
           {load.state === "loading" && (
             <ol className="flex flex-col" aria-label="Loading your lineup" aria-busy="true">
               <EventCardSkeleton />
@@ -459,22 +660,96 @@ export function AppHome() {
           )}
 
           {load.state === "ready" && load.events.length > 0 && (
-            <ol
-              ref={listRef}
-              className={`flex flex-col transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
-              aria-label={query.view === "all" ? "Events, best match first" : `${viewLabel} events`}
-              aria-busy={load.refreshing}
-            >
-              {shown.map((event) => (
-                <EventCard
-                  key={event.id}
-                  event={event}
-                  onStatus={setStatus}
-                  onCalendar={addToCalendar}
-                  goersKey={goingWrites}
-                />
-              ))}
-            </ol>
+            <>
+              <ol
+                ref={listRef}
+                className={`flex flex-col transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
+                aria-label={
+                  query.view === "all" ? "Events, best match first" : `${viewLabel} events`
+                }
+                aria-busy={load.refreshing}
+              >
+                {visibleFeatured.map((event) => (
+                  <EventCard
+                    key={event.id}
+                    event={event}
+                    onStatus={handleCardStatus}
+                    onCalendar={addToCalendar}
+                    goersKey={goingWrites}
+                  />
+                ))}
+              </ol>
+
+              {remainingFeatured > 0 && (
+                <div className="mt-2 border-t border-ink/25 pt-5">
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      updateUi({ featuredLimit: activeUi.featuredLimit + FEATURED_PAGE });
+                    }}
+                  >
+                    Show {String(Math.min(FEATURED_PAGE, remainingFeatured))} more{" "}
+                    {curateForYou && !onlyLowerAvailable ? "strong matches" : "events"}
+                  </Button>
+                </div>
+              )}
+
+              {curateForYou && !onlyLowerAvailable && lowerScored.length > 0 && (
+                <div
+                  className="mt-4 flex flex-col gap-2 border-t-2 border-ink/20 pt-6"
+                  data-testid="lower-scored-section"
+                >
+                  <button
+                    type="button"
+                    aria-expanded={activeUi.showLower}
+                    onClick={() => {
+                      updateUi({ showLower: !activeUi.showLower });
+                    }}
+                    className="inline-flex min-h-11 items-center gap-2 self-start rounded-control border border-ink/25 bg-card px-4 font-semibold text-ink transition-[border-color,scale] duration-150 ease-out hover:border-ink active:scale-97"
+                  >
+                    <span>
+                      {activeUi.showLower
+                        ? "Hide lower-scored events"
+                        : `Show ${String(lowerScored.length)} lower-scored ${lowerScored.length === 1 ? "event" : "events"} (under ${String(STRONG_MIN_SCORE)})`}
+                    </span>
+                    <ChevronIcon open={activeUi.showLower} />
+                  </button>
+                  {!activeUi.showLower && (
+                    <p className="text-muted">
+                      Tucked away so your lineup stays focused on events worth your time.
+                    </p>
+                  )}
+                  {activeUi.showLower && (
+                    <>
+                      <ol className="mt-2 flex flex-col" aria-label="Lower-scored events">
+                        {visibleLower.map((event) => (
+                          <EventCard
+                            key={event.id}
+                            event={event}
+                            onStatus={handleCardStatus}
+                            onCalendar={addToCalendar}
+                            goersKey={goingWrites}
+                          />
+                        ))}
+                      </ol>
+                      {remainingLower > 0 && (
+                        <div className="pt-2">
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              updateUi({ lowerLimit: activeUi.lowerLimit + LOWER_PAGE });
+                            }}
+                          >
+                            Show {String(Math.min(LOWER_PAGE, remainingLower))} more lower-scored
+                            events
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </section>
       </main>

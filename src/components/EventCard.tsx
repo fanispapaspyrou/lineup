@@ -2,14 +2,16 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { api } from "../lib/api.ts";
 import { TYPE_LABEL } from "../lib/feed-query.ts";
 import { formatDay, formatEventDates, formatPlace } from "../lib/format.ts";
-import type { FeedEvent, Goer, GoersResponse, UserEventStatus } from "../shared/api.ts";
+import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import {
   BookmarkIcon,
   CalendarIcon,
+  ChevronIcon,
   DismissIcon,
   GoingIcon,
   PeopleIcon,
   RestoreIcon,
+  TrashIcon,
   WarningIcon,
 } from "./icons.tsx";
 
@@ -25,7 +27,25 @@ function billing(event: FeedEvent): "headliner" | "support" | "pencilled" {
   return event.score >= 8 ? "headliner" : "support";
 }
 
-function ScoreNumeral({ event }: { event: FeedEvent }) {
+const PART_LABELS: { key: keyof ScoreParts; label: string }[] = [
+  { key: "fit", label: "Topic fit" },
+  { key: "handsOn", label: "Hands-on" },
+  { key: "payoff", label: "Payoff" },
+  { key: "chance", label: "Your shot" },
+  { key: "logistics", label: "Getting there" },
+];
+
+function ScoreNumeral({
+  event,
+  breakdownId,
+  breakdownOpen,
+  onToggleBreakdown,
+}: {
+  event: FeedEvent;
+  breakdownId: string;
+  breakdownOpen: boolean;
+  onToggleBreakdown: (() => void) | null;
+}) {
   const bill = billing(event);
   // Billing steps down per tier, as on a real bill: size and colour both carry the score.
   const look = {
@@ -33,20 +53,66 @@ function ScoreNumeral({ event }: { event: FeedEvent }) {
     support: "text-bill-xl text-ink sm:text-bill-2xl",
     pencilled: "text-bill-lg text-outline sm:text-bill-xl",
   }[bill];
+  const numeral = (
+    /* Keyed, so a new score replays the arrival animation. */
+    <span
+      key={`${event.scoreSource}-${String(event.score)}`}
+      className={`block animate-settle font-bill leading-numeral tabular-nums ${look}`}
+      data-testid="score"
+    >
+      {event.score}
+    </span>
+  );
+  if (onToggleBreakdown !== null) {
+    return (
+      <div className="w-16 shrink-0 sm:w-24">
+        <button
+          type="button"
+          onClick={onToggleBreakdown}
+          aria-expanded={breakdownOpen}
+          aria-controls={breakdownId}
+          aria-label={`Score ${String(event.score)} out of 10. Toggle score breakdown`}
+          className="block rounded-control text-left transition-opacity duration-150 hover:opacity-80 active:scale-97"
+        >
+          {numeral}
+        </button>
+      </div>
+    );
+  }
   return (
     <div
       className="w-16 shrink-0 sm:w-24"
       aria-label={`Score ${String(event.score)} out of 10${bill === "pencilled" ? ", quick match" : ""}`}
       role="img"
     >
-      {/* Keyed, so a new score replays the arrival animation. */}
-      <span
-        key={`${event.scoreSource}-${String(event.score)}`}
-        className={`block animate-settle font-bill leading-numeral tabular-nums ${look}`}
-        data-testid="score"
-      >
-        {event.score}
-      </span>
+      {numeral}
+    </div>
+  );
+}
+
+function ScoreBreakdown({ parts, score, id }: { parts: ScoreParts; score: number; id: string }) {
+  const rawSum = parts.fit + parts.handsOn + parts.payoff + parts.chance + parts.logistics;
+  const capNote =
+    parts.chance === 0 && rawSum > score
+      ? "Capped at 2 because eligibility doesn't match your profile."
+      : parts.fit === 0 && rawSum > score
+        ? "Capped at 3 because the topic is outside your interests."
+        : null;
+  return (
+    <div
+      id={id}
+      data-testid="score-breakdown"
+      className="flex w-full animate-rise flex-col gap-2 rounded-control border border-ink/20 bg-card px-4 py-3"
+    >
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">
+        {PART_LABELS.map(({ key, label }) => (
+          <div key={key} className="flex items-baseline justify-between gap-2">
+            <dt className="text-muted">{label}</dt>
+            <dd className="font-semibold tabular-nums text-ink">{parts[key]}/2</dd>
+          </div>
+        ))}
+      </dl>
+      {capNote !== null && <p className="text-muted">{capNote}</p>}
     </div>
   );
 }
@@ -57,6 +123,7 @@ function ActionButton({
   onClick,
   children,
   accent = false,
+  danger = false,
   disabled = false,
   ariaLabel,
 }: {
@@ -65,6 +132,7 @@ function ActionButton({
   onClick: () => void;
   children: ReactNode;
   accent?: boolean;
+  danger?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
 }) {
@@ -73,7 +141,9 @@ function ActionButton({
     ? accent
       ? "bg-accent text-ink hover:bg-accent/90"
       : "bg-ink text-paper hover:bg-ink-soft"
-    : "text-ink hover:bg-ink/5";
+    : danger
+      ? "text-danger hover:bg-danger/10"
+      : "text-ink hover:bg-ink/5";
   return (
     <button
       type="button"
@@ -176,7 +246,15 @@ export interface EventCardProps {
 }
 
 export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCardProps) {
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const breakdownId = useId();
   const bill = billing(event);
+  const hasParts = event.scoreSource === "llm" && event.scoreParts !== null;
+  const toggleBreakdown = hasParts
+    ? () => {
+        setBreakdownOpen((open) => !open);
+      }
+    : null;
   const toggle = (status: UserEventStatus) => {
     onStatus(event, event.status === status ? null : status);
   };
@@ -200,7 +278,12 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
     >
       <article className="flex flex-col gap-4">
         <div className="flex gap-3 sm:gap-4">
-          <ScoreNumeral event={event} />
+          <ScoreNumeral
+            event={event}
+            breakdownId={breakdownId}
+            breakdownOpen={breakdownOpen}
+            onToggleBreakdown={toggleBreakdown}
+          />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
               {event.addedByMe && (
@@ -239,17 +322,37 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
         <div className="flex flex-col gap-3 sm:pl-28">
           {bill === "pencilled" ? (
             <p className="text-muted">
-              <span className="font-semibold text-ink">Quick match.</span>
+              <span className="font-semibold text-ink">Quick match</span> — rough estimate while AI
+              scoring waits.
               {event.summary !== null && <> {event.summary}</>}
             </p>
           ) : (
-            <p
-              className={`animate-rise font-medium text-ink ${bill === "headliner" ? "text-lg" : ""}`}
-              data-testid="reason"
-            >
-              <span className="sr-only">Why it fits you: </span>
-              {event.reason}
-            </p>
+            <div className="flex flex-col items-start gap-1.5">
+              <p
+                className={`animate-rise font-medium text-ink ${bill === "headliner" ? "text-lg" : ""}`}
+                data-testid="reason"
+              >
+                <span className="sr-only">Why it fits you: </span>
+                {event.reason}
+              </p>
+              {hasParts && (
+                <button
+                  type="button"
+                  aria-expanded={breakdownOpen}
+                  aria-controls={breakdownId}
+                  onClick={() => {
+                    setBreakdownOpen((open) => !open);
+                  }}
+                  className="inline-flex min-h-10 items-center gap-1 text-muted underline decoration-line underline-offset-4 transition-colors duration-150 hover:text-ink hover:decoration-ink"
+                >
+                  <span>Why this score?</span>
+                  <ChevronIcon open={breakdownOpen} />
+                </button>
+              )}
+              {breakdownOpen && event.scoreParts !== null && (
+                <ScoreBreakdown id={breakdownId} parts={event.scoreParts} score={event.score} />
+              )}
+            </div>
           )}
 
           {(event.accessType !== null || facts.length > 0) && (
@@ -293,41 +396,12 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
         </div>
       </article>
 
-      <div
-        className="-mx-2 grid grid-cols-4 gap-1 sm:mx-0 sm:ml-25 sm:flex sm:flex-wrap"
-        role="group"
-        aria-label={`Actions for ${event.title}`}
-      >
-        <ActionButton
-          label={event.status === "saved" ? "Saved" : "Save"}
-          pressed={event.status === "saved"}
-          onClick={() => {
-            toggle("saved");
-          }}
+      {event.status === "dismissed" ? (
+        <div
+          className="-mx-2 grid grid-cols-2 gap-1 sm:mx-0 sm:ml-25 sm:flex sm:flex-wrap"
+          role="group"
+          aria-label={`Actions for ${event.title}`}
         >
-          <BookmarkIcon filled={event.status === "saved"} />
-        </ActionButton>
-        <ActionButton
-          label="Going"
-          accent
-          pressed={event.status === "going"}
-          onClick={() => {
-            toggle("going");
-          }}
-        >
-          <GoingIcon filled={event.status === "going"} />
-        </ActionButton>
-        <ActionButton
-          label="Calendar"
-          ariaLabel="Add to calendar"
-          disabled={event.startsAt === null}
-          onClick={() => {
-            onCalendar(event);
-          }}
-        >
-          <CalendarIcon />
-        </ActionButton>
-        {event.status === "dismissed" ? (
           <ActionButton
             label="Restore"
             onClick={() => {
@@ -336,7 +410,52 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
           >
             <RestoreIcon />
           </ActionButton>
-        ) : (
+          <ActionButton
+            label="Remove"
+            ariaLabel="Remove permanently"
+            danger
+            onClick={() => {
+              onStatus(event, "hidden");
+            }}
+          >
+            <TrashIcon />
+          </ActionButton>
+        </div>
+      ) : (
+        <div
+          className="-mx-2 grid grid-cols-4 gap-1 sm:mx-0 sm:ml-25 sm:flex sm:flex-wrap"
+          role="group"
+          aria-label={`Actions for ${event.title}`}
+        >
+          <ActionButton
+            label={event.status === "saved" ? "Saved" : "Save"}
+            pressed={event.status === "saved"}
+            onClick={() => {
+              toggle("saved");
+            }}
+          >
+            <BookmarkIcon filled={event.status === "saved"} />
+          </ActionButton>
+          <ActionButton
+            label="Going"
+            accent
+            pressed={event.status === "going"}
+            onClick={() => {
+              toggle("going");
+            }}
+          >
+            <GoingIcon filled={event.status === "going"} />
+          </ActionButton>
+          <ActionButton
+            label="Calendar"
+            ariaLabel="Add to calendar"
+            disabled={event.startsAt === null}
+            onClick={() => {
+              onCalendar(event);
+            }}
+          >
+            <CalendarIcon />
+          </ActionButton>
           <ActionButton
             label="Dismiss"
             onClick={() => {
@@ -345,8 +464,8 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
           >
             <DismissIcon />
           </ActionButton>
-        )}
-      </div>
+        </div>
+      )}
     </li>
   );
 }

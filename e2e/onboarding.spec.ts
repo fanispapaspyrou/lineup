@@ -10,8 +10,34 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   const email = `alex+${String(Date.now())}@example.test`;
   await onboardAlex(page, email);
 
-  // Scores land after POST /api/score: (a) 9, (b) 8, (c) 6, (e) 3; (d) abroad and (f) ended are absent.
+  // Scores land after POST /api/score: (a) 9, (b) 8, (c) 6 in the main lineup; (e) 3 sits under
+  // the lower-scored toggle; (d) abroad and (f) ended are absent.
   await expect(cards(page).first().getByTestId("score")).toHaveText("9");
+  await expect(cards(page).locator("h2")).toHaveText([
+    "Global Online AI Hackathon",
+    "Athens Autonomous Robotics Competition",
+    "Athens AI Meetup: Agents in Production",
+  ]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6"]);
+  await expect(page.getByText("Berlin Developer Conference 2027")).toHaveCount(0);
+  await expect(page.getByText("Hands-on LLM Workshop (Ended)")).toHaveCount(0);
+  await expect(page.getByText("Product Design Systems Meetup (Online)")).toHaveCount(0);
+
+  // Format filters match the profile: Alex chose local + online, so Travel is hidden.
+  await expect(page.getByRole("button", { name: "Online", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nearby", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Travel", exact: true })).toHaveCount(0);
+
+  // Expanding "Why this score?" shows the 5 rubric sub-scores.
+  await cards(page).first().getByRole("button", { name: "Why this score?" }).click();
+  const breakdown = cards(page).first().getByTestId("score-breakdown");
+  await expect(breakdown).toContainText("Topic fit");
+  await expect(breakdown).toContainText("2/2");
+  await expect(breakdown).toContainText("Your shot");
+  await expect(breakdown).toContainText("1/2");
+
+  // Lower-scored events (under 6) are tucked away and expand on demand.
+  await page.getByRole("button", { name: "Show 1 lower-scored event (under 6)" }).click();
   await expect(cards(page).locator("h2")).toHaveText([
     "Global Online AI Hackathon",
     "Athens Autonomous Robotics Competition",
@@ -19,8 +45,6 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
     "Product Design Systems Meetup (Online)",
   ]);
   await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6", "3"]);
-  await expect(page.getByText("Berlin Developer Conference 2027")).toHaveCount(0);
-  await expect(page.getByText("Hands-on LLM Workshop (Ended)")).toHaveCount(0);
 
   await expect(cards(page).first().getByTestId("reason")).toContainText("48-hour AI build sprint");
   const robotics = cards(page).nth(1);

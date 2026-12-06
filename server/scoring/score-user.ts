@@ -24,16 +24,15 @@ import {
   type ValidScore,
 } from "./prompt.js";
 
-/** Small batches: each event gets more of the model's attention. */
-export const BATCH_SIZE = 10;
-/** POST /score scores the top 50 unscored candidates in 5 batches of 10. */
+/** Medium batches: fast, cheap (< $0.01 per 100 events) and small enough for focused rubric scoring. */
+export const BATCH_SIZE = 20;
+/** POST /score scores the top 50 unscored candidates in 3 batches of 20. */
 export const TOP_CANDIDATES = 50;
-/** 300 scored events/day per user = 30 calls of 10 (SPEC "Cost guards"). */
-export const DAILY_SCORE_CALLS = 300 / BATCH_SIZE;
-/** High effort thinks before answering; thinking counts against this cap. */
-const MAX_TOKENS = 16_000;
-/** Feed and cron scoring think hard; an added link scores at medium to stay inside its time budget. */
-const SCORING_EFFORT: LlmEffort = "high";
+/** 500 interactive event scores/day per user (25 calls × 20); cron runs are counted separately. */
+export const DAILY_SCORE_CALLS = 25;
+/** Medium effort gives consistent rubric scores in half the latency and cost of high effort. */
+const MAX_TOKENS = 8_000;
+const SCORING_EFFORT: LlmEffort = "medium";
 const LINK_SCORING_EFFORT: LlmEffort = "medium";
 
 /** What the person saved, marked Going or dismissed, among the events we still have. */
@@ -46,7 +45,7 @@ export function tasteFrom(
   for (const [eventId, status] of statuses) {
     const event = byId.get(eventId);
     if (event === undefined) continue;
-    const list = status === "dismissed" ? taste.passedOn : taste.liked;
+    const list = status === "dismissed" || status === "hidden" ? taste.passedOn : taste.liked;
     if (list.length < MAX_TASTE_ITEMS)
       list.push({ title: event.title, type: event.type, tags: event.tags });
   }
@@ -70,6 +69,8 @@ const RETRY_MIN_MS = 15_000;
 export interface ScoringOptions {
   /** Wall-clock budget for the whole run (API callers); the cron has none. */
   timeBudgetMs?: number;
+  /** Non-null for scheduled/cron runs: excluded from the user's interactive daily cap. */
+  runId?: number | null;
 }
 
 export interface ScoreResult {
@@ -79,6 +80,8 @@ export interface ScoreResult {
   heuristic: number;
   /** Why scoring fell back to the heuristic, when it did (budget, cap, LLM error). */
   notes: string[];
+  /** True when the user's daily interactive cap prevented LLM calls. */
+  capped?: boolean;
 }
 
 export interface Candidate {
@@ -109,7 +112,8 @@ export function candidatesFor(
   const candidates: Candidate[] = [];
   for (const event of events) {
     const tier = tierFor(event, profile.cityId);
-    const status = statuses.get(event.id) === "dismissed" ? "dismissed" : undefined;
+    const rawStatus = statuses.get(event.id);
+    const status = rawStatus === "dismissed" || rawStatus === "hidden" ? rawStatus : undefined;
     // A pasted page is the adder's alone: never shown to (or scored for) anyone else.
     if (event.origin === "link" && !addedByMe.has(event.id)) continue;
     const visible = addedByMe.has(event.id)
@@ -118,10 +122,16 @@ export function candidatesFor(
     if (!visible) continue;
     candidates.push({ event, tier, heuristic: heuristicScore(event, profile, tier, now) });
   }
-  return candidates.sort(byHeuristic);
+  // Events the user pasted themselves always rank ahead of the heuristic cut so they get AI-scored first.
+  return candidates.sort((a, b) => {
+    const aLink = addedByMe.has(a.event.id) ? 0 : 1;
+    const bLink = addedByMe.has(b.event.id) ? 0 : 1;
+    if (aLink !== bLink) return aLink - bLink;
+    return byHeuristic(a, b);
+  });
 }
 
-function startOfUtcDay(now: Date): Date {
+export function startOfUtcDay(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
@@ -238,9 +248,14 @@ async function scoreCandidates(
     if (!notes.includes(text)) notes.push(text);
   };
   // Budget: reserve each call's worst case up front, so parallel calls can't overshoot the caps.
+  // Cron runs (runId != null) are bounded by CRON_CANDIDATES and the monthly budget, not the user's
+  // interactive daily cap, so scheduled or version-bump re-scores never lock a user out of editing.
+  const isCron = run.runId !== undefined && run.runId !== null;
   let reservedUsd = await store.llmSpendSince(monthStart(now));
-  let callsLeft =
-    DAILY_SCORE_CALLS - (await store.llmCallsSince(userId, "score", startOfUtcDay(now)));
+  let callsLeft = isCron
+    ? Infinity
+    : DAILY_SCORE_CALLS -
+      (await store.llmCallsSince(userId, "score", startOfUtcDay(now), { interactiveOnly: true }));
 
   const scoreBatch = async (batch: readonly Candidate[]): Promise<Map<number, ValidScore>> => {
     const cards = batch.map((candidate) =>
@@ -289,7 +304,7 @@ async function scoreCandidates(
     }
     try {
       await store.recordLlmCall({
-        runId: null,
+        runId: run.runId ?? null,
         userId,
         purpose: "score",
         url,
@@ -337,6 +352,7 @@ async function scoreCandidates(
           eventId: candidate.event.id,
           score: candidate.heuristic,
           reason: null,
+          parts: null,
           model: "heuristic",
           profileHash: profile.profileHash,
           scoredAt,
@@ -345,6 +361,7 @@ async function scoreCandidates(
           eventId: candidate.event.id,
           score: llm.score,
           reason: llm.reason,
+          parts: llm.parts,
           model: "haiku",
           profileHash: profile.profileHash,
           scoredAt,
@@ -360,12 +377,14 @@ async function scoreCandidates(
     userId,
     rows.filter((row) => row.model === "haiku" || !freshNow.has(row.eventId)),
   );
+  const capped = notes.includes("daily scoring cap reached");
   if (notes.length > 0) console.warn(`scoring ${userId}: ${notes.join("; ")}`);
   return {
     status: "scored",
     llmScored: scored.size,
     heuristic: rows.length - scored.size,
     notes,
+    ...(capped ? { capped: true } : {}),
   };
 }
 
@@ -377,6 +396,8 @@ export async function scoreAllUsers(
   deps: ScoringDeps,
   /** Stop starting new users after this (cron job time limit); the rest are scored next run. */
   timeBudgetMs = Infinity,
+  /** The scout run id, so cron calls don't count against users' daily interactive caps. */
+  runId: number | null = null,
 ): Promise<{
   users: number;
   failed: number;
@@ -395,7 +416,7 @@ export async function scoreAllUsers(
     }
     let result: ScoreResult;
     try {
-      result = await scoreUser(deps, userId, CRON_CANDIDATES);
+      result = await scoreUser(deps, userId, CRON_CANDIDATES, { runId });
     } catch (error) {
       // One user's bad row or a transient error must not stop everyone else's scoring.
       totals.failed++;

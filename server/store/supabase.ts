@@ -20,6 +20,7 @@ import {
 } from "../../src/shared/profile.js";
 import {
   HORIZON_DAYS,
+  MAX_CACHED_PROFILE_HASHES,
   type CachedExtraction,
   type DigestRecord,
   type Goer,
@@ -28,6 +29,7 @@ import {
   type LlmPurpose,
   type PublicEvent,
   type RunStats,
+  type ScoreParts,
   type SourceHealth,
   type Store,
   type UserEventStatus,
@@ -169,13 +171,27 @@ function toProfile(row: ProfileRow): Profile | null {
 const scoreModelSchema = z.enum(["haiku", "heuristic"]);
 const digestKindSchema = z.enum(["scheduled", "manual"]);
 const digestStatusSchema = z.enum(["sent", "logged", "failed"]);
-const userStatusSchema = z.enum(["saved", "going", "dismissed"]);
+const userStatusSchema = z.enum(["saved", "going", "dismissed", "hidden"]);
+const scorePartsSchema = z.object({
+  fit: z.number().int().min(0).max(2),
+  handsOn: z.number().int().min(0).max(2),
+  payoff: z.number().int().min(0).max(2),
+  chance: z.number().int().min(0).max(2),
+  logistics: z.number().int().min(0).max(2),
+});
+
+function parseParts(raw: Json | null): ScoreParts | null {
+  if (raw === null) return null;
+  const parsed = scorePartsSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
 
 function toUserScore(row: ScoreRow): UserScore {
   return {
     eventId: row.event_id,
     score: row.score,
     reason: row.reason,
+    parts: parseParts(row.parts),
     model: scoreModelSchema.parse(row.model),
     profileHash: row.profile_hash,
     scoredAt: new Date(row.scored_at).toISOString(),
@@ -627,11 +643,29 @@ export class SupabaseStore implements Store {
           event_id: score.eventId,
           score: score.score,
           reason: score.reason,
+          parts:
+            score.parts === undefined || score.parts === null
+              ? null
+              : {
+                  fit: score.parts.fit,
+                  handsOn: score.parts.handsOn,
+                  payoff: score.parts.payoff,
+                  chance: score.parts.chance,
+                  logistics: score.parts.logistics,
+                },
           model: score.model,
           profile_hash: score.profileHash,
           scored_at: score.scoredAt,
         })),
+        { onConflict: "user_id,event_id,profile_hash" },
       ),
+    );
+    check(
+      "prune user scores",
+      await this.db.rpc("prune_user_scores", {
+        p_user_id: userId,
+        p_keep: MAX_CACHED_PROFILE_HASHES,
+      }),
     );
   }
 
@@ -713,13 +747,20 @@ export class SupabaseStore implements Store {
     );
   }
 
-  async llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number> {
-    const result = await this.db
+  async llmCallsSince(
+    userId: string,
+    purpose: LlmPurpose,
+    since: Date,
+    options: { interactiveOnly?: boolean } = {},
+  ): Promise<number> {
+    let query = this.db
       .from("llm_calls")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .eq("purpose", purpose)
       .gte("at", since.toISOString());
+    if (options.interactiveOnly === true) query = query.is("run_id", null);
+    const result = await query;
     check("count llm calls", result);
     return result.count ?? 0;
   }
@@ -734,9 +775,14 @@ async function readLinks(db: Client, userId: string): Promise<Set<number>> {
 }
 
 async function readScores(db: Client, userId: string): Promise<UserScore[]> {
-  const rows = checkData(
-    "read scores",
-    await db.from("user_event_scores").select("*").eq("user_id", userId),
+  const rows = await readAllPages("read scores", (from, to) =>
+    db
+      .from("user_event_scores")
+      .select("*")
+      .eq("user_id", userId)
+      .order("event_id")
+      .order("profile_hash")
+      .range(from, to),
   );
   return rows.map(toUserScore);
 }
@@ -854,6 +900,19 @@ class SupabaseUserStore implements UserStore {
       );
     }
     return true;
+  }
+
+  async clearDismissed(now: Date): Promise<number> {
+    const rows = checkData(
+      "clear dismissed",
+      await this.db
+        .from("user_event_status")
+        .update({ status: "hidden", updated_at: now.toISOString() })
+        .eq("user_id", this.userId)
+        .eq("status", "dismissed")
+        .select("event_id"),
+    );
+    return rows.length;
   }
 
   async goingCounts(eventIds: readonly number[]): Promise<Map<number, number>> {

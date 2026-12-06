@@ -4,6 +4,7 @@ import {
   getMe,
   httpErrorResponse,
   json,
+  postClearDismissed,
   postEventFromUrl,
   postDigestSendNow,
   postEventStatus,
@@ -82,6 +83,9 @@ route("GET", "/me", async (request, ctx) => getMe(request, await ctx.services())
 route("PUT", "/me", async (request, ctx) => putMe(request, await ctx.services()));
 route("POST", "/score", async (request, ctx) => postScore(request, await ctx.services()));
 route("GET", "/feed", async (request, ctx) => getFeed(request, await ctx.services()));
+route("POST", "/events/dismissed/clear", async (request, ctx) =>
+  postClearDismissed(request, await ctx.services()),
+);
 route("POST", "/events/:id/status", async (request, ctx, params) =>
   postEventStatus(request, await ctx.services(), params.id ?? ""),
 );

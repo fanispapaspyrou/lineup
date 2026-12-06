@@ -5,6 +5,9 @@ import type {
   StoredEvent,
 } from "../pipeline/types.js";
 import type { DigestFrequency, Profile, ProfileInput } from "../../src/shared/profile.js";
+import type { ScoreParts, UserEventStatus } from "../../src/shared/api.js";
+
+export type { ScoreParts, UserEventStatus };
 
 /** A source adapter's failure streak after this run. */
 export interface SourceHealth {
@@ -58,8 +61,10 @@ export interface InsertOptions {
 /** The feed shows only events starting within this many days (SPEC "Ingestion" step 3). */
 export const HORIZON_DAYS = 180;
 
-export type UserEventStatus = "saved" | "going" | "dismissed";
 export type ScoreModel = "haiku" | "heuristic";
+
+/** How many recent profile hashes per user stay cached in user_event_scores. */
+export const MAX_CACHED_PROFILE_HASHES = 3;
 
 /** One user's score for one event (SPEC "Per-user scoring"). */
 export interface UserScore {
@@ -68,6 +73,8 @@ export interface UserScore {
   score: number;
   /** "Why it fits you"; null for heuristic scores ("Quick match"). */
   reason: string | null;
+  /** The five 0–2 rubric parts; null for heuristic scores or legacy rows. */
+  parts?: ScoreParts | null;
   model: ScoreModel;
   /** The profile hash the score was made for; another hash means stale. */
   profileHash: string;
@@ -112,10 +119,12 @@ export interface UserStore {
   scores(): Promise<UserScore[]>;
   statuses(): Promise<Map<number, UserEventStatus>>;
   /**
-   * Sets (or with null clears) this user's Save / Going / Dismiss on a ready event. False when the
-   * event isn't one the user can see.
+   * Sets (or with null clears) this user's Save / Going / Dismiss / Hide on a ready event. False
+   * when the event isn't one the user can see.
    */
   setStatus(eventId: number, status: UserEventStatus | null, now: Date): Promise<boolean>;
+  /** Moves all currently dismissed events to 'hidden' (permanent removal from Dismissed). */
+  clearDismissed(now: Date): Promise<number>;
   /** "N going" per ready event: opted-in goers only; events with none are absent. */
   goingCounts(eventIds: readonly number[]): Promise<Map<number, number>>;
   /** Opted-in goers of a ready event, earliest first. */
@@ -199,10 +208,16 @@ export interface Store {
   /** Inserts or replaces the user's scores for these events. */
   saveScores(userId: string, scores: readonly UserScore[]): Promise<void>;
   /**
-   * The user's LLM calls for one purpose since `since`, from the call log. Re-scoring the same
-   * events still counts, so profile edits can't dodge the daily caps.
+   * The user's LLM calls for one purpose since `since`, from the call log. With `interactiveOnly`,
+   * excludes cron runs (`run_id is not null`) so scheduled or version-bump re-scores never eat the
+   * user's daily interactive allowance.
    */
-  llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number>;
+  llmCallsSince(
+    userId: string,
+    purpose: LlmPurpose,
+    since: Date,
+    options?: { interactiveOnly?: boolean },
+  ): Promise<number>;
   /** Records that the user added this event by link (idempotent). */
   addUserLink(userId: string, eventId: number, now: Date): Promise<void>;
   /** Ids of events the user added by link (service role: scoring). */
