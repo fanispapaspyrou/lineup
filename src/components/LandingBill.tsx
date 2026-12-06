@@ -100,10 +100,13 @@ function tierOf(scored: Scored | undefined): Tier {
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Counts from the last shown value to the new one, so a re-score reads as a result arriving. */
-function Numeral({ value }: { value: number | undefined }) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value ?? 0);
+/**
+ * Counts from the last shown value to the new one, so a re-score reads as a result arriving. It
+ * starts at 0 (no placeholder) and, in the intro, waits `delay` ms so it counts as its row prints.
+ */
+function Numeral({ value, delay = 0 }: { value: number | undefined; delay?: number }) {
+  const [shown, setShown] = useState(0);
+  const from = useRef(0);
 
   useEffect(() => {
     if (value === undefined) return;
@@ -113,11 +116,11 @@ function Numeral({ value }: { value: number | undefined }) {
       setShown(value);
       return;
     }
-    const began = performance.now();
-    const duration = 520;
+    const began = performance.now() + delay;
+    const duration = 600;
     let frame = 0;
     const tick = (now: number) => {
-      const t = Math.min(1, (now - began) / duration);
+      const t = Math.min(1, Math.max(0, (now - began) / duration));
       const eased = 1 - (1 - t) ** 3;
       const next = Math.round(start + (value - start) * eased);
       from.current = next;
@@ -128,9 +131,9 @@ function Numeral({ value }: { value: number | undefined }) {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [value]);
+  }, [value, delay]);
 
-  return <>{shown ?? "–"}</>;
+  return <>{shown}</>;
 }
 
 const NUMERAL_SIZE: Record<Tier, string> = {
@@ -164,6 +167,8 @@ export function LandingBill({ canStart }: { canStart: boolean }) {
   // Last reason each row showed, kept so a headliner losing its billing folds the line away.
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [started, setStarted] = useState(false);
+  // True only for the untouched intro: there each score counts as its row prints.
+  const [intro, setIntro] = useState(false);
   const timers = useRef<number[]>([]);
   const figure = useRef<HTMLElement>(null);
   const list = useRef<HTMLOListElement>(null);
@@ -251,7 +256,8 @@ export function LandingBill({ canStart }: { canStart: boolean }) {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           setStarted(true);
-          run(DEFAULT_PICKS, { count: 1000, order: 1750, tier: 2200 });
+          setIntro(true);
+          run(DEFAULT_PICKS, { count: 0, order: 1350, tier: 1800 });
           observer.disconnect();
         }
       },
@@ -271,6 +277,7 @@ export function LandingBill({ canStart }: { canStart: boolean }) {
       : INTERESTS.filter((option) => option === interest || picks.includes(option));
     setPicks(next);
     setStarted(true);
+    setIntro(false);
     run(next, { count: 0, order: 320, tier: 700 });
   };
 
@@ -320,6 +327,7 @@ export function LandingBill({ canStart }: { canStart: boolean }) {
       <ol ref={list} className="flex flex-col">
         {order.map((id) => {
           const scouted = SAMPLE.findIndex((candidate) => candidate.id === id);
+          const printDelay = 120 + scouted * 90;
           const act = SAMPLE[scouted];
           if (act === undefined) return null;
           const tier = tierOf(tierScores?.[id]);
@@ -332,12 +340,16 @@ export function LandingBill({ canStart }: { canStart: boolean }) {
                 started ? "animate-bill" : "opacity-0"
               }`}
               // Keyed on scouted position, so a reorder never re-times a print still running.
-              style={{ animationDelay: `${String(120 + scouted * 90)}ms` }}
+              style={{ animationDelay: `${String(printDelay)}ms` }}
             >
               <span
                 className={`w-12 shrink-0 font-bill leading-numeral tabular-nums sm:w-16 ${RESIZE} ${NUMERAL_SIZE[tier]}`}
               >
-                {started ? <Numeral value={shownScores?.[id]?.score} /> : "–"}
+                <Numeral
+                  value={shownScores?.[id]?.score}
+                  // In the intro each score counts as its row prints; re-scores count at once.
+                  delay={intro ? printDelay : 0}
+                />
               </span>
               <span className="flex min-w-0 flex-col gap-1">
                 <span className={`font-bill ${RESIZE} ${TITLE_SIZE[tier]}`}>{act.title}</span>

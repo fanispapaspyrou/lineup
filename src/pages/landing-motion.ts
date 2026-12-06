@@ -31,11 +31,15 @@ function maskedLines(target: Element, context: gsap.Context) {
         mask: "lines",
         linesClass: "split-line",
       });
-      gsap.set(target, { autoAlpha: 1 });
+      // Then a flex column (after measuring lines, or every word becomes a line): the masks'
+      // negative margins (room for descenders) must not collapse between lines, or the split
+      // lines sit lower and snap up on revert.
+      gsap.set(target, { display: "flex", flexDirection: "column", autoAlpha: 1 });
       gsap.from(split.lines, {
         ...LINES,
         onComplete: () => {
           split.revert();
+          gsap.set(target, { clearProps: "display,flexDirection" });
         },
       });
     });
@@ -121,30 +125,40 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
         });
         heightWatch.observe(root);
 
-        // Steps rail: the orange line follows the scroll, and each pencilled-in numeral is
-        // billed (filled) as the line reaches it, and pencilled in again on the way back up.
+        // Steps rail: the orange line follows the scroll down, and each pencilled-in numeral is
+        // billed (filled) as the line reaches it. Both only go forward: scrolling back up keeps
+        // the line drawn and the numerals orange.
         const rail = root.querySelector("[data-rail]");
         const fill = root.querySelector("[data-rail-fill]");
         if (rail !== null && fill !== null) {
-          gsap.fromTo(
-            fill,
-            { scaleY: 0 },
-            {
-              scaleY: 1,
-              ease: "none",
-              scrollTrigger: { trigger: rail, start: "top 65%", end: "bottom 65%", scrub: 0.6 },
+          gsap.set(fill, { scaleY: 0 });
+          let reached = 0;
+          ScrollTrigger.create({
+            trigger: rail,
+            start: "top 65%",
+            end: "bottom 65%",
+            onUpdate: (self) => {
+              if (self.progress <= reached) return;
+              reached = self.progress;
+              // Join the context so a revert (unmount, reduced motion turned on) kills it.
+              context.add(() => {
+                gsap.to(fill, {
+                  scaleY: reached,
+                  duration: 0.6,
+                  ease: "power3.out",
+                  overwrite: true,
+                });
+              });
             },
-          );
+          });
           for (const numeral of all(root, "[data-step-num]")) {
             numeral.classList.add("numeral-pencil");
             ScrollTrigger.create({
               trigger: numeral,
               start: "center 65%",
+              once: true,
               onEnter: () => {
                 numeral.classList.remove("numeral-pencil");
-              },
-              onLeaveBack: () => {
-                numeral.classList.add("numeral-pencil");
               },
             });
           }
