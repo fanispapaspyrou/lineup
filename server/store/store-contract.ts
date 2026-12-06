@@ -365,7 +365,7 @@ export function storeContract(
       expect(mine.map((candidate) => candidate.id)).not.toContain(ended);
     });
 
-    it("upserts scores per user and event", async () => {
+    it("upserts scores per user, event and profile hash, storing parts and pruning old hashes", async () => {
       const store = await open();
       const { userId, accessToken } = await newUser();
       const id = await store.insertIfNew(scouted(), now);
@@ -375,33 +375,70 @@ export function storeContract(
         eventId: id,
         score: 5,
         reason: null,
+        parts: null,
         model: "heuristic" as const,
         profileHash: "hash-1",
         scoredAt: now.toISOString(),
       };
       await store.saveScores(userId, [heuristic]);
-      const llm = { ...heuristic, score: 9, reason: "Robotics in Athens", model: "haiku" as const };
+      const llm = {
+        ...heuristic,
+        score: 9,
+        reason: "Robotics in Athens",
+        parts: { fit: 2, handsOn: 2, payoff: 2, chance: 1, logistics: 2 },
+        model: "haiku" as const,
+      };
       await store.saveScores(userId, [{ ...llm, scoredAt: later.toISOString() }]);
       const expected = [{ ...llm, scoredAt: later.toISOString() }];
       expect(await store.scoresFor(userId)).toEqual(expected);
       expect(await store.forUser(userId, accessToken).scores()).toEqual(expected);
       expect(await store.statusesFor(userId)).toEqual(new Map());
+
+      // Caching multiple profile hashes keeps up to 3 most recently scored hashes and prunes older ones.
+      const t2 = new Date(later.getTime() + 1_000).toISOString();
+      const t3 = new Date(later.getTime() + 2_000).toISOString();
+      const t4 = new Date(later.getTime() + 3_000).toISOString();
+      await store.saveScores(userId, [{ ...llm, profileHash: "hash-2", scoredAt: t2 }]);
+      await store.saveScores(userId, [{ ...llm, profileHash: "hash-3", scoredAt: t3 }]);
+      expect((await store.scoresFor(userId)).map((s) => s.profileHash).sort()).toEqual([
+        "hash-1",
+        "hash-2",
+        "hash-3",
+      ]);
+      await store.saveScores(userId, [{ ...llm, profileHash: "hash-4", scoredAt: t4 }]);
+      expect((await store.scoresFor(userId)).map((s) => s.profileHash).sort()).toEqual([
+        "hash-2",
+        "hash-3",
+        "hash-4",
+      ]);
     });
 
-    it("sets, changes and clears a user's status on ready events only", async () => {
+    it("sets, changes, clears and bulk-hides dismissed statuses on ready events only", async () => {
       const store = await open();
       const { userId, accessToken } = await newUser();
       const ready = await store.insertIfNew(scouted(), now);
+      const second = await store.insertIfNew(scouted({ sourceId: `${tag}-status-second` }), now);
       const pending = await store.insertIfNew(scouted({ sourceId: `${tag}-status-pending` }), now);
-      if (ready === null || pending === null) throw new Error("insert failed");
+      if (ready === null || second === null || pending === null) throw new Error("insert failed");
       await store.applyExtraction(ready, update(), "ready", now);
+      await store.applyExtraction(second, update(), "ready", now);
       const mine = store.forUser(userId, accessToken);
 
       expect(await mine.setStatus(ready, "saved", now)).toBe(true);
       expect(await mine.setStatus(ready, "going", later)).toBe(true);
       expect(await mine.statuses()).toEqual(new Map([[ready, "going"]]));
       expect(await store.statusesFor(userId)).toEqual(new Map([[ready, "going"]]));
+      expect(await mine.setStatus(ready, "dismissed", later)).toBe(true);
+      expect(await mine.setStatus(second, "saved", later)).toBe(true);
+      expect(await mine.clearDismissed(later)).toBe(1);
+      expect(await mine.statuses()).toEqual(
+        new Map([
+          [ready, "hidden"],
+          [second, "saved"],
+        ]),
+      );
       expect(await mine.setStatus(ready, null, later)).toBe(true);
+      expect(await mine.setStatus(second, null, later)).toBe(true);
       expect(await mine.statuses()).toEqual(new Map());
       expect(await mine.setStatus(pending, "saved", now)).toBe(false);
       expect(await mine.statuses()).toEqual(new Map());
@@ -551,8 +588,11 @@ export function storeContract(
       await store.recordLlmCall(call);
       await store.recordLlmCall({ ...call, at: later });
       await store.recordLlmCall({ ...call, purpose: "extract" });
-      expect(await store.llmCallsSince(userId, "score", now)).toBe(2);
-      expect(await store.llmCallsSince(userId, "score", later)).toBe(1);
+      const runId = await store.startRun(now);
+      await store.recordLlmCall({ ...call, runId, at: later });
+      expect(await store.llmCallsSince(userId, "score", now)).toBe(3);
+      expect(await store.llmCallsSince(userId, "score", now, { interactiveOnly: true })).toBe(2);
+      expect(await store.llmCallsSince(userId, "score", later, { interactiveOnly: true })).toBe(1);
       expect(await store.llmCallsSince(userId, "extract", now)).toBe(1);
     });
   });

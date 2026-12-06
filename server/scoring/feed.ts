@@ -1,4 +1,5 @@
 import type { Profile } from "../../src/shared/profile.js";
+import type { ScoreParts, ScoringState } from "../../src/shared/api.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, UserEventStatus, UserScore } from "../store/store.js";
 import { heuristicScore, inWindow, tierFor } from "./match.js";
@@ -24,6 +25,8 @@ export interface FeedItem {
   score: number;
   /** "Why it fits you"; null for a Quick match. */
   reason: string | null;
+  /** The five 0–2 rubric parts; null for a Quick match or legacy score. */
+  parts: ScoreParts | null;
   /** llm: scored for the current profile. quick: heuristic (not scored yet, or the LLM fell back). */
   source: "llm" | "quick";
   status: UserEventStatus | null;
@@ -33,6 +36,8 @@ export interface Feed {
   items: FeedItem[];
   /** Top candidates still lack an LLM score for this profile: the client fires POST /score. */
   scoringPending: boolean;
+  /** Why scores are what they are, so the UI can explain quick matches or caps clearly. */
+  scoringState: ScoringState;
 }
 
 function matchesFormat(tier: LocationTier, format: FeedFormat | null): boolean {
@@ -51,6 +56,8 @@ export function buildFeed(
   now: Date,
   query: FeedQuery,
   addedByMe: ReadonlySet<number> = new Set(),
+  /** True when the user has already reached today's interactive AI scoring limit. */
+  capped = false,
 ): Feed {
   const fresh = new Map(
     scores
@@ -65,14 +72,24 @@ export function buildFeed(
       .filter((score) => score.profileHash === profile.profileHash)
       .map((score) => [score.eventId, score]),
   );
+  const topCandidates = candidates.slice(0, TOP_CANDIDATES);
   const retryBefore = now.getTime() - QUICK_MATCH_RETRY_MS;
-  const scoringPending = candidates.slice(0, TOP_CANDIDATES).some((candidate) => {
+  const needsRetry = topCandidates.some((candidate) => {
     const score = tried.get(candidate.event.id);
     return (
       score === undefined ||
       (score.model === "heuristic" && Date.parse(score.scoredAt) < retryBefore)
     );
   });
+  const hasQuickTop = topCandidates.some((candidate) => !fresh.has(candidate.event.id));
+  const scoringPending = needsRetry && !capped;
+  const scoringState: ScoringState = scoringPending
+    ? "pending"
+    : hasQuickTop
+      ? capped
+        ? "capped"
+        : "fallback"
+      : "ready";
 
   let pool: Candidate[];
   if (query.view === "dismissed") {
@@ -108,6 +125,7 @@ export function buildFeed(
         tier: candidate.tier,
         score: score?.score ?? candidate.heuristic,
         reason: score?.reason ?? null,
+        parts: score?.parts ?? null,
         source: score === undefined ? "quick" : "llm",
         status: statuses.get(candidate.event.id) ?? null,
       };
@@ -115,5 +133,5 @@ export function buildFeed(
     .filter((item) => item.score >= query.min);
   // Candidates are already in heuristic order; a stable sort by score keeps it for ties.
   items.sort((a, b) => b.score - a.score);
-  return { items, scoringPending };
+  return { items, scoringPending, scoringState };
 }

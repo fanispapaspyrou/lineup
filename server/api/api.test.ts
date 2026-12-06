@@ -87,12 +87,20 @@ describe("API in replay mode", () => {
     expect(scored.body).toEqual({ status: "scored", llmScored: 4, heuristic: 0 });
     const feed = (await call(ctx, "GET", "/feed", { token })).body as FeedResponse;
     expect(feed.scoringPending).toBe(false);
+    expect(feed.scoringState).toBe("ready");
     expect(feed.events.map((event) => [event.title, event.score])).toEqual([
       ["Global Online AI Hackathon", 9],
       ["Athens Autonomous Robotics Competition", 8],
       ["Athens AI Meetup: Agents in Production", 6],
       ["Product Design Systems Meetup (Online)", 3],
     ]);
+    expect(feed.events[0]?.scoreParts).toEqual({
+      fit: 2,
+      handsOn: 2,
+      payoff: 2,
+      chance: 1,
+      logistics: 2,
+    });
     expect(feed.events[0]?.reason).toContain("48-hour");
     expect(feed.events[1]?.accessType).toBe("application");
     expect(feed.events[1]?.applyDeadline).toMatch(/^2027-/);
@@ -137,6 +145,14 @@ describe("API in replay mode", () => {
 
     await call(ctx, "POST", path(design.id), { token, body: { status: null } });
     expect(titles((await call(ctx, "GET", "/feed", { token })).body)).toContain(design.title);
+
+    // Permanently removing a dismissed event hides it from both For you and Dismissed.
+    await call(ctx, "POST", path(design.id), { token, body: { status: "dismissed" } });
+    expect((await call(ctx, "POST", "/events/dismissed/clear", { token })).body).toEqual({
+      cleared: 1,
+    });
+    expect(titles((await call(ctx, "GET", "/feed?view=dismissed", { token })).body)).toEqual([]);
+    expect(titles((await call(ctx, "GET", "/feed", { token })).body)).not.toContain(design.title);
 
     expect(
       (await call(ctx, "POST", path(design.id), { token, body: { status: "maybe" } })).status,

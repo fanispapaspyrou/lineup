@@ -69,7 +69,8 @@ try {
   const summary = await runPipeline(deps, reextract === undefined ? {} : { reextract });
   // Then score new events for every onboarded user (SPEC "When it runs: Cron").
   // 20 min after up to ~18 min of extraction keeps the job inside its 45-minute limit.
-  const scoring = await scoreAllUsers(deps, CRON_SCORING_BUDGET_MS);
+  // Passing runId keeps cron calls out of users' daily interactive scoring allowance.
+  const scoring = await scoreAllUsers(deps, CRON_SCORING_BUDGET_MS, summary.runId);
   // Then send due daily/weekly digests (SPEC "Architecture decisions: GitHub Actions cron").
   let digestDeps: DigestDeps | string;
   if (values.replay === undefined) {

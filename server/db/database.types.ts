@@ -419,6 +419,7 @@ export type Database = {
         Row: {
           event_id: number
           model: string
+          parts: Json | null
           profile_hash: string
           reason: string | null
           score: number
@@ -429,6 +430,7 @@ export type Database = {
         Insert: {
           event_id: number
           model: string
+          parts?: Json | null
           profile_hash: string
           reason?: string | null
           score: number
@@ -438,6 +440,7 @@ export type Database = {
         Update: {
           event_id?: number
           model?: string
+          parts?: Json | null
           profile_hash?: string
           reason?: string | null
           score?: number
@@ -541,6 +544,10 @@ export type Database = {
       }
       insert_event_if_new: { Args: { p_event: Json }; Returns: number }
       llm_spend_since: { Args: { p_since: string }; Returns: number }
+      prune_user_scores: {
+        Args: { p_keep?: number; p_user_id: string }
+        Returns: undefined
+      }
       record_source_run: {
         Args: { p_error?: string; p_name: string; p_now: string }
         Returns: {

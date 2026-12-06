@@ -29,6 +29,7 @@ const base: FeedEvent = {
   tier: "local",
   score: 8,
   reason: null,
+  scoreParts: null,
   scoreSource: "llm",
   status: null,
   addedByMe: false,

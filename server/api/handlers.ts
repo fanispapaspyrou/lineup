@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type {
   AddLinkLine,
+  ClearDismissedResponse,
   DigestResponse,
   EventStatusResponse,
   GoersResponse,
@@ -16,7 +17,13 @@ import { sendDigestNow, verifyUnsubscribeToken, type DigestDeps } from "../diges
 import { addByLink } from "../links/add-by-link.js";
 import { buildFeed, type FeedItem } from "../scoring/feed.js";
 import { profileHash } from "../scoring/match.js";
-import { SCORE_TIME_BUDGET_MS, scoreUser, TOP_CANDIDATES } from "../scoring/score-user.js";
+import {
+  DAILY_SCORE_CALLS,
+  SCORE_TIME_BUDGET_MS,
+  scoreUser,
+  startOfUtcDay,
+  TOP_CANDIDATES,
+} from "../scoring/score-user.js";
 import type { Services } from "./services.js";
 
 export function json(body: unknown, status = 200): Response {
@@ -122,6 +129,7 @@ export async function postScore(request: Request, services: Services): Promise<R
     status: result.status,
     llmScored: result.llmScored,
     heuristic: result.heuristic,
+    ...(result.capped === true ? { capped: true } : {}),
   };
   return json(body, result.status === "not_onboarded" ? 409 : 200);
 }
@@ -166,6 +174,7 @@ function toFeedEvent(item: FeedItem, addedByMe: boolean, goingCount: number): Fe
     tier: item.tier,
     score: item.score,
     reason: item.reason,
+    scoreParts: item.parts,
     scoreSource: item.source,
     status: item.status,
     addedByMe,
@@ -184,30 +193,33 @@ export async function getFeed(request: Request, services: Services): Promise<Res
   });
   const mine = services.store.forUser(user.id, token);
   const now = services.now();
-  const [profile, events, statuses, scores, linkIds] = await Promise.all([
+  const [profile, events, statuses, scores, linkIds, callsToday] = await Promise.all([
     mine.getProfile(),
     mine.readyEvents(now),
     mine.statuses(),
     mine.scores(),
     mine.linkEventIds(),
+    services.store.llmCallsSince(user.id, "score", startOfUtcDay(now), { interactiveOnly: true }),
   ]);
   if (profile === null) return json({ error: "not_onboarded" }, 409);
-  const feed = buildFeed(profile, events, statuses, scores, now, query, linkIds);
+  const capped = callsToday >= DAILY_SCORE_CALLS;
+  const feed = buildFeed(profile, events, statuses, scores, now, query, linkIds, capped);
   const going = await mine.goingCounts(feed.items.map((item) => item.event.id));
   const body: FeedResponse = {
     events: feed.items.map((item) =>
       toFeedEvent(item, linkIds.has(item.event.id), going.get(item.event.id) ?? 0),
     ),
     scoringPending: feed.scoringPending,
+    scoringState: feed.scoringState,
   };
   return json(body);
 }
 
 const statusBodySchema = z.object({
-  status: z.enum(["saved", "going", "dismissed"]).nullable(),
+  status: z.enum(["saved", "going", "dismissed", "hidden"]).nullable(),
 });
 
-/** Save / Going / Dismiss on one event; null clears it (the action toggles off). */
+/** Save / Going / Dismiss / Hide on one event; null clears it (the action toggles off). */
 export async function postEventStatus(
   request: Request,
   services: Services,
@@ -224,6 +236,14 @@ export async function postEventStatus(
     .setStatus(eventId, status, services.now());
   if (!saved) return json({ error: "not_found" }, 404);
   const body: EventStatusResponse = { eventId, status };
+  return json(body);
+}
+
+/** Permanently removes every currently dismissed event from the Dismissed tab ('hidden'). */
+export async function postClearDismissed(request: Request, services: Services): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const cleared = await services.store.forUser(user.id, token).clearDismissed(services.now());
+  const body: ClearDismissedResponse = { cleared };
   return json(body);
 }
 

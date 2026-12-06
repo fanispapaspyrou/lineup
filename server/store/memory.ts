@@ -9,6 +9,7 @@ import { NO_DETAILS } from "../pipeline/types.js";
 import type { DigestFrequency, Profile, ProfileInput } from "../../src/shared/profile.js";
 import {
   HORIZON_DAYS,
+  MAX_CACHED_PROFILE_HASHES,
   type CachedExtraction,
   type DigestRecord,
   type Goer,
@@ -51,7 +52,8 @@ export class MemoryStore implements Store {
   private readonly health = new Map<string, HealthRow>();
   private readonly settings = new Map<string, string>();
   private readonly profiles = new Map<string, Profile>();
-  private readonly scores = new Map<string, Map<number, UserScore>>();
+  /** Keyed by `${eventId}:${profileHash}` per user; pruned to MAX_CACHED_PROFILE_HASHES hashes. */
+  private readonly scores = new Map<string, Map<string, UserScore>>();
   private readonly statuses = new Map<string, Map<number, UserEventStatus>>();
 
   /** Users in the order they marked Going, per event (status updated_at in SQL). */
@@ -337,7 +339,10 @@ export class MemoryStore implements Store {
 
   scoresFor(userId: string): Promise<UserScore[]> {
     return Promise.resolve(
-      [...(this.scores.get(userId)?.values() ?? [])].map((score) => ({ ...score })),
+      [...(this.scores.get(userId)?.values() ?? [])].map((score) => ({
+        ...score,
+        parts: score.parts === undefined || score.parts === null ? null : { ...score.parts },
+      })),
     );
   }
 
@@ -360,6 +365,20 @@ export class MemoryStore implements Store {
       this.goingOrder.set(eventId, order);
     }
     return true;
+  }
+
+  /** Moves every dismissed event for this user to 'hidden' and returns how many changed. */
+  clearDismissedFor(userId: string): number {
+    const mine = this.statuses.get(userId);
+    if (mine === undefined) return 0;
+    let cleared = 0;
+    for (const [eventId, status] of mine) {
+      if (status === "dismissed") {
+        mine.set(eventId, "hidden");
+        cleared++;
+      }
+    }
+    return cleared;
   }
 
   /** Opted-in goers of a ready event, in the order they marked Going (event_goers in SQL). */
@@ -390,8 +409,32 @@ export class MemoryStore implements Store {
   }
 
   saveScores(userId: string, scores: readonly UserScore[]): Promise<void> {
-    const mine = this.scores.get(userId) ?? new Map<number, UserScore>();
-    for (const score of scores) mine.set(score.eventId, { ...score });
+    if (scores.length === 0) return Promise.resolve();
+    const mine = this.scores.get(userId) ?? new Map<string, UserScore>();
+    for (const score of scores) {
+      mine.set(`${String(score.eventId)}:${score.profileHash}`, {
+        ...score,
+        parts: score.parts === undefined || score.parts === null ? null : { ...score.parts },
+      });
+    }
+    // Prune older profile hashes beyond MAX_CACHED_PROFILE_HASHES (most recently scored first).
+    const latestByHash = new Map<string, string>();
+    for (const score of mine.values()) {
+      const prev = latestByHash.get(score.profileHash);
+      if (prev === undefined || score.scoredAt > prev)
+        latestByHash.set(score.profileHash, score.scoredAt);
+    }
+    if (latestByHash.size > MAX_CACHED_PROFILE_HASHES) {
+      const keep = new Set(
+        [...latestByHash.entries()]
+          .sort((a, b) => (a[1] !== b[1] ? (a[1] < b[1] ? 1 : -1) : a[0] < b[0] ? 1 : -1))
+          .slice(0, MAX_CACHED_PROFILE_HASHES)
+          .map(([hash]) => hash),
+      );
+      for (const [key, score] of mine) {
+        if (!keep.has(score.profileHash)) mine.delete(key);
+      }
+    }
     this.scores.set(userId, mine);
     return Promise.resolve();
   }
@@ -431,12 +474,20 @@ export class MemoryStore implements Store {
     return Promise.resolve();
   }
 
-  llmCallsSince(userId: string, purpose: LlmPurpose, since: Date): Promise<number> {
+  llmCallsSince(
+    userId: string,
+    purpose: LlmPurpose,
+    since: Date,
+    options: { interactiveOnly?: boolean } = {},
+  ): Promise<number> {
     const sinceIso = since.toISOString();
     return Promise.resolve(
       this.llmCalls.filter(
         (call) =>
-          call.userId === userId && call.purpose === purpose && call.at.toISOString() >= sinceIso,
+          call.userId === userId &&
+          call.purpose === purpose &&
+          call.at.toISOString() >= sinceIso &&
+          (options.interactiveOnly !== true || call.runId === null),
       ).length,
     );
   }
@@ -480,6 +531,10 @@ class MemoryUserStore implements UserStore {
 
   setStatus(eventId: number, status: UserEventStatus | null): Promise<boolean> {
     return Promise.resolve(this.store.setStatusFor(this.userId, eventId, status));
+  }
+
+  clearDismissed(): Promise<number> {
+    return Promise.resolve(this.store.clearDismissedFor(this.userId));
   }
 
   goingCounts(eventIds: readonly number[]): Promise<Map<number, number>> {

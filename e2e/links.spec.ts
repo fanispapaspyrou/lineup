@@ -18,7 +18,7 @@ async function goingCount(page: Page, title: string): Promise<number> {
 
 test("adds an event by link, then answers a repeat from the cache", async ({ page, request }) => {
   await onboardAlex(page, `alex+link${String(Date.now())}@example.test`);
-  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6", "3"]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6"]);
 
   const input = page.getByLabel("Add an event by link");
   await input.fill(SUMMIT_URL);

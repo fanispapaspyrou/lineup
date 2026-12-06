@@ -3,7 +3,18 @@
  */
 
 export type Tier = "online" | "local" | "country" | "abroad";
-export type UserEventStatus = "saved" | "going" | "dismissed";
+export type UserEventStatus = "saved" | "going" | "dismissed" | "hidden";
+
+/** The five 0–2 rubric parts behind an LLM score (sum 0–10, before fit/chance caps). */
+export interface ScoreParts {
+  fit: number;
+  handsOn: number;
+  payoff: number;
+  chance: number;
+  logistics: number;
+}
+
+export type ScoringState = "ready" | "pending" | "capped" | "fallback";
 
 export interface MeResponse {
   user: { id: string; email: string | null; name: string | null };
@@ -51,6 +62,8 @@ export interface FeedEvent {
   score: number;
   /** "Why it fits you"; null for a Quick match. */
   reason: string | null;
+  /** The five 0–2 rubric parts; null for Quick matches or scores recorded before parts were stored. */
+  scoreParts: ScoreParts | null;
   /** llm: scored for the current profile; quick: heuristic until (or instead of) an LLM score. */
   scoreSource: "llm" | "quick";
   status: UserEventStatus | null;
@@ -64,6 +77,8 @@ export interface FeedResponse {
   events: FeedEvent[];
   /** Fire POST /api/score in the background, then refetch. */
   scoringPending: boolean;
+  /** Why scores are what they are: ready (LLM), pending (scoring now), capped (daily limit), or fallback (LLM busy/budget). */
+  scoringState: ScoringState;
 }
 
 export interface EventStatusResponse {
@@ -71,10 +86,16 @@ export interface EventStatusResponse {
   status: UserEventStatus | null;
 }
 
+export interface ClearDismissedResponse {
+  cleared: number;
+}
+
 export interface ScoreResponse {
   status: "scored" | "fresh" | "not_onboarded";
   llmScored: number;
   heuristic: number;
+  /** True when the user's daily interactive scoring limit stopped this call. */
+  capped?: boolean;
 }
 
 /**

@@ -131,14 +131,15 @@ async function settle(
     mine.statuses(),
     deps.store.getProfile(mine.userId),
   ]);
-  const dismissed = statuses.get(event.id) === "dismissed";
-  let already = !created && !dismissed && links.has(event.id);
-  if (!created && !already && !dismissed && event.origin === "scout" && profile !== null) {
+  const existingStatus = statuses.get(event.id);
+  const removed = existingStatus === "dismissed" || existingStatus === "hidden";
+  let already = !created && !removed && links.has(event.id);
+  if (!created && !already && !removed && event.origin === "scout" && profile !== null) {
     already = isCandidate(event, profile, tierFor(event, profile.cityId), undefined, now);
   }
   await deps.store.addUserLink(mine.userId, event.id, now);
-  // Pasting a dismissed event means the user wants it back.
-  if (dismissed) await mine.setStatus(event.id, null, now);
+  // Pasting a dismissed or permanently removed event means the user wants it back.
+  if (removed) await mine.setStatus(event.id, null, now);
   onStage("scoring");
   // Scoring falls back to a Quick match by itself; the event is added either way.
   await scoreLinkEvent(deps, mine.userId, toPublic(event));

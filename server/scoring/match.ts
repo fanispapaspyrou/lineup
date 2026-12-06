@@ -18,7 +18,7 @@ export const MAX_HEURISTIC_SCORE = 7;
  * Bump when the scoring method changes (prompt, card, model settings): every user's scores become
  * stale and are re-scored on their next feed visit or cron run. Changes the replay fixture keys.
  */
-export const SCORING_VERSION = 3;
+export const SCORING_VERSION = 4;
 
 /** The fields scoring reads; editing anything else (name, social link) keeps scores fresh. */
 export function profileHash(
@@ -71,7 +71,7 @@ export function isCandidate(
   status: UserEventStatus | undefined,
   now: Date,
 ): boolean {
-  if (status === "dismissed") return false;
+  if (status === "dismissed" || status === "hidden") return false;
   if (event.status !== "ready" || !inWindow(event, now)) return false;
   if (tier === "online" && !profile.formats.includes("online")) return false;
   if (tier === "abroad" && profile.cityId !== null && !profile.formats.includes("travel"))
@@ -109,7 +109,7 @@ export function interestMatches(
  */
 export function heuristicScore(
   event: PublicEvent,
-  profile: Pick<Profile, "interests">,
+  profile: Pick<Profile, "interests"> & { formats?: readonly string[] },
   tier: LocationTier,
   now: Date,
 ): number {
@@ -118,7 +118,7 @@ export function heuristicScore(
   score += matches === 0 ? 0 : matches === 1 ? 2 : 3;
   if (tier === "local") score += 2;
   else if (tier === "online" || tier === "country") score += 1;
-  else if (event.travelSupport !== null) score += 1;
+  else if (event.travelSupport !== null || profile.formats?.includes("travel") === true) score += 1;
   if (event.startsAt !== null && Date.parse(event.startsAt) - now.getTime() < 30 * DAY_MS)
     score += 1;
   return Math.max(0, Math.min(MAX_HEURISTIC_SCORE, score));
