@@ -10,7 +10,8 @@ import {
   type Extraction,
   type Validated,
 } from "./extract.js";
-import { HttpError, type Http } from "./http.js";
+import { HttpError, MAX_PAGE_BYTES, type Http } from "./http.js";
+import { UnsafeUrlError } from "./safe-http.js";
 import {
   costUsd,
   HAIKU,
@@ -71,6 +72,8 @@ export interface EnrichDeps {
   config: ScoutConfig;
   store: Store;
   http: Http;
+  /** SSRF-guarded fetcher for link-origin events during --reextract; never falls back to `http`. */
+  linkHttp?: Http;
   llm: LlmClient;
   now: () => Date;
   /** Global monthly LLM cap (LLM_MONTHLY_BUDGET_USD), summed from llm_calls. */
@@ -298,8 +301,23 @@ export async function enrichPending(
     const now = (): Date => deps.now();
     let page: Page;
     try {
-      page = readPage(event.canonicalUrl, await deps.http.getText(event.canonicalUrl));
+      if (event.origin === "link") {
+        if (deps.linkHttp === undefined) {
+          errors.push(`${label}: skipped link event (no SSRF-guarded fetcher configured)`);
+          continue;
+        }
+        const html = await deps.linkHttp.getText(event.canonicalUrl);
+        if (html.length > MAX_PAGE_BYTES) throw new Error("page too large");
+        page = readPage(event.canonicalUrl, html);
+      } else {
+        page = readPage(event.canonicalUrl, await deps.http.getText(event.canonicalUrl));
+      }
     } catch (error) {
+      if (error instanceof UnsafeUrlError) {
+        errors.push(`${label}: refused unsafe link URL (${error.reason})`);
+        await store.deferExtraction(event.id, now());
+        continue;
+      }
       const blocked = error instanceof HttpError && BLOCKED_STATUSES.has(error.status);
       if (blocked && event.listingText !== undefined) {
         // Weaker evidence than the page, but real data: fields it lacks stay unverified.

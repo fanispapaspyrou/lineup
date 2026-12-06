@@ -13,6 +13,7 @@ import { applyRules } from "./filter.js";
 import { FetchHttp, ReplayHttp, type Http } from "./http.js";
 import { AnthropicLlm, ReplayLlm, type LlmClient } from "./llm.js";
 import { normalizeItem } from "./normalize.js";
+import { SafeHttp } from "./safe-http.js";
 import { buildSources } from "./sources/index.js";
 import type { ScoutedEvent } from "./types.js";
 
@@ -38,6 +39,8 @@ export interface PipelineDeps {
   sourceHttp: Http;
   /** Event pages for extraction; Firecrawl-backed when configured. */
   http: Http;
+  /** SSRF-guarded fetcher for re-extracting user-added link events safely. */
+  linkHttp?: Http;
   llm: LlmClient;
   now: () => Date;
   mode: RunSummary["mode"];
@@ -89,7 +92,8 @@ async function reextractReady(
   deadlineAt: number,
 ): Promise<void> {
   const { limits } = deps.config;
-  const ids = await pickForReextraction(deps.store, now, limit);
+  const includeLinks = deps.linkHttp !== undefined;
+  const ids = await pickForReextraction(deps.store, now, limit, { includeLinks });
   errors.push(`re-extracting ${String(ids.length)} ready events`);
   const stopped = /stopped for this run|monthly budget \(|call cap \(|time budget reached/;
   // A cap, outage or the time budget hit by the normal pass stops re-extraction before it starts.
@@ -107,6 +111,7 @@ async function reextractReady(
     const chunk = await deps.store.requeueForExtraction(
       ids.slice(index, index + REEXTRACT_CHUNK),
       deps.now(),
+      { includeLinks },
     );
     const stats: EnrichStats = { llmCalls: 0, costUsd: 0, extracted: 0, escalations: 0 };
     const before = errors.length;
@@ -135,15 +140,21 @@ async function reextractReady(
   }
 }
 
-/** Ready scout events to re-extract: soonest first, at most `limit`. */
+/** Ready events to re-extract: when includeLinks is true, link events go first (few, often undated), then scout events soonest first. */
 export async function pickForReextraction(
   store: PipelineDeps["store"],
   now: Date,
   limit: number,
+  options: { includeLinks?: boolean } = {},
 ): Promise<number[]> {
   return (await store.readyEvents(now))
-    .filter((event) => event.origin === "scout")
-    .sort((a, b) => (a.startsAt ?? "9999").localeCompare(b.startsAt ?? "9999") || a.id - b.id)
+    .filter((event) => event.origin === "scout" || options.includeLinks === true)
+    .sort((a, b) => {
+      const aLink = a.origin === "link" ? 0 : 1;
+      const bLink = b.origin === "link" ? 0 : 1;
+      if (aLink !== bLink) return aLink - bLink;
+      return (a.startsAt ?? "9999").localeCompare(b.startsAt ?? "9999") || a.id - b.id;
+    })
     .slice(0, limit)
     .map((event) => event.id);
 }
@@ -304,6 +315,8 @@ export async function createLiveDeps(
   const store = SupabaseStore.fromEnv(env);
   const sourceHttp = new FetchHttp();
   let http: Http = sourceHttp;
+  const safeHttp = new SafeHttp();
+  let linkHttp: Http = safeHttp;
   let firecrawl: FirecrawlFallbackHttp | undefined;
   const firecrawlKey = env.FIRECRAWL_API_KEY;
   if (firecrawlKey !== undefined && firecrawlKey !== "") {
@@ -315,14 +328,17 @@ export async function createLiveDeps(
       },
       now,
     );
-    firecrawl = new FirecrawlFallbackHttp(sourceHttp, new FirecrawlScraper(firecrawlKey), budget);
+    const scraper = new FirecrawlScraper(firecrawlKey);
+    firecrawl = new FirecrawlFallbackHttp(sourceHttp, scraper, budget);
     http = firecrawl;
+    linkHttp = new FirecrawlFallbackHttp(safeHttp, scraper, budget, { rememberFailures: false });
   }
   return {
     config,
     store,
     sourceHttp,
     http,
+    linkHttp,
     llm: new AnthropicLlm(
       new Anthropic({ apiKey, timeout: EXTRACTION_TIMEOUT_MS, maxRetries: 2 }),
       EXTRACTION_TIMEOUT_MS,

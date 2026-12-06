@@ -8,37 +8,37 @@
     "scores": [
       {
         "event_id": 1,
-        "fit": 2,
-        "hands_on": 2,
+        "eligible": true,
+        "fit": 3,
         "payoff": 2,
-        "chance": 1,
+        "hands_on": 2,
         "logistics": 2,
         "reason": "A 48-hour AI build sprint with $25k in prizes, online and open to all; a big field to beat."
       },
       {
         "event_id": 2,
-        "fit": 2,
-        "hands_on": 2,
+        "eligible": true,
+        "fit": 3,
         "payoff": 2,
-        "chance": 1,
+        "hands_on": 2,
         "logistics": 1,
         "reason": "Selective robotics competition in Athens with €10k prizes: right on your goal, if your team gets in."
       },
       {
         "event_id": 3,
-        "fit": 1,
-        "hands_on": 0,
+        "eligible": true,
+        "fit": 2,
         "payoff": 1,
-        "chance": 2,
+        "hands_on": 1,
         "logistics": 2,
         "reason": "Free local AI talks and networking: easy to attend, but passive for a builder chasing wins."
       },
       {
         "event_id": 5,
+        "eligible": true,
         "fit": 0,
-        "hands_on": 0,
         "payoff": 1,
-        "chance": 2,
+        "hands_on": 0,
         "logistics": 2,
         "reason": "Design systems talks, far from your AI and robotics interests."
       }

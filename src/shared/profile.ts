@@ -15,9 +15,19 @@ export const MAX_GOALS_CHARS = 280;
 export const MAX_INTERESTS = 20;
 // 20 × 28 chars + commas stays under the database's 600-char bound on the joined list.
 export const MAX_INTEREST_CHARS = 28;
+export const MIN_AGE = 13;
+export const MAX_AGE = 100;
 
 export const profileInputSchema = z.strictObject({
   displayName: z.string().trim().min(1).max(80),
+  /** Optional age (13–100) used to check age-limited event eligibility. */
+  age: z
+    .number()
+    .int("Enter a whole number")
+    .min(MIN_AGE, `Enter an age between ${String(MIN_AGE)} and ${String(MAX_AGE)}`)
+    .max(MAX_AGE, `Enter an age between ${String(MIN_AGE)} and ${String(MAX_AGE)}`)
+    .nullable()
+    .default(null),
   /** Curated city id, or null for "Other / anywhere". */
   cityId: z.string().min(1).max(40).nullable(),
   formats: z

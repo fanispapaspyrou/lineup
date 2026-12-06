@@ -127,6 +127,17 @@ test("Try again after a failed load still scores the feed", async ({ page }) => 
   await expect(cards(page).first().getByTestId("reason")).toBeVisible();
 });
 
+test("a failed scoring call shows a retry banner instead of endless skeletons", async ({
+  page,
+}) => {
+  await page.route("**/api/score", (route) => route.abort());
+  await onboardAlex(page, `alex+scorefail${String(Date.now())}@example.test`);
+  await expect(page.getByTestId("scoring-banner")).toContainText("AI scoring was temporarily busy");
+  await page.unroute("**/api/score");
+  await page.getByRole("button", { name: "Try scoring again" }).click();
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6"]);
+});
+
 test("a failed save rolls back only that card", async ({ page }) => {
   await scoredFeed(page, "rollback");
   await page.route("**/api/events/*/status", (route) => route.abort());

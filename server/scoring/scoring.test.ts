@@ -15,16 +15,18 @@ import {
   tierFor,
 } from "./match.js";
 import {
+  ABROAD_ORDINARY_CAP,
   distanceKm,
   eventCard,
   orderCards,
+  PART_MAX,
   scoringPrompt,
   SCORING_SYSTEM,
-  INELIGIBLE_CAP,
   OFF_TOPIC_CAP,
   scoringUrl,
   totalScore,
   validateScores,
+  type RawScoreParts,
   type ScorePart,
 } from "./prompt.js";
 import { DAILY_SCORE_CALLS, scoreAllUsers, scoreUser, tasteFrom } from "./score-user.js";
@@ -60,6 +62,7 @@ function event(overrides: Partial<PublicEvent> = {}): PublicEvent {
 
 const input = {
   displayName: "Alex",
+  age: null as number | null,
   cityId: "athens",
   formats: ["local", "online"] as Profile["formats"],
   interests: ["ai", "robotics"],
@@ -88,6 +91,7 @@ describe("profileHash", () => {
     ).toBe(hash);
     expect(profileHash({ ...input, goals: "Ship a startup" })).not.toBe(hash);
     expect(profileHash({ ...input, cityId: "berlin" })).not.toBe(hash);
+    expect(profileHash({ ...input, age: 18 })).not.toBe(hash);
   });
 });
 
@@ -153,13 +157,13 @@ describe("heuristicScore", () => {
   });
 });
 
-/** Five parts (0–2 each) that add up to `score`, filled chance, fit, logistics, hands_on, payoff. */
-function parts(score: number): Record<ScorePart, number> {
-  const order: ScorePart[] = ["chance", "fit", "logistics", "hands_on", "payoff"];
-  const out = { fit: 0, hands_on: 0, payoff: 0, chance: 0, logistics: 0 };
+/** Four parts (fit 0–3, payoff 0–3, hands_on 0–2, logistics 0–2) + eligible:true summing to `score`. */
+function parts(score: number): RawScoreParts {
+  const order: ScorePart[] = ["fit", "payoff", "hands_on", "logistics"];
+  const out: RawScoreParts = { eligible: true, fit: 0, payoff: 0, hands_on: 0, logistics: 0 };
   let left = score;
   for (const part of order) {
-    out[part] = Math.min(2, left);
+    out[part] = Math.min(PART_MAX[part], left);
     left -= out[part];
   }
   return out;
@@ -232,9 +236,8 @@ describe("eventCard and scoringPrompt", () => {
     const person = JSON.parse(prompt.split("\n")[1] ?? "") as { formats: string[] };
     // The rule softens distance only for someone "willing to travel": the label must match it.
     expect(person.formats).toContain("willing to travel");
-    expect(SCORING_SYSTEM).toContain(
-      'for someone "willing to travel", an abroad event is at most 1',
-    );
+    expect(SCORING_SYSTEM).toContain('for someone "willing to travel"');
+    expect(SCORING_SYSTEM).toContain("Selectivity is NOT a penalty");
   });
 
   it("builds taste from saved, going, dismissed and hidden events, at most 6 of each", () => {
@@ -262,7 +265,7 @@ describe("validateScores", () => {
       scores: [
         { event_id: 1, ...parts(9), reason: " Great fit " },
         { event_id: 2, ...parts(6), fit: 1.5, reason: "fractional part" },
-        { event_id: 3, ...parts(6), payoff: 3, reason: "part too high" },
+        { event_id: 3, ...parts(6), payoff: 4, reason: "part too high" },
         { event_id: 4, ...parts(5), reason: "  " },
         { event_id: 99, ...parts(5), reason: "not asked" },
         { event_id: 1, ...parts(2), reason: "duplicate" },
@@ -275,21 +278,87 @@ describe("validateScores", () => {
     expect(valid.get(1)).toEqual({
       score: 9,
       reason: "Great fit",
-      parts: { fit: 2, handsOn: 2, payoff: 1, chance: 2, logistics: 2 },
+      parts: { fit: 3, payoff: 3, handsOn: 2, logistics: 1, eligible: true },
     });
     expect(valid.get(5)?.reason).toHaveLength(140);
     expect(validateScores("not json", new Set([1])).size).toBe(0);
     expect(validateScores(null, new Set([1])).size).toBe(0);
   });
 
-  it("caps off-topic events at 3 and ineligible ones at 2", () => {
-    expect(totalScore({ fit: 0, hands_on: 2, payoff: 2, chance: 2, logistics: 2 })).toBe(
+  it("forces 0 for ineligible, caps off-topic at 2, and caps ordinary abroad events without travel funding at 5", () => {
+    expect(totalScore({ eligible: true, fit: 0, payoff: 3, hands_on: 2, logistics: 2 })).toBe(
       OFF_TOPIC_CAP,
     );
-    expect(totalScore({ fit: 2, hands_on: 2, payoff: 2, chance: 0, logistics: 2 })).toBe(
-      INELIGIBLE_CAP,
+    expect(totalScore({ eligible: false, fit: 3, payoff: 3, hands_on: 2, logistics: 2 })).toBe(0);
+    expect(totalScore({ eligible: true, fit: 3, payoff: 3, hands_on: 2, logistics: 2 })).toBe(10);
+
+    // Ordinary abroad hackathon (payoff 1, no travel funding): logistics forced to 0 and total capped at 5.
+    const ordinaryAbroad = validateScores(
+      JSON.stringify({
+        scores: [
+          {
+            event_id: 1,
+            eligible: true,
+            fit: 3,
+            payoff: 1,
+            hands_on: 2,
+            logistics: 1,
+            reason: "Weekend US hackathon",
+          },
+        ],
+      }),
+      new Set([1]),
+      new Map([[1, { tier: "abroad", travel_support: null }]]),
     );
-    expect(totalScore({ fit: 2, hands_on: 2, payoff: 2, chance: 2, logistics: 2 })).toBe(10);
+    expect(ordinaryAbroad.get(1)).toEqual({
+      score: ABROAD_ORDINARY_CAP,
+      reason: "Weekend US hackathon",
+      parts: { fit: 3, payoff: 1, handsOn: 2, logistics: 0, eligible: true },
+    });
+
+    // Prestigious funded SF programme (Philoxenia): full 10/10!
+    const philoxenia = validateScores(
+      JSON.stringify({
+        scores: [
+          {
+            event_id: 2,
+            eligible: true,
+            fit: 3,
+            payoff: 3,
+            hands_on: 2,
+            logistics: 2,
+            reason: "Two-week SF residency with YC founders and paid stay",
+          },
+        ],
+      }),
+      new Set([2]),
+      new Map([[2, { tier: "abroad", travel_support: "Accommodation covered" }]]),
+    );
+    expect(philoxenia.get(2)?.score).toBe(10);
+
+    // Users with no curated home city ("Other / anywhere") aren't penalized by the abroad cap.
+    const anywhereUser = validateScores(
+      JSON.stringify({
+        scores: [
+          {
+            event_id: 3,
+            eligible: true,
+            fit: 3,
+            payoff: 1,
+            hands_on: 2,
+            logistics: 1,
+            reason: "Weekend hackathon",
+          },
+        ],
+      }),
+      new Set([3]),
+      new Map([[3, { tier: "abroad", travel_support: null, hasHomeCity: false }]]),
+    );
+    expect(anywhereUser.get(3)).toEqual({
+      score: 7,
+      reason: "Weekend hackathon",
+      parts: { fit: 3, payoff: 1, handsOn: 2, logistics: 1, eligible: true },
+    });
   });
 });
 
@@ -488,7 +557,7 @@ describe("scoreUser", () => {
       eventId: 1,
       score: 9,
       reason: "fits",
-      parts: { fit: 2, handsOn: 2, payoff: 2, chance: 1, logistics: 2 },
+      parts: { fit: 3, payoff: 2, handsOn: 2, logistics: 2, eligible: true },
       model: "haiku" as const,
       profileHash: profile.profileHash,
       scoredAt: now.toISOString(),
@@ -648,23 +717,33 @@ describe("buildFeed", () => {
   ];
   const query: FeedQuery = { view: "all", min: 0, type: null, format: null };
 
-  it("orders by fresh LLM score, else heuristic, and reports pending scoring", () => {
+  it("hides unscored events in For you, shows LLM-scored ones best-first, and excludes ineligible scout events", () => {
     const quick = buildFeed(profile, events, new Map(), [], now, query);
-    expect(quick.items.map((item) => item.event.id)).toEqual([2, 1, 3]);
-    expect(quick.items.every((item) => item.source === "quick" && item.reason === null)).toBe(true);
+    expect(quick.items).toEqual([]);
+    expect(quick.unscoredCount).toBe(3);
     expect(quick.scoringPending).toBe(true);
+    expect(quick.scoringState).toBe("pending");
 
     const scored = [1, 2, 3].map((eventId) => ({
       eventId,
-      score: eventId === 3 ? 9 : 4,
+      score: eventId === 3 ? 9 : eventId === 1 ? 0 : 4,
       reason: "r",
+      parts: {
+        fit: eventId === 3 ? 3 : 1,
+        payoff: eventId === 3 ? 2 : 1,
+        handsOn: 2,
+        logistics: 2,
+        eligible: eventId !== 1,
+      },
       model: "haiku" as const,
       profileHash: profile.profileHash,
       scoredAt: now.toISOString(),
     }));
     const feed = buildFeed(profile, events, new Map(), scored, now, query);
-    expect(feed.items.map((item) => item.event.id)).toEqual([3, 2, 1]);
+    // Event 1 is ineligible (eligible: false), so it stays out of For you; 3 (9) leads 2 (4).
+    expect(feed.items.map((item) => item.event.id)).toEqual([3, 2]);
     expect(feed.scoringPending).toBe(false);
+    expect(feed.unscoredCount).toBe(0);
     // A recent Quick match waits; an old one is retried quietly.
     const quickRow = (scoredAt: string) =>
       [1, 2, 3].map((eventId) => ({
@@ -692,8 +771,17 @@ describe("buildFeed", () => {
       [1, "saved" as const],
       [3, "dismissed" as const],
     ]);
+    const scored = [1, 2, 3].map((eventId) => ({
+      eventId,
+      score: eventId === 2 ? 8 : 5,
+      reason: "r",
+      parts: { fit: 2, payoff: 2, handsOn: 2, logistics: 2, eligible: true },
+      model: "haiku" as const,
+      profileHash: profile.profileHash,
+      scoredAt: now.toISOString(),
+    }));
     const ids = (q: Partial<FeedQuery>) =>
-      buildFeed(profile, events, statuses, [], now, { ...query, ...q }).items.map(
+      buildFeed(profile, events, statuses, scored, now, { ...query, ...q }).items.map(
         (item) => item.event.id,
       );
     expect(ids({})).toEqual([2, 1]);

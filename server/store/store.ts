@@ -175,10 +175,15 @@ export interface Store {
   /** Counts an unusable LLM answer for the event; after `maxAttempts` it becomes extraction_failed. */
   failExtraction(eventId: number, maxAttempts: number, now: Date): Promise<void>;
   /**
-   * Re-extraction (scout --reextract): puts these ready scout events back in the extraction queue
-   * with a fresh attempt count. Returns the ids that were requeued.
+   * Re-extraction (scout --reextract): puts these ready events back in the extraction queue with a
+   * fresh attempt count. By default scout events only; pass `includeLinks: true` only when the
+   * caller fetches link events through the SSRF-guarded SafeHttp. Returns the ids requeued.
    */
-  requeueForExtraction(eventIds: readonly number[], now: Date): Promise<number[]>;
+  requeueForExtraction(
+    eventIds: readonly number[],
+    now: Date,
+    options?: { includeLinks?: boolean },
+  ): Promise<number[]>;
   /** Puts requeued events that are still pending back to ready, keeping their earlier fields. */
   restoreReady(eventIds: readonly number[], now: Date): Promise<void>;
   recordLlmCall(call: LlmCallRecord): Promise<void>;

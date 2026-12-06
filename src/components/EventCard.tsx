@@ -27,12 +27,11 @@ function billing(event: FeedEvent): "headliner" | "support" | "pencilled" {
   return event.score >= 8 ? "headliner" : "support";
 }
 
-const PART_LABELS: { key: keyof ScoreParts; label: string }[] = [
-  { key: "fit", label: "Topic fit" },
-  { key: "handsOn", label: "Hands-on" },
-  { key: "payoff", label: "Payoff" },
-  { key: "chance", label: "Your shot" },
-  { key: "logistics", label: "Getting there" },
+const PART_LABELS: { key: Exclude<keyof ScoreParts, "eligible">; label: string; max: number }[] = [
+  { key: "fit", label: "Topic fit", max: 3 },
+  { key: "payoff", label: "Payoff", max: 3 },
+  { key: "handsOn", label: "Hands-on", max: 2 },
+  { key: "logistics", label: "Getting there", max: 2 },
 ];
 
 function ScoreNumeral({
@@ -53,14 +52,15 @@ function ScoreNumeral({
     support: "text-bill-xl text-ink sm:text-bill-2xl",
     pencilled: "text-bill-lg text-outline sm:text-bill-xl",
   }[bill];
+  const display = bill === "pencilled" ? "—" : event.score;
   const numeral = (
     /* Keyed, so a new score replays the arrival animation. */
     <span
-      key={`${event.scoreSource}-${String(event.score)}`}
+      key={`${event.scoreSource}-${String(display)}`}
       className={`block animate-settle font-bill leading-numeral tabular-nums ${look}`}
       data-testid="score"
     >
-      {event.score}
+      {display}
     </span>
   );
   if (onToggleBreakdown !== null) {
@@ -82,7 +82,9 @@ function ScoreNumeral({
   return (
     <div
       className="w-16 shrink-0 sm:w-24"
-      aria-label={`Score ${String(event.score)} out of 10${bill === "pencilled" ? ", quick match" : ""}`}
+      aria-label={
+        bill === "pencilled" ? "AI score pending" : `Score ${String(event.score)} out of 10`
+      }
       role="img"
     >
       {numeral}
@@ -90,13 +92,27 @@ function ScoreNumeral({
   );
 }
 
-function ScoreBreakdown({ parts, score, id }: { parts: ScoreParts; score: number; id: string }) {
-  const rawSum = parts.fit + parts.handsOn + parts.payoff + parts.chance + parts.logistics;
-  const capNote =
-    parts.chance === 0 && rawSum > score
-      ? "Capped at 2 because eligibility doesn't match your profile."
-      : parts.fit === 0 && rawSum > score
-        ? "Capped at 3 because the topic is outside your interests."
+function ScoreBreakdown({
+  parts,
+  score,
+  tier,
+  travelSupport,
+  id,
+}: {
+  parts: ScoreParts;
+  score: number;
+  tier: FeedEvent["tier"];
+  travelSupport: string | null;
+  id: string;
+}) {
+  const rawSum = parts.fit + parts.payoff + parts.handsOn + parts.logistics;
+  const abroadOrdinary = tier === "abroad" && travelSupport === null && parts.payoff < 2;
+  const capNote = !parts.eligible
+    ? "Scored 0 because eligibility doesn't match your profile."
+    : parts.fit === 0 && rawSum > score
+      ? "Capped at 2 because the topic is outside your interests."
+      : abroadOrdinary && rawSum > score
+        ? "Capped at 5: long-distance travel without funding needs standout payoff."
         : null;
   return (
     <div
@@ -104,11 +120,13 @@ function ScoreBreakdown({ parts, score, id }: { parts: ScoreParts; score: number
       data-testid="score-breakdown"
       className="flex w-full animate-rise flex-col gap-2 rounded-control border border-ink/20 bg-card px-4 py-3"
     >
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">
-        {PART_LABELS.map(({ key, label }) => (
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+        {PART_LABELS.map(({ key, label, max }) => (
           <div key={key} className="flex items-baseline justify-between gap-2">
             <dt className="text-muted">{label}</dt>
-            <dd className="font-semibold tabular-nums text-ink">{parts[key]}/2</dd>
+            <dd className="font-semibold tabular-nums text-ink">
+              {parts[key]}/{max}
+            </dd>
           </div>
         ))}
       </dl>
@@ -262,6 +280,7 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
   if (event.prizes !== null) facts.push({ label: "Prizes", value: event.prizes });
   if (event.travelSupport !== null)
     facts.push({ label: "Travel support", value: event.travelSupport });
+  if (event.selectivity !== null) facts.push({ label: "Selectivity", value: event.selectivity });
   if (event.cost !== null) facts.push({ label: "Cost", value: event.cost });
   const type = TYPE_LABEL[event.type] ?? event.type;
   // Link and RSS events can arrive with no venue at all: then the type stands alone.
@@ -289,6 +308,11 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
               {event.addedByMe && (
                 <span className="rounded-pill bg-ink px-2.5 font-semibold leading-7 text-paper">
                   Added by you
+                </span>
+              )}
+              {event.scoreSource === "llm" && event.scoreParts?.eligible === false && (
+                <span className="rounded-pill border border-danger/40 px-2.5 font-semibold leading-7 text-danger">
+                  Not eligible
                 </span>
               )}
               <span>
@@ -322,8 +346,8 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
         <div className="flex flex-col gap-3 sm:pl-28">
           {bill === "pencilled" ? (
             <p className="text-muted">
-              <span className="font-semibold text-ink">Quick match</span> — rough estimate while AI
-              scoring waits.
+              <span className="font-semibold text-ink">AI score pending</span> — updates
+              automatically.
               {event.summary !== null && <> {event.summary}</>}
             </p>
           ) : (
@@ -350,7 +374,13 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
                 </button>
               )}
               {breakdownOpen && event.scoreParts !== null && (
-                <ScoreBreakdown id={breakdownId} parts={event.scoreParts} score={event.score} />
+                <ScoreBreakdown
+                  id={breakdownId}
+                  parts={event.scoreParts}
+                  score={event.score}
+                  tier={event.tier}
+                  travelSupport={event.travelSupport}
+                />
               )}
             </div>
           )}

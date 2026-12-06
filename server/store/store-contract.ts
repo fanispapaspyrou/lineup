@@ -280,6 +280,7 @@ export function storeContract(
 
     const input: ProfileInput = {
       displayName: "Contract Alex",
+      age: 20,
       cityId: "athens",
       formats: ["local", "online"],
       interests: ["ai", "robotics"],
@@ -385,7 +386,7 @@ export function storeContract(
         ...heuristic,
         score: 9,
         reason: "Robotics in Athens",
-        parts: { fit: 2, handsOn: 2, payoff: 2, chance: 1, logistics: 2 },
+        parts: { fit: 3, payoff: 2, handsOn: 2, logistics: 2, eligible: true },
         model: "haiku" as const,
       };
       await store.saveScores(userId, [{ ...llm, scoredAt: later.toISOString() }]);

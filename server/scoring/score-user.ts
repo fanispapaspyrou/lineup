@@ -291,7 +291,14 @@ async function scoreCandidates(
         ...(Number.isFinite(remainingMs()) ? { deadlineMs: Math.max(1, remainingMs()) } : {}),
       });
       usage = response.usage;
-      valid = validateScores(response.text, new Set(ids));
+      const hasHomeCity = profile.cityId !== null;
+      const cardsById = new Map(
+        cards.map((card) => [
+          card.id,
+          { tier: card.tier, travel_support: card.travel_support, hasHomeCity },
+        ]),
+      );
+      valid = validateScores(response.text, new Set(ids), cardsById);
       if (response.text === null) outcome = response.stopReason ?? "no_output";
       else if (valid.size < ids.length)
         outcome = `partial ${String(valid.size)}/${String(ids.length)}`;

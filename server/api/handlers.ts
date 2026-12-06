@@ -76,7 +76,12 @@ async function requireSession(request: Request, services: Services): Promise<Ses
 
 export async function getMe(request: Request, services: Services): Promise<Response> {
   const { user, token } = await requireSession(request, services);
-  const profile = await services.store.forUser(user.id, token).getProfile();
+  const now = services.now();
+  const [profile, callsToday] = await Promise.all([
+    services.store.forUser(user.id, token).getProfile(),
+    services.store.llmCallsSince(user.id, "score", startOfUtcDay(now), { interactiveOnly: true }),
+  ]);
+  const scoringCapped = callsToday >= DAILY_SCORE_CALLS;
   const body: MeResponse = {
     user,
     profile:
@@ -84,6 +89,7 @@ export async function getMe(request: Request, services: Services): Promise<Respo
         ? null
         : {
             displayName: profile.displayName,
+            age: profile.age,
             cityId: profile.cityId,
             formats: profile.formats,
             interests: profile.interests,
@@ -94,6 +100,7 @@ export async function getMe(request: Request, services: Services): Promise<Respo
             profileHash: profile.profileHash,
             onboardedAt: profile.onboardedAt,
           },
+    scoringCapped,
   };
   return json(body);
 }
@@ -113,9 +120,33 @@ export async function putMe(request: Request, services: Services): Promise<Respo
   const input = parsed.data;
   if (input.cityId !== null && cityById(input.cityId) === undefined)
     return json({ error: "invalid_profile", fields: { cityId: "Unknown city" } }, 400);
-  const profile = await services.store
-    .forUser(user.id, token)
-    .saveProfile(input, profileHash(input), services.now());
+  const mine = services.store.forUser(user.id, token);
+  const nextHash = profileHash(input);
+  const now = services.now();
+  const existing = await mine.getProfile();
+  // When the user hit today's interactive AI scoring limit, allow non-scoring edits and reverting
+  // to a cached profile hash, but block switching to a brand-new uncached profile until midnight UTC.
+  if (existing !== null && existing.profileHash !== nextHash) {
+    const [scores, callsToday] = await Promise.all([
+      mine.scores(),
+      services.store.llmCallsSince(user.id, "score", startOfUtcDay(now), { interactiveOnly: true }),
+    ]);
+    const cached = scores.some(
+      (score) => score.model === "haiku" && score.profileHash === nextHash,
+    );
+    if (!cached && callsToday >= DAILY_SCORE_CALLS) {
+      return json(
+        {
+          error: "scoring_cap_reached",
+          fields: {
+            form: "You've reached today's AI re-scoring limit. You can still update your name, link, Who's Going, or digests — and change your city, age, formats, interests, or goals again after midnight UTC.",
+          },
+        },
+        429,
+      );
+    }
+  }
+  const profile = await mine.saveProfile(input, nextHash, now);
   return json({ profile });
 }
 
@@ -168,6 +199,7 @@ function toFeedEvent(item: FeedItem, addedByMe: boolean, goingCount: number): Fe
     travelSupport: event.travelSupport,
     prizes: event.prizes,
     eligibility: event.eligibility,
+    selectivity: event.selectivity,
     summary: event.summary,
     tags: event.tags,
     unverifiedFields: event.unverifiedFields,
@@ -211,6 +243,7 @@ export async function getFeed(request: Request, services: Services): Promise<Res
     ),
     scoringPending: feed.scoringPending,
     scoringState: feed.scoringState,
+    unscoredCount: feed.unscoredCount,
   };
   return json(body);
 }

@@ -10,9 +10,11 @@ import { CITIES } from "../shared/cities.ts";
 import {
   INTEREST_SUGGESTIONS,
   type profileInputSchema,
+  MAX_AGE,
   MAX_GOALS_CHARS,
   MAX_INTEREST_CHARS,
   MAX_INTERESTS,
+  MIN_AGE,
   type DigestFrequency,
   type Format,
 } from "../shared/profile.ts";
@@ -29,7 +31,7 @@ const DIGEST_OPTIONS: { value: DigestFrequency; label: string }[] = [
   { value: "off", label: "Off" },
 ];
 
-const FIELD_ORDER = ["displayName", "cityId", "formats", "interests", "goals", "socialUrl"];
+const FIELD_ORDER = ["displayName", "age", "cityId", "formats", "interests", "goals", "socialUrl"];
 
 function nameFromEmail(email: string | null): string {
   const local = email?.split("@")[0]?.split(/[._+-]/)[0] ?? "";
@@ -40,6 +42,7 @@ type ProfileInputBody = z.input<typeof profileInputSchema>;
 
 interface Form {
   displayName: string;
+  age: string;
   cityId: string;
   formats: Format[];
   interests: string[];
@@ -76,6 +79,7 @@ export function Onboarding() {
   const navigate = useNavigate();
   const [form, setForm] = useState<Form | null>(null);
   const [editing, setEditing] = useState(false);
+  const [scoringCapped, setScoringCapped] = useState(false);
   const [interestDraft, setInterestDraft] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -91,10 +95,12 @@ export function Onboarding() {
         const profile = me.profile;
         setEmail(me.user.email);
         setEditing(profile !== null);
+        setScoringCapped(me.scoringCapped === true);
         setForm(
           profile === null
             ? {
                 displayName: me.user.name ?? nameFromEmail(me.user.email),
+                age: "",
                 cityId: "athens",
                 formats: ["local", "online"],
                 interests: [],
@@ -106,6 +112,7 @@ export function Onboarding() {
             : {
                 // Only the editable fields: the server rejects anything else (profileHash, ...).
                 displayName: profile.displayName,
+                age: profile.age === null ? "" : String(profile.age),
                 cityId: profile.cityId ?? "",
                 formats: profile.formats,
                 interests: profile.interests,
@@ -153,6 +160,11 @@ export function Onboarding() {
     if (form === null) return;
     const local: Record<string, string> = {};
     if (form.displayName.trim() === "") local.displayName = "Add the name others will see";
+    if (form.age.trim() !== "") {
+      const parsedAge = Number(form.age.trim());
+      if (!/^\d+$/.test(form.age.trim()) || parsedAge < MIN_AGE || parsedAge > MAX_AGE)
+        local.age = `Enter an age between ${String(MIN_AGE)} and ${String(MAX_AGE)}`;
+    }
     if (form.formats.length === 0) local.formats = "Pick at least one";
     if (form.interests.length === 0) local.interests = "Add at least one interest";
     setErrors(local);
@@ -200,10 +212,23 @@ export function Onboarding() {
         </h1>
         <p className="text-lg text-muted">
           {editing
-            ? "Changes re-score your feed."
+            ? "Changes to city, age, formats, interests, or goals re-score your feed."
             : "Tell us what you're after. Every event gets scored for you, with a reason."}
         </p>
       </header>
+
+      {editing && scoringCapped && (
+        <div
+          role="status"
+          className="flex flex-col gap-1 rounded-control border border-ink/25 bg-card px-4 py-3"
+        >
+          <p className="font-semibold text-ink">Daily AI re-scoring limit reached</p>
+          <p className="text-muted">
+            You can still update your name, link, Who's Going, or digests. Changes to your city,
+            age, formats, interests, or goals unlock again after midnight UTC.
+          </p>
+        </div>
+      )}
 
       <form className="flex flex-col gap-9" onSubmit={(event) => void submit(event)} noValidate>
         <div className="flex flex-col gap-2">
@@ -222,6 +247,26 @@ export function Onboarding() {
             aria-invalid={errors.displayName !== undefined}
           />
           {errors.displayName !== undefined && <ErrorText>{errors.displayName}</ErrorText>}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <FieldLabel htmlFor="age" hint="Optional · filters age-limited events">
+            Your age
+          </FieldLabel>
+          <input
+            id="age"
+            type="text"
+            inputMode="numeric"
+            maxLength={3}
+            placeholder="e.g. 20"
+            value={form.age}
+            onChange={(event) => {
+              update({ age: event.target.value.replace(/[^\d]/g, "") });
+            }}
+            className={inputClass}
+            aria-invalid={errors.age !== undefined}
+          />
+          {errors.age !== undefined && <ErrorText>{errors.age}</ErrorText>}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -401,8 +446,10 @@ export function Onboarding() {
 
 /** The PUT /me body, field by field, so nothing else in the form state can leak into it. */
 function toPayload(form: Form): ProfileInputBody {
+  const trimmedAge = form.age.trim();
   return {
     displayName: form.displayName,
+    age: trimmedAge === "" ? null : Number(trimmedAge),
     cityId: form.cityId === "" ? null : form.cityId,
     formats: form.formats,
     interests: form.interests,

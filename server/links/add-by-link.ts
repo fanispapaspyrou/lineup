@@ -15,7 +15,7 @@ import { assertSafeUrl, UnsafeUrlError, type UnsafeReason } from "../pipeline/sa
 import { guessType } from "../pipeline/sources/feed.js";
 import { NO_DETAILS, type ScoutedEvent, type StoredEvent } from "../pipeline/types.js";
 import { inWindow, isCandidate, tierFor } from "../scoring/match.js";
-import { scoreLinkEvent } from "../scoring/score-user.js";
+import { DAILY_SCORE_CALLS, scoreLinkEvent, startOfUtcDay } from "../scoring/score-user.js";
 import type { PublicEvent, Store, UserStore } from "../store/store.js";
 
 /**
@@ -48,6 +48,7 @@ export type AddLinkError =
   | "llm_failed"
   | "budget"
   | "daily_cap"
+  | "score_cap"
   | "timeout";
 
 export type AddLinkResult =
@@ -72,13 +73,15 @@ const MESSAGES: Record<AddLinkError, string> = {
   not_onboarded: "Finish setting up your profile first.",
   not_found: "That page doesn't exist (404). Check the link.",
   fetch_failed: "Couldn't open that page. Try again.",
-  not_tech: "This doesn't look like a tech event page.",
+  not_tech:
+    "This doesn't look like a tech event page. Paste a link to a specific hackathon, conference, meetup, or program.",
   ended: "This event has already ended or closed.",
   too_far: "This event is more than 6 months away. Lineup shows it once it's closer.",
   unreadable: "Couldn't read the event details from that page. Try again.",
   llm_failed: "Lineup couldn't read that page just now. Try again.",
   budget: "Lineup is at its AI budget today; try later.",
   daily_cap: "You've added 10 links today. Try again tomorrow.",
+  score_cap: "You've reached today's AI scoring limit. Try again after midnight UTC.",
   timeout: "That took too long. Try again.",
 };
 
@@ -95,10 +98,6 @@ export function parseLink(raw: string): URL | null {
   } catch {
     return null;
   }
-}
-
-function startOfUtcDay(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
 function toPublic(event: StoredEvent): PublicEvent {
@@ -254,11 +253,27 @@ async function addByLinkUnbounded(
     if (error instanceof UnsafeUrlError) return fail(error.reason);
     throw error;
   }
-  if ((await store.getProfile(userId)) === null) return fail("not_onboarded");
+  const profile = await store.getProfile(userId);
+  if (profile === null) return fail("not_onboarded");
   const url = canonicalUrl(parsed.toString());
 
-  // Cache: a known URL never costs an LLM call.
+  // Cache: a known URL never costs an extraction call.
   const known = await store.eventByUrl(url);
+  const existingScores = await store.scoresFor(userId);
+  const alreadyFresh =
+    known !== null &&
+    existingScores.some(
+      (score) =>
+        score.eventId === known.id &&
+        score.model === "haiku" &&
+        score.profileHash === profile.profileHash,
+    );
+  if (!alreadyFresh) {
+    const scoreCalls = await store.llmCallsSince(userId, "score", startOfUtcDay(deps.now()), {
+      interactiveOnly: true,
+    });
+    if (scoreCalls >= DAILY_SCORE_CALLS) return fail("score_cap");
+  }
   if (known !== null && known.status !== "pending_extraction")
     return settle(deps, mine, known, onStage);
 
@@ -311,9 +326,19 @@ async function addByLinkUnbounded(
   const extracted = await extract(deps, userId, known ?? draft, page);
   if (extracted.kind === "error") return fail(extracted.error);
   const validated = validateExtraction(extracted.extraction, known ?? draft, page);
-  // No date and nothing to describe: not an event page.
-  const isEvent = validated.update.startsAt !== null || validated.update.summary !== null;
-  const status = decideStatus(validated.update, validated.isTech && isEvent, deps.now());
+  // Require a confirmed tech event/program plus concrete event details, so company homepages,
+  // blog posts and repos are rejected cleanly.
+  const hasEventDetails =
+    validated.update.startsAt !== null ||
+    validated.update.applyDeadline !== null ||
+    validated.update.accessType !== null ||
+    validated.update.registerSteps !== null ||
+    validated.update.summary !== null;
+  const status = decideStatus(
+    validated.update,
+    validated.isTech && validated.isTechConfirmed && hasEventDetails,
+    deps.now(),
+  );
 
   let id = known?.id ?? null;
   // A link event still pending was cut off before anyone saw it: it counts as new for "already".

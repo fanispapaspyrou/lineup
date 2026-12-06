@@ -18,14 +18,17 @@ export const MAX_HEURISTIC_SCORE = 7;
  * Bump when the scoring method changes (prompt, card, model settings): every user's scores become
  * stale and are re-scored on their next feed visit or cron run. Changes the replay fixture keys.
  */
-export const SCORING_VERSION = 4;
+export const SCORING_VERSION = 5;
 
 /** The fields scoring reads; editing anything else (name, social link) keeps scores fresh. */
 export function profileHash(
-  profile: Pick<ProfileInput, "cityId" | "formats" | "interests" | "goals">,
+  profile: Pick<ProfileInput, "cityId" | "formats" | "interests" | "goals"> & {
+    age?: number | null;
+  },
 ): string {
   const canonical = JSON.stringify({
     v: SCORING_VERSION,
+    age: profile.age ?? null,
     city: profile.cityId,
     formats: [...profile.formats].sort(),
     interests: [...profile.interests].sort(),

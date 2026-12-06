@@ -5,13 +5,16 @@
 export type Tier = "online" | "local" | "country" | "abroad";
 export type UserEventStatus = "saved" | "going" | "dismissed" | "hidden";
 
-/** The five 0–2 rubric parts behind an LLM score (sum 0–10, before fit/chance caps). */
+/**
+ * The four rubric parts behind an LLM score (fit 0–3, payoff 0–3, handsOn 0–2, logistics 0–2)
+ * plus the hard eligibility gate (`eligible: false` forces score 0).
+ */
 export interface ScoreParts {
   fit: number;
-  handsOn: number;
   payoff: number;
-  chance: number;
+  handsOn: number;
   logistics: number;
+  eligible: boolean;
 }
 
 export type ScoringState = "ready" | "pending" | "capped" | "fallback";
@@ -21,6 +24,7 @@ export interface MeResponse {
   /** Null until onboarding is saved. */
   profile: {
     displayName: string;
+    age: number | null;
     cityId: string | null;
     formats: ("local" | "online" | "travel")[];
     interests: string[];
@@ -31,6 +35,8 @@ export interface MeResponse {
     profileHash: string;
     onboardedAt: string;
   } | null;
+  /** True when the user has used today's interactive AI re-scoring allowance. */
+  scoringCapped?: boolean;
 }
 
 export interface FeedEvent {
@@ -55,6 +61,7 @@ export interface FeedEvent {
   travelSupport: string | null;
   prizes: string | null;
   eligibility: string | null;
+  selectivity: string | null;
   summary: string | null;
   tags: string[];
   unverifiedFields: string[];
@@ -79,6 +86,8 @@ export interface FeedResponse {
   scoringPending: boolean;
   /** Why scores are what they are: ready (LLM), pending (scoring now), capped (daily limit), or fallback (LLM busy/budget). */
   scoringState: ScoringState;
+  /** Ready candidates for this view still waiting for an AI score (e.g. beyond the initial 50). */
+  unscoredCount: number;
 }
 
 export interface EventStatusResponse {

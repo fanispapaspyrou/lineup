@@ -5,7 +5,7 @@ import { Masthead } from "../components/ui.tsx";
 // when a feature changes what data Lineup collects or who processes it, update this page too.
 
 const CONTACT_EMAIL = "fpapaspyrou2008@gmail.com";
-const UPDATED = "5 December 2026";
+const UPDATED = "6 December 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -45,8 +45,9 @@ export function Privacy() {
               Google.
             </li>
             <li>
-              Your profile: display name, city, preferred formats, interests, goals, an optional
-              social link, your digest frequency and whether you appear in "Who's Going".
+              Your profile: display name, optional age, city, preferred formats, interests, goals,
+              an optional social link, your digest frequency and whether you appear in "Who's
+              Going".
             </li>
             <li>What you do with events: saved, going and dismissed, and links you add.</li>
             <li>
@@ -87,9 +88,9 @@ export function Privacy() {
             <li>Supabase: sign-in and database.</li>
             <li>Vercel: hosting.</li>
             <li>
-              Anthropic (Claude): your city, formats, interests and goals are sent with event
-              summaries to score events for you. Anthropic does not train its models on this API
-              data by default.
+              Anthropic (Claude): your optional age, city, formats, interests and goals are sent
+              with event summaries to check eligibility and score events for you. Anthropic does not
+              train its models on this API data by default.
             </li>
             <li>Resend: sending digest emails.</li>
             <li>Google: sign-in, only if you choose "Continue with Google".</li>

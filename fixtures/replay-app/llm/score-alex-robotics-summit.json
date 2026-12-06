@@ -8,10 +8,10 @@
     "scores": [
       {
         "event_id": 7,
-        "fit": 2,
+        "eligible": true,
+        "fit": 3,
+        "payoff": 2,
         "hands_on": 0,
-        "payoff": 1,
-        "chance": 2,
         "logistics": 2,
         "reason": "Robotics research talks and live demos in Athens, free: good for ideas and teammates, but no building."
       }

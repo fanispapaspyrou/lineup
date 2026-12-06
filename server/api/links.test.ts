@@ -154,6 +154,7 @@ describe("Who's Going (SPEC E2E step 7)", () => {
 
     await call(ctx, "POST", "/events/2/status", { token: alex, body: { status: "going" } });
     await call(ctx, "POST", "/events/2/status", { token: quiet, body: { status: "going" } });
+    await call(ctx, "POST", "/score", { token: sam });
 
     const feed = await call<FeedResponse>(ctx, "GET", "/feed", { token: sam });
     expect(feed.events.find((event) => event.id === 2)?.goingCount).toBe(1);

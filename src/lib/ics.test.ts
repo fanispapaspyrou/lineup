@@ -23,6 +23,7 @@ const base: FeedEvent = {
   travelSupport: null,
   prizes: null,
   eligibility: null,
+  selectivity: null,
   summary: "Build robots; win things.",
   tags: [],
   unverifiedFields: [],

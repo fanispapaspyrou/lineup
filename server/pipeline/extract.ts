@@ -98,8 +98,9 @@ Rules:
 - apply_deadline: the last moment to register or apply. results_date: when applicants hear back.
 - register_url: the absolute URL of the registration or application form, exactly as linked on the page.
 - register_steps: one short sentence on how to register or apply.
-- cost, travel_support, prizes, eligibility: short phrases as the page states them.
-- is_tech_event: true if the event is about technology (software, AI/ML, data, hardware, robotics, security, cloud, web, mobile, developer tools, tech startups or founders, product or design for software), false if it is not (e.g. a general business, arts, sports or crypto-trading event). The evidence is a quote showing the topic.
+- cost, prizes, eligibility: short phrases as the page states them.
+- travel_support: any travel or stay funding the page states — flights, travel stipends, reimbursement, paid accommodation, housing, or stay covered. Short phrase.
+- is_tech_event: true ONLY if this page is a specific tech event, hackathon, conference, meetup, workshop, competition, fellowship, residency, or accelerator programme that people can register for or apply to (software, AI/ML, data, hardware, robotics, security, cloud, web, mobile, developer tools, tech startups or founders, product or design for software). Set false if it is NOT an event at all (company homepage, product page, blog post, news article, GitHub repo, job posting, directory listing many events) OR not about tech (general business, arts, sports, crypto trading). The evidence is a quote showing what the page is.
 - participation: solo, team (teams required) or either (solo or teams allowed). skill_level: beginner, intermediate, advanced, or all (open to every level), only as the page states it.
 - selectivity: how selective it is, as the page states it ("200 of 2,000 applicants accepted", "50 spots", "invite-only for past finalists"). expected_size: the number of participants or attendees the page states, as an integer.
 - perks: what taking part gets you beyond prizes, as the page states it: job interviews, accelerator places, investor or demo-day access, mentoring, credits, swag. Short phrase.
@@ -353,6 +354,8 @@ export interface Validated {
   weak: string[];
   /** False only when the page shows, with a quote, that it is not a tech event. */
   isTech: boolean;
+  /** True only when the page confirms, with a quote, that it IS a specific tech event/programme. */
+  isTechConfirmed: boolean;
 }
 
 /** Sonnet re-checks weak critical fields only; the per-run cap is applied by the caller. */
@@ -575,6 +578,11 @@ export function validateExtraction(
     foldedPage,
   );
   const isTech = !(techCheck.state === "verified" && techCheck.value === "false");
+  // Short headings ("AI Meetup", "YC Demo Day") are valid verbatim evidence for confirming a tech event.
+  const isTechConfirmed =
+    extraction.is_tech_event.value === true &&
+    extraction.is_tech_event.confidence !== "low" &&
+    evidenceOnPage(extraction.is_tech_event.evidence, foldedPage, 4);
 
   return {
     update: {
@@ -606,6 +614,7 @@ export function validateExtraction(
     },
     weak: [...new Set(weak)],
     isTech,
+    isTechConfirmed,
   };
 }
 
