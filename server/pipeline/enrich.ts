@@ -18,6 +18,7 @@ import {
   SONNET,
   worstCaseCostUsd,
   type LlmClient,
+  type LlmEffort,
   type LlmModel,
 } from "./llm.js";
 import { listingPage, readPage, type Page } from "./page.js";
@@ -26,9 +27,12 @@ import type { StoredEvent } from "./types.js";
 /** Unusable LLM answers per page before the event is given up on (each one costs money). */
 export const MAX_EXTRACT_ATTEMPTS = 3;
 
-/** Per model: output cap and effort. Haiku is the workhorse; Sonnet only re-checks weak fields. */
-const CALL_SETTINGS: Record<LlmModel, { maxTokens: number; effort: "low" | "medium" }> = {
-  [HAIKU]: { maxTokens: 6_000, effort: "low" },
+/**
+ * Per model: output cap and effort. Haiku is the workhorse, at high effort (thinking counts against
+ * the cap); Sonnet only re-checks weak fields.
+ */
+const CALL_SETTINGS: Record<LlmModel, { maxTokens: number; effort: LlmEffort }> = {
+  [HAIKU]: { maxTokens: 16_000, effort: "high" },
   [SONNET]: { maxTokens: 6_000, effort: "medium" },
 };
 
@@ -79,7 +83,15 @@ export interface EnrichStats {
   costUsd: number;
   /** Events that left pending_extraction this run. */
   extracted: number;
+  /** Sonnet re-checks made (re-extraction shares the run's cap with the normal pass). */
+  escalations?: number;
 }
+
+/**
+ * Wall-clock limit for extraction in one scout run, so scoring and digests still run inside the
+ * GitHub Actions job (45 min) even with high-effort calls one at a time.
+ */
+export const EXTRACTION_TIME_BUDGET_MS = 15 * 60_000;
 
 /** A gone page won't come back: counted like an unusable LLM answer. Other failures are retried. */
 const GONE_STATUSES = new Set([404, 410]);
@@ -123,11 +135,22 @@ type CallResult =
  * Sonnet (at most maxEscalationsPerRun), then set the status. Errors go into `errors`; an event whose
  * page or LLM call failed stays pending and is retried next run. Never throws for LLM or page errors.
  */
+export interface EnrichOptions {
+  /**
+   * Re-extraction: work only these (requeued) events, and always ask the model again instead of
+   * reusing the cached answer, so a prompt-only change takes effect.
+   */
+  reextractIds?: readonly number[];
+  /** Real-time deadline (epoch ms) for starting another event; defaults to the run's budget. */
+  deadlineAt?: number;
+}
+
 export async function enrichPending(
   deps: EnrichDeps,
   runId: number,
   errors: string[],
   stats: EnrichStats,
+  options: EnrichOptions = {},
 ): Promise<void> {
   const { config, store } = deps;
   const startedAt = deps.now();
@@ -163,9 +186,8 @@ export async function enrichPending(
     const { system, prompt } = buildPrompt(event, page, deps.now());
     const purpose = model === SONNET ? "escalate" : "extract";
     const settings = CALL_SETTINGS[model];
-    const cap = budget.check(
-      worstCaseCostUsd(model, system.length + prompt.length, settings.maxTokens),
-    );
+    const worst = worstCaseCostUsd(model, system.length + prompt.length, settings.maxTokens);
+    const cap = budget.check(worst);
     if (cap !== null) return { kind: "capped", cap };
     let response;
     try {
@@ -179,6 +201,24 @@ export async function enrichPending(
         effort: settings.effort,
       });
     } catch (error) {
+      if (error instanceof LlmError && error.timedOut) {
+        // Possibly billed: count the worst case. Then, like any outage, stop LLM work for the run
+        // (rethrown below) without charging an attempt to the event.
+        record(worst);
+        await logCall({
+          runId,
+          userId: null,
+          purpose,
+          url: page.cacheKey,
+          model,
+          outcome: "timeout",
+          inputTokens: 0,
+          outputTokens: 0,
+          costUsd: worst,
+          at: deps.now(),
+        });
+        throw error;
+      }
       // Count the call (a rejected request is billed nothing, but it used a slot).
       record(0);
       if (error instanceof LlmError && error.failure === "request") {
@@ -238,14 +278,22 @@ export async function enrichPending(
   };
 
   // Bounded so a large backlog is worked through over several runs.
-  const pending = await store.eventsPendingExtraction(
-    startedAt,
-    config.limits.maxLlmCallsPerRun * 2,
-  );
+  const reextract = options.reextractIds;
+  const pending =
+    reextract === undefined
+      ? await store.eventsPendingExtraction(startedAt, config.limits.maxLlmCallsPerRun * 2)
+      : (await Promise.all(reextract.map((id) => store.getEvent(id)))).filter(
+          (event): event is StoredEvent => event?.status === "pending_extraction",
+        );
   // Pages that refused us (401/403): read from listing text, or (no listing) stuck, per source.
   let fromListing = 0;
   const blockedBySource = new Map<string, number>();
+  const deadlineAt = options.deadlineAt ?? Date.now() + EXTRACTION_TIME_BUDGET_MS;
   for (const event of pending) {
+    if (Date.now() >= deadlineAt) {
+      errors.push("extraction time budget reached: remaining events wait for the next run");
+      break;
+    }
     const label = `extract event ${String(event.id)}`;
     const now = (): Date => deps.now();
     let page: Page;
@@ -283,7 +331,7 @@ export async function enrichPending(
     }
 
     // 1. Haiku's answer: from the cache (extract once per URL) or a new call.
-    const stored = await store.getExtraction(page.cacheKey);
+    const stored = reextract === undefined ? await store.getExtraction(page.cacheKey) : null;
     // Listing text is refreshed while the event waits; an answer about an older listing is stale.
     const cached =
       stored !== null && page.kind !== "page" && stored.contentHash !== page.contentHash
@@ -358,6 +406,7 @@ export async function enrichPending(
       escalations < config.limits.maxEscalationsPerRun
     ) {
       escalations++;
+      stats.escalations = (stats.escalations ?? 0) + 1;
       let second: CallResult;
       try {
         second = await call(SONNET, event, page);

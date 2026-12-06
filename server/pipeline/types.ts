@@ -77,9 +77,23 @@ export interface EventDetails {
   cost: string | null;
   travelSupport: string | null;
   eligibility: string | null;
-  /** Neutral 1–2 sentence description, ≤ 240 chars. */
+  /** What it is, who it's for, what you get, what it takes; ≤ MAX_SUMMARY_CHARS. */
   summary: string | null;
+  /** Solo, in teams, or either. */
+  participation: Participation | null;
+  skillLevel: SkillLevel | null;
+  /** How selective it is, as the page states it ("200 of 2,000 applicants accepted"). */
+  selectivity: string | null;
+  /** Expected number of participants or attendees. */
+  expectedSize: number | null;
+  /** What taking part gets you beyond prizes (interviews, accelerator, investor access, mentoring). */
+  perks: string | null;
 }
+
+export const PARTICIPATIONS = ["solo", "team", "either"] as const;
+export type Participation = (typeof PARTICIPATIONS)[number];
+export const SKILL_LEVELS = ["beginner", "intermediate", "advanced", "all"] as const;
+export type SkillLevel = (typeof SKILL_LEVELS)[number];
 
 export const NO_DETAILS: EventDetails = {
   city: null,
@@ -91,6 +105,11 @@ export const NO_DETAILS: EventDetails = {
   travelSupport: null,
   eligibility: null,
   summary: null,
+  participation: null,
+  skillLevel: null,
+  selectivity: null,
+  expectedSize: null,
+  perks: null,
 };
 
 /**

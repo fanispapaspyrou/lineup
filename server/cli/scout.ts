@@ -15,13 +15,24 @@ import {
 import { OutboxMailer, ResendMailer } from "../digest/mailer.js";
 import { scoreAllUsers } from "../scoring/score-user.js";
 
+/** Cron scoring stops starting new users after this, so digests always get their turn. */
+const CRON_SCORING_BUDGET_MS = 20 * 60_000;
+
 // npm run scout (live, Supabase + Anthropic) | npm run scout:replay (offline fixtures, MemoryStore).
 const { values } = parseArgs({
   options: {
     config: { type: "string", default: "config/sources.yaml" },
     replay: { type: "string" },
+    /** Re-extract up to N ready events with the current prompt (after a prompt or schema change). */
+    reextract: { type: "string" },
   },
 });
+
+const reextract = values.reextract === undefined ? undefined : Number(values.reextract);
+if (reextract !== undefined && !(Number.isInteger(reextract) && reextract > 0)) {
+  console.error("--reextract needs a positive whole number of events");
+  process.exit(2);
+}
 
 /** Set by GitHub Actions: the run's counts and cost show up on its page. */
 async function writeStepSummary(markdown: string): Promise<void> {
@@ -55,9 +66,10 @@ try {
     values.replay === undefined
       ? await createLiveDeps(values.config, process.env)
       : await createReplayDeps(values.replay);
-  const summary = await runPipeline(deps);
+  const summary = await runPipeline(deps, reextract === undefined ? {} : { reextract });
   // Then score new events for every onboarded user (SPEC "When it runs: Cron").
-  const scoring = await scoreAllUsers(deps);
+  // 20 min after up to ~18 min of extraction keeps the job inside its 45-minute limit.
+  const scoring = await scoreAllUsers(deps, CRON_SCORING_BUDGET_MS);
   // Then send due daily/weekly digests (SPEC "Architecture decisions: GitHub Actions cron").
   let digestDeps: DigestDeps | string;
   if (values.replay === undefined) {

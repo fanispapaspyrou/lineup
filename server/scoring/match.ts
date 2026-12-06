@@ -14,11 +14,18 @@ const DAY_MS = 86_400_000;
 /** Heuristic scores stay below 8, so a "Quick match" never counts as an 8+ match or a digest pick. */
 export const MAX_HEURISTIC_SCORE = 7;
 
+/**
+ * Bump when the scoring method changes (prompt, card, model settings): every user's scores become
+ * stale and are re-scored on their next feed visit or cron run. Changes the replay fixture keys.
+ */
+export const SCORING_VERSION = 2;
+
 /** The fields scoring reads; editing anything else (name, social link) keeps scores fresh. */
 export function profileHash(
   profile: Pick<ProfileInput, "cityId" | "formats" | "interests" | "goals">,
 ): string {
   const canonical = JSON.stringify({
+    v: SCORING_VERSION,
     city: profile.cityId,
     formats: [...profile.formats].sort(),
     interests: [...profile.interests].sort(),

@@ -82,6 +82,7 @@ export type Database = {
           dedupe_hash: string | null
           eligibility: string | null
           ends_at: string | null
+          expected_size: number | null
           extract_attempts: number
           first_seen_at: string
           id: number
@@ -90,11 +91,15 @@ export type Database = {
           location_text: string
           organiser: string | null
           origin: string
+          participation: string | null
+          perks: string | null
           prizes: string | null
           register_steps: string | null
           register_url: string | null
           results_date: string | null
           scouted_city_id: string | null
+          selectivity: string | null
+          skill_level: string | null
           source: string
           source_id: string
           starts_at: string | null
@@ -120,6 +125,7 @@ export type Database = {
           dedupe_hash?: string | null
           eligibility?: string | null
           ends_at?: string | null
+          expected_size?: number | null
           extract_attempts?: number
           first_seen_at?: string
           id?: never
@@ -128,11 +134,15 @@ export type Database = {
           location_text?: string
           organiser?: string | null
           origin?: string
+          participation?: string | null
+          perks?: string | null
           prizes?: string | null
           register_steps?: string | null
           register_url?: string | null
           results_date?: string | null
           scouted_city_id?: string | null
+          selectivity?: string | null
+          skill_level?: string | null
           source: string
           source_id: string
           starts_at?: string | null
@@ -157,6 +167,7 @@ export type Database = {
           dedupe_hash?: string | null
           eligibility?: string | null
           ends_at?: string | null
+          expected_size?: number | null
           extract_attempts?: number
           first_seen_at?: string
           id?: never
@@ -165,11 +176,15 @@ export type Database = {
           location_text?: string
           organiser?: string | null
           origin?: string
+          participation?: string | null
+          perks?: string | null
           prizes?: string | null
           register_steps?: string | null
           register_url?: string | null
           results_date?: string | null
           scouted_city_id?: string | null
+          selectivity?: string | null
+          skill_level?: string | null
           source?: string
           source_id?: string
           starts_at?: string | null

@@ -1,12 +1,19 @@
 {
   "stop_reason": "end_turn",
-  "usage": { "input_tokens": 420, "output_tokens": 60 },
+  "usage": {
+    "input_tokens": 1500,
+    "output_tokens": 1200
+  },
   "output": {
     "scores": [
       {
         "event_id": 7,
-        "score": 7,
-        "reason": "Robotics research and live demos in Athens: good for ideas and teammates before your next competition."
+        "fit": 2,
+        "hands_on": 0,
+        "payoff": 1,
+        "chance": 2,
+        "logistics": 2,
+        "reason": "Robotics research talks and live demos in Athens, free: good for ideas and teammates, but no building."
       }
     ]
   }

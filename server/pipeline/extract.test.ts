@@ -10,6 +10,8 @@ import {
   validateExtraction,
   worthEscalating,
   type Extraction,
+  checkedSummary,
+  MAX_SUMMARY_CHARS,
 } from "./extract.js";
 import { costUsd, HAIKU, SONNET, worstCaseCostUsd } from "./llm.js";
 import { normalizeItem } from "./normalize.js";
@@ -73,6 +75,11 @@ function extraction(overrides: Partial<Extraction> = {}): Extraction {
     country: none,
     attendance: none,
     access: { value: "open", evidence: "Anyone can join & register for free.", confidence: "high" },
+    participation: none,
+    skill_level: none,
+    selectivity: none,
+    expected_size: none,
+    perks: none,
     register_url: { value: "https://forms.example.org/x", evidence: "Sign up", confidence: "high" },
     register_steps: none,
     apply_deadline: none,
@@ -460,12 +467,120 @@ describe("tech check, summary and tags", () => {
     expect(unsure.isTech).toBe(true);
   });
 
-  it("caps the summary at 240 characters and drops an empty one", () => {
-    const long = validateExtraction(extraction({ summary: "x".repeat(300) }), event, page);
-    expect(long.update.summary).toHaveLength(240);
+  it("caps the summary at MAX_SUMMARY_CHARS and drops an empty one", () => {
+    const long = validateExtraction(extraction({ summary: "x".repeat(400) }), event, page);
+    expect(long.update.summary).toHaveLength(MAX_SUMMARY_CHARS);
     expect(
       validateExtraction(extraction({ summary: "  " }), event, page).update.summary,
     ).toBeNull();
+  });
+
+  it("drops a summary with a number the page doesn't state, or with hype, and flags it", () => {
+    const invented = validateExtraction(
+      extraction({ summary: "An AI hackathon with $50,000 in prizes." }),
+      event,
+      page,
+    );
+    expect(invented.update.summary).toBeNull();
+    expect(invented.update.unverifiedFields).toContain("summary");
+    expect(
+      validateExtraction(extraction({ summary: "An exciting AI hackathon." }), event, page).update
+        .summary,
+    ).toBeNull();
+    // Numbers on the page (dates here) are fine, whatever separators they use.
+    expect(checkedSummary("Runs 10 to 12 December 2026; apply by 5 December.", page.text)).toBe(
+      "Runs 10 to 12 December 2026; apply by 5 December.",
+    );
+    expect(checkedSummary("$25,000 in prizes", "Win $25.000 or more")).toBe("$25,000 in prizes");
+    expect(checkedSummary("Don’t miss it", "anything")).toBeNull();
+    // Shorthands and small numbers (days, times, ordinals) aren't compared.
+    expect(checkedSummary("€10k in prizes, 3rd edition", "Win €10,000. Our third edition.")).toBe(
+      "€10k in prizes, 3rd edition",
+    );
+    expect(checkedSummary("$12,000 in prizes", "Prize pool: $12k")).toBe("$12,000 in prizes");
+    // A shorthand amount in the summary is checked as the full number.
+    expect(checkedSummary("$50k in prizes", "$5,000 in prizes")).toBeNull();
+    // Amounts that look like years are still checked.
+    expect(checkedSummary("$2,000 in prizes", "$500 in prizes")).toBeNull();
+    expect(checkedSummary("Up to 2000 hackers", "Up to 200 hackers")).toBeNull();
+    // Years come from the verified dates, not the summary check.
+    expect(checkedSummary("Runs 12 December 2026", "Saturday 12 December")).toBe(
+      "Runs 12 December 2026",
+    );
+    // The event's own name may contain a hype word; the summary may not add one.
+    expect(
+      checkedSummary("Awesome AI Hackathon is a 2-day build.", "x", "Awesome AI Hackathon"),
+    ).toBe("Awesome AI Hackathon is a 2-day build.");
+    expect(checkedSummary("An awesome 2-day build.", "x", "Awesome AI Hackathon")).toBeNull();
+  });
+
+  it("clears an old page-only unverified flag when the page no longer states the field", () => {
+    const flagged = { ...event, unverifiedFields: ["cost", "eligibility", "access"] };
+    const result = validateExtraction(extraction(), flagged, page);
+    expect(result.update.unverifiedFields).not.toContain("cost");
+    expect(result.update.unverifiedFields).not.toContain("eligibility");
+  });
+
+  it("reads participation, skill level, selectivity, size and perks only with a quote", () => {
+    const detailPage = readPage(
+      "https://hack.devpost.com/",
+      `<html><body><h1>AI Hackathon</h1>
+      <p>Build in teams of 2 to 4 people. Open to builders of every experience level.</p>
+      <p>Last year 200 of 2,000 applicants were accepted, and we expect 300 participants.</p>
+      <p>Finalists get interviews with our sponsor companies.</p></body></html>`,
+    );
+    const quoted = validateExtraction(
+      extraction({
+        participation: {
+          value: "team",
+          evidence: "Build in teams of 2 to 4 people.",
+          confidence: "high",
+        },
+        skill_level: {
+          value: "all",
+          evidence: "Open to builders of every experience level.",
+          confidence: "high",
+        },
+        selectivity: {
+          value: "200 of 2,000 applicants accepted",
+          evidence: "200 of 2,000 applicants were accepted",
+          confidence: "high",
+        },
+        expected_size: { value: 300, evidence: "we expect 300 participants", confidence: "high" },
+        perks: {
+          value: "Interviews with sponsor companies",
+          evidence: "Finalists get interviews with our sponsor companies.",
+          confidence: "high",
+        },
+      }),
+      event,
+      detailPage,
+    );
+    expect(quoted.update).toMatchObject({
+      participation: "team",
+      skillLevel: "all",
+      selectivity: "200 of 2,000 applicants accepted",
+      expectedSize: 300,
+      perks: "Interviews with sponsor companies",
+    });
+
+    const unquoted = validateExtraction(
+      extraction({
+        participation: {
+          value: "solo",
+          evidence: "Solo hackers only, please.",
+          confidence: "high",
+        },
+        expected_size: { value: 500, evidence: "we expect 300 participants", confidence: "high" },
+        perks: { value: "Accelerator place", evidence: null, confidence: "high" },
+      }),
+      event,
+      detailPage,
+    );
+    expect(unquoted.update).toMatchObject({ participation: null, expectedSize: null, perks: null });
+    expect(unquoted.update.unverifiedFields).toEqual(
+      expect.arrayContaining(["participation", "size", "perks"]),
+    );
   });
 
   it("lowercases, dedupes and caps tags at 6, page tags first", () => {

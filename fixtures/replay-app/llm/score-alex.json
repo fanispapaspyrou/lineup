@@ -1,26 +1,45 @@
 {
   "stop_reason": "end_turn",
-  "usage": { "input_tokens": 1240, "output_tokens": 210 },
+  "usage": {
+    "input_tokens": 2900,
+    "output_tokens": 3400
+  },
   "output": {
     "scores": [
       {
+        "event_id": 1,
+        "fit": 2,
+        "hands_on": 2,
+        "payoff": 2,
+        "chance": 1,
+        "logistics": 2,
+        "reason": "A 48-hour AI build sprint with $25k in prizes, online and open to all; a big field to beat."
+      },
+      {
         "event_id": 2,
-        "score": 8,
-        "reason": "A selective robotics competition in Athens with €10k prizes: right on your goal of winning one this year."
+        "fit": 2,
+        "hands_on": 2,
+        "payoff": 2,
+        "chance": 1,
+        "logistics": 1,
+        "reason": "Selective robotics competition in Athens with €10k prizes: right on your goal, if your team gets in."
       },
       {
         "event_id": 3,
-        "score": 6,
-        "reason": "Local AI talks and networking, useful but passive for a builder chasing competition wins."
-      },
-      {
-        "event_id": 1,
-        "score": 9,
-        "reason": "A 48-hour AI build sprint with $25k in prizes, online so you can join from Athens."
+        "fit": 1,
+        "hands_on": 0,
+        "payoff": 1,
+        "chance": 2,
+        "logistics": 2,
+        "reason": "Free local AI talks and networking: easy to attend, but passive for a builder chasing wins."
       },
       {
         "event_id": 5,
-        "score": 3,
+        "fit": 0,
+        "hands_on": 0,
+        "payoff": 1,
+        "chance": 2,
+        "logistics": 2,
         "reason": "Design systems talks, far from your AI and robotics interests."
       }
     ]

@@ -1,6 +1,9 @@
 {
   "stop_reason": "end_turn",
-  "usage": { "input_tokens": 1650, "output_tokens": 620 },
+  "usage": {
+    "input_tokens": 1650,
+    "output_tokens": 620
+  },
   "output": {
     "organiser": {
       "value": "Hellenic Robotics Society",
@@ -27,8 +30,16 @@
       "evidence": "In person at the Stavros Niarchos Foundation Cultural Center, Athens, Greece.",
       "confidence": "high"
     },
-    "city": { "value": "Athens", "evidence": "Athens, Greece", "confidence": "high" },
-    "country": { "value": "Greece", "evidence": "Athens, Greece", "confidence": "high" },
+    "city": {
+      "value": "Athens",
+      "evidence": "Athens, Greece",
+      "confidence": "high"
+    },
+    "country": {
+      "value": "Greece",
+      "evidence": "Athens, Greece",
+      "confidence": "high"
+    },
     "attendance": {
       "value": "in_person",
       "evidence": "In person at the Stavros Niarchos Foundation Cultural Center",
@@ -49,11 +60,31 @@
       "evidence": "Free entry with registration.",
       "confidence": "high"
     },
-    "apply_deadline": { "value": null, "evidence": null, "confidence": "high" },
-    "results_date": { "value": null, "evidence": null, "confidence": "high" },
-    "cost": { "value": "Free", "evidence": "Free entry with registration.", "confidence": "high" },
-    "travel_support": { "value": null, "evidence": null, "confidence": "high" },
-    "prizes": { "value": null, "evidence": null, "confidence": "high" },
+    "apply_deadline": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "results_date": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "cost": {
+      "value": "Free",
+      "evidence": "Free entry with registration.",
+      "confidence": "high"
+    },
+    "travel_support": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "prizes": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
     "eligibility": {
       "value": "Open to everyone",
       "evidence": "Registration is open to everyone.",
@@ -65,6 +96,31 @@
       "confidence": "high"
     },
     "summary": "A one-day summit in Athens on autonomous robots and embodied AI, with research talks, live robot demos and a student poster session.",
-    "tags": ["robotics", "ai"]
+    "tags": ["robotics", "ai"],
+    "participation": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "skill_level": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "selectivity": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "expected_size": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "perks": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    }
   }
 }

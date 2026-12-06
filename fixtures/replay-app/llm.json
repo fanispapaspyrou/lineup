@@ -1,5 +1,5 @@
 {
-  "claude-haiku-5-5 lineup:score/0a541964e6816c23/1-2-3-5": "llm/score-alex.json",
+  "claude-haiku-5-5 lineup:score/5e3d78ad701e7390/1-2-3-5": "llm/score-alex.json",
   "claude-haiku-5-5 https://example.test/events/robotics-summit": "llm/extract-robotics-summit.json",
-  "claude-haiku-5-5 lineup:score/0a541964e6816c23/7": "llm/score-alex-robotics-summit.json"
+  "claude-haiku-5-5 lineup:score/5e3d78ad701e7390/7": "llm/score-alex-robotics-summit.json"
 }

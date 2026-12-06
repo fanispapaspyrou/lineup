@@ -6,10 +6,11 @@ import {
   LlmError,
   worstCaseCostUsd,
   type LlmClient,
+  type LlmEffort,
   type LlmUsage,
 } from "../pipeline/llm.js";
 import type { LocationTier } from "../pipeline/types.js";
-import type { PublicEvent, Store, UserScore } from "../store/store.js";
+import type { PublicEvent, Store, UserEventStatus, UserScore } from "../store/store.js";
 import { heuristicScore, inWindow, isCandidate, tierFor } from "./match.js";
 import {
   eventCard,
@@ -18,21 +19,57 @@ import {
   scoringPrompt,
   scoringUrl,
   validateScores,
+  MAX_TASTE_ITEMS,
+  type Taste,
   type ValidScore,
 } from "./prompt.js";
 
-export const BATCH_SIZE = 25;
-/** POST /score scores the top 50 unscored candidates in 2 batches of 25. */
+/** Small batches: each event gets more of the model's attention. */
+export const BATCH_SIZE = 10;
+/** POST /score scores the top 50 unscored candidates in 5 batches of 10. */
 export const TOP_CANDIDATES = 50;
-/** 300 scored events/day per user = 12 calls of 25 (SPEC "Cost guards"). */
+/** 300 scored events/day per user = 30 calls of 10 (SPEC "Cost guards"). */
 export const DAILY_SCORE_CALLS = 300 / BATCH_SIZE;
-const MAX_TOKENS = 3_000;
+/** High effort thinks before answering; thinking counts against this cap. */
+const MAX_TOKENS = 16_000;
+/** Feed and cron scoring think hard; an added link scores at medium to stay inside its time budget. */
+const SCORING_EFFORT: LlmEffort = "high";
+const LINK_SCORING_EFFORT: LlmEffort = "medium";
+
+/** What the person saved, marked Going or dismissed, among the events we still have. */
+export function tasteFrom(
+  events: readonly PublicEvent[],
+  statuses: ReadonlyMap<number, UserEventStatus>,
+): Taste {
+  const byId = new Map(events.map((event) => [event.id, event]));
+  const taste: Taste = { liked: [], passedOn: [] };
+  for (const [eventId, status] of statuses) {
+    const event = byId.get(eventId);
+    if (event === undefined) continue;
+    const list = status === "dismissed" ? taste.passedOn : taste.liked;
+    if (list.length < MAX_TASTE_ITEMS)
+      list.push({ title: event.title, type: event.type, tags: event.tags });
+  }
+  return taste;
+}
 
 export interface ScoringDeps {
   store: Store;
   llm: LlmClient;
   now: () => Date;
   monthlyBudgetUsd: number;
+}
+
+/** Inside a 60 s Vercel function, POST /score stops after this and keeps what it has. */
+export const SCORE_TIME_BUDGET_MS = 50_000;
+/** Scoring the one event added by link, after its extraction, inside ADD_LINK_BUDGET_MS. */
+export const LINK_SCORE_TIME_BUDGET_MS = 15_000;
+/** The retry pass for dropped ids runs only with at least this much of the time budget left. */
+const RETRY_MIN_MS = 15_000;
+
+export interface ScoringOptions {
+  /** Wall-clock budget for the whole run (API callers); the cron has none. */
+  timeBudgetMs?: number;
 }
 
 export interface ScoreResult {
@@ -104,10 +141,11 @@ export function scoreUser(
   deps: ScoringDeps,
   userId: string,
   limit = TOP_CANDIDATES,
+  options: ScoringOptions = {},
 ): Promise<ScoreResult> {
   const running = inFlight.get(userId);
   if (running !== undefined) return running;
-  const run = scoreUserOnce(deps, userId, limit).finally(() => {
+  const run = scoreUserOnce(deps, userId, limit, options).finally(() => {
     inFlight.delete(userId);
   });
   inFlight.set(userId, run);
@@ -118,6 +156,7 @@ async function scoreUserOnce(
   deps: ScoringDeps,
   userId: string,
   limit: number,
+  options: ScoringOptions,
 ): Promise<ScoreResult> {
   const { store } = deps;
   const now = deps.now();
@@ -140,7 +179,11 @@ async function scoreUserOnce(
     .slice(0, limit)
     .filter((candidate) => !fresh.has(candidate.event.id));
   if (todo.length === 0) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };
-  return scoreCandidates(deps, userId, profile, todo);
+  return scoreCandidates(deps, userId, profile, todo, {
+    taste: tasteFrom(events, statuses),
+    effort: SCORING_EFFORT,
+    ...options,
+  });
 }
 
 /**
@@ -164,7 +207,15 @@ export async function scoreLinkEvent(
   if (fresh) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };
   const tier = tierFor(event, profile.cityId);
   const candidate = { event, tier, heuristic: heuristicScore(event, profile, tier, deps.now()) };
-  return scoreCandidates(deps, userId, profile, [candidate]);
+  const [events, statuses] = await Promise.all([
+    deps.store.readyEvents(deps.now()),
+    deps.store.statusesFor(userId),
+  ]);
+  return scoreCandidates(deps, userId, profile, [candidate], {
+    taste: tasteFrom(events, statuses),
+    effort: LINK_SCORING_EFFORT,
+    timeBudgetMs: LINK_SCORE_TIME_BUDGET_MS,
+  });
 }
 
 /** LLM-scores these candidates in batches, with the heuristic for any the LLM didn't score. */
@@ -173,9 +224,15 @@ async function scoreCandidates(
   userId: string,
   profile: Profile,
   todo: readonly Candidate[],
+  run: ScoringOptions & { taste: Taste; effort: LlmEffort },
 ): Promise<ScoreResult> {
   const { store } = deps;
+  const { taste, effort } = run;
   const now = deps.now();
+  // Real time, not deps.now(): the replay clock is frozen.
+  const startedAt = Date.now();
+  const remainingMs = (): number =>
+    run.timeBudgetMs === undefined ? Infinity : run.timeBudgetMs - (Date.now() - startedAt);
   const notes: string[] = [];
   const note = (text: string): void => {
     if (!notes.includes(text)) notes.push(text);
@@ -186,8 +243,10 @@ async function scoreCandidates(
     DAILY_SCORE_CALLS - (await store.llmCallsSince(userId, "score", startOfUtcDay(now)));
 
   const scoreBatch = async (batch: readonly Candidate[]): Promise<Map<number, ValidScore>> => {
-    const cards = batch.map((candidate) => eventCard(candidate.event, candidate.tier));
-    const prompt = scoringPrompt(profile, cards);
+    const cards = batch.map((candidate) =>
+      eventCard(candidate.event, candidate.tier, now, profile.cityId),
+    );
+    const prompt = scoringPrompt(profile, cards, taste);
     const worst = worstCaseCostUsd(HAIKU, SCORING_SYSTEM.length + prompt.length, MAX_TOKENS);
     if (callsLeft <= 0) {
       note("daily scoring cap reached");
@@ -203,6 +262,7 @@ async function scoreCandidates(
     const url = scoringUrl(profile.profileHash, ids);
     let outcome = "ok";
     let usage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
+    let cost: number | null = null;
     let valid = new Map<number, ValidScore>();
     try {
       const response = await deps.llm.complete({
@@ -212,7 +272,8 @@ async function scoreCandidates(
         prompt,
         schema: scoreOutputSchema,
         maxTokens: MAX_TOKENS,
-        effort: "low",
+        effort,
+        ...(Number.isFinite(remainingMs()) ? { deadlineMs: Math.max(1, remainingMs()) } : {}),
       });
       usage = response.usage;
       valid = validateScores(response.text, new Set(ids));
@@ -220,7 +281,9 @@ async function scoreCandidates(
       else if (valid.size < ids.length)
         outcome = `partial ${String(valid.size)}/${String(ids.length)}`;
     } catch (error) {
-      outcome = "error";
+      outcome = error instanceof LlmError && error.timedOut ? "timeout" : "error";
+      // A timed-out call may still be billed: count its worst case against the cap.
+      if (error instanceof LlmError && error.timedOut) cost = worst;
       note(error instanceof LlmError ? `LLM unavailable (${error.failure})` : "LLM call failed");
       console.error("scoring:", error instanceof Error ? error.message : String(error));
     }
@@ -234,7 +297,7 @@ async function scoreCandidates(
         outcome,
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
-        costUsd: costUsd(HAIKU, usage),
+        costUsd: cost ?? costUsd(HAIKU, usage),
         at: deps.now(),
       });
     } catch (error) {
@@ -257,7 +320,12 @@ async function scoreCandidates(
   merge(await Promise.all(chunks(todo).map(scoreBatch)));
   // Ids a successful call skipped or got wrong are retried once; failed calls aren't retried here.
   const dropped = todo.filter((candidate) => !scored.has(candidate.event.id));
-  if (dropped.length > 0 && dropped.length < todo.length && notes.length === 0) {
+  if (
+    dropped.length > 0 &&
+    dropped.length < todo.length &&
+    notes.length === 0 &&
+    remainingMs() >= RETRY_MIN_MS
+  ) {
     merge(await Promise.all(chunks(dropped).map(scoreBatch)));
   }
 
@@ -307,6 +375,8 @@ async function scoreCandidates(
  */
 export async function scoreAllUsers(
   deps: ScoringDeps,
+  /** Stop starting new users after this (cron job time limit); the rest are scored next run. */
+  timeBudgetMs = Infinity,
 ): Promise<{
   users: number;
   failed: number;
@@ -315,7 +385,14 @@ export async function scoreAllUsers(
   notes: string[];
 }> {
   const totals = { users: 0, failed: 0, llmScored: 0, heuristic: 0, notes: [] as string[] };
+  const startedAt = Date.now();
   for (const userId of await deps.store.onboardedUserIds()) {
+    if (Date.now() - startedAt >= timeBudgetMs) {
+      totals.notes.push(
+        "time budget reached: other users are scored next run or on their next visit",
+      );
+      break;
+    }
     let result: ScoreResult;
     try {
       result = await scoreUser(deps, userId, CRON_CANDIDATES);

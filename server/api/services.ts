@@ -39,8 +39,11 @@ export const REPLAY_APP_DIR = "fixtures/replay-app";
 /** Firecrawl for add-by-link: one page per request, inside the scout's monthly cap. */
 const LINK_FIRECRAWL_LIMITS = { perRun: 1, perMonth: 500 };
 
-/** Scoring runs inside a 60 s function next to the page waiting on it: fail fast to the heuristic. */
-const SCORING_TIMEOUT_MS = 20_000;
+/**
+ * Longest single LLM call from the API (60 s function). Callers pass tighter deadlines from their
+ * own time budgets: POST /score (SCORE_TIME_BUDGET_MS) and add-by-link (ADD_LINK_BUDGET_MS).
+ */
+const SCORING_TIMEOUT_MS = 45_000;
 
 export async function createReplayServices(dir = REPLAY_APP_DIR): Promise<Services> {
   const config = z

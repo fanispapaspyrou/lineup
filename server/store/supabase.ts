@@ -2,11 +2,14 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database, Json } from "../db/database.types.js";
 import { eventTypeSchema } from "../pipeline/event-type.js";
-import type {
-  EventStatus,
-  ExtractionUpdate,
-  ScoutedEvent,
-  StoredEvent,
+import { profileHash } from "../scoring/match.js";
+import {
+  PARTICIPATIONS,
+  SKILL_LEVELS,
+  type EventStatus,
+  type ExtractionUpdate,
+  type ScoutedEvent,
+  type StoredEvent,
 } from "../pipeline/types.js";
 import {
   DIGEST_FREQUENCIES,
@@ -42,7 +45,8 @@ const PUBLIC_EVENT_COLUMNS =
   "id, source, source_id, canonical_url, title, organiser, type, starts_at, ends_at, timezone, " +
   "location_text, city, country, is_online, scouted_city_id, access_type, register_url, " +
   "register_steps, apply_deadline, results_date, cost, travel_support, prizes, eligibility, " +
-  "summary, tags, unverified_fields, status, origin";
+  "summary, tags, unverified_fields, status, origin, participation, skill_level, selectivity, " +
+  "expected_size, perks";
 type PublicEventRow = Omit<
   EventRow,
   "added_by" | "listing_text" | "dedupe_hash" | "extract_attempts" | "first_seen_at" | "updated_at"
@@ -57,6 +61,8 @@ const statusSchema = z.enum([
 ] satisfies EventStatus[]);
 const accessSchema = z.enum(["open", "application", "invite"]).nullable();
 const originSchema = z.enum(["scout", "link"]);
+const participationSchema = z.enum(PARTICIPATIONS).nullable();
+const skillLevelSchema = z.enum(SKILL_LEVELS).nullable();
 
 /** Postgres returns timestamptz as "2026-12-05 10:00:00+00"; the app uses ISO strings with Z. */
 function iso(value: string | null): string | null {
@@ -103,6 +109,11 @@ function toPublicEvent(row: PublicEventRow): PublicEvent {
     travelSupport: row.travel_support,
     eligibility: row.eligibility,
     summary: row.summary,
+    participation: participationSchema.parse(row.participation),
+    skillLevel: skillLevelSchema.parse(row.skill_level),
+    selectivity: row.selectivity,
+    expectedSize: row.expected_size,
+    perks: row.perks,
   };
 }
 
@@ -133,6 +144,12 @@ const profileFields = z.object({
 function toProfile(row: ProfileRow): Profile | null {
   if (row.profile_hash === null || row.onboarded_at === null) return null;
   const parsed = profileFields.parse(row);
+  const fields = {
+    cityId: row.city_id,
+    formats: parsed.formats,
+    interests: row.interests,
+    goals: row.goals ?? "",
+  };
   return {
     id: row.id,
     displayName: row.display_name ?? "",
@@ -143,7 +160,8 @@ function toProfile(row: ProfileRow): Profile | null {
     socialUrl: row.social_url,
     showGoing: row.show_going,
     digestFrequency: parsed.digest_frequency,
-    profileHash: row.profile_hash,
+    // Recomputed, not read: a new SCORING_VERSION makes every stored score stale at once.
+    profileHash: profileHash(fields),
     onboardedAt: new Date(row.onboarded_at).toISOString(),
   };
 }
@@ -393,6 +411,11 @@ export class SupabaseStore implements Store {
           prizes: update.prizes,
           eligibility: update.eligibility,
           summary: update.summary,
+          participation: update.participation,
+          skill_level: update.skillLevel,
+          selectivity: update.selectivity,
+          expected_size: update.expectedSize,
+          perks: update.perks,
           tags: update.tags,
           unverified_fields: update.unverifiedFields,
           status,
@@ -422,6 +445,37 @@ export class SupabaseStore implements Store {
         p_max_attempts: maxAttempts,
         p_now: now.toISOString(),
       }),
+    );
+  }
+
+  async requeueForExtraction(eventIds: readonly number[], now: Date): Promise<number[]> {
+    if (eventIds.length === 0) return [];
+    const rows = checkData(
+      "requeue for extraction",
+      await this.db
+        .from("events")
+        .update({
+          status: "pending_extraction",
+          extract_attempts: 0,
+          updated_at: now.toISOString(),
+        })
+        .in("id", [...eventIds])
+        .eq("status", "ready")
+        .eq("origin", "scout")
+        .select("id"),
+    );
+    return rows.map((row) => row.id);
+  }
+
+  async restoreReady(eventIds: readonly number[], now: Date): Promise<void> {
+    if (eventIds.length === 0) return;
+    check(
+      "restore ready",
+      await this.db
+        .from("events")
+        .update({ status: "ready", updated_at: now.toISOString() })
+        .in("id", [...eventIds])
+        .eq("status", "pending_extraction"),
     );
   }
 

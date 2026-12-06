@@ -46,8 +46,12 @@ export interface LlmRequest {
   /** Structured output schema the response must follow. */
   schema: z.ZodType;
   maxTokens: number;
-  effort: "low" | "medium";
+  effort: LlmEffort;
+  /** Wall-clock limit for this call, under the client's own deadline (callers with a time budget). */
+  deadlineMs?: number;
 }
+
+export type LlmEffort = "low" | "medium" | "high";
 
 export interface LlmResponse {
   /** The model's JSON text, or null when it produced none (e.g. a refusal). */
@@ -63,11 +67,29 @@ export interface LlmResponse {
 export class LlmError extends Error {
   override name = "LlmError";
   readonly failure: "request" | "systemic";
+  /**
+   * The call hit its deadline. Anthropic may still bill what it generated, so callers log the
+   * call's worst-case cost: the monthly cap must never undercount.
+   */
+  readonly timedOut: boolean;
 
-  constructor(message: string, failure: "request" | "systemic", options?: ErrorOptions) {
+  constructor(
+    message: string,
+    failure: "request" | "systemic",
+    options?: ErrorOptions & { timedOut?: boolean },
+  ) {
     super(message, options);
     this.failure = failure;
+    this.timedOut = options?.timedOut ?? false;
   }
+}
+
+function isTimeout(error: unknown): boolean {
+  return (
+    error instanceof Anthropic.APIUserAbortError ||
+    error instanceof Anthropic.APIConnectionTimeoutError ||
+    (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError"))
+  );
 }
 
 /** The Anthropic API, behind an interface so replay mode and tests use recorded responses. */
@@ -92,16 +114,25 @@ export class AnthropicLlm implements LlmClient {
         {
           model: request.model,
           max_tokens: request.maxTokens,
-          system: request.system,
+          // The system prompt is the same on every call of a kind (rubric, rules): cache it.
+          system: [{ type: "text", text: request.system, cache_control: { type: "ephemeral" } }],
           messages: [{ role: "user", content: request.prompt }],
           output_config: { effort: request.effort, format: zodOutputFormat(request.schema) },
         },
-        { signal: AbortSignal.timeout(this.deadlineMs) },
+        {
+          signal: AbortSignal.timeout(Math.min(this.deadlineMs, request.deadlineMs ?? Infinity)),
+        },
       );
     } catch (error) {
       // The SDK has already retried 408/409/429/5xx and connection errors by now.
       if (error instanceof Anthropic.BadRequestError) {
         throw new LlmError(`anthropic: ${error.message}`, "request", { cause: error });
+      }
+      if (isTimeout(error)) {
+        throw new LlmError("anthropic: call timed out", "systemic", {
+          cause: error,
+          timedOut: true,
+        });
       }
       const detail = error instanceof Anthropic.APIError ? error.message : "request failed";
       throw new LlmError(`anthropic: ${detail}`, "systemic", { cause: error });
