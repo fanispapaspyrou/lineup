@@ -19,6 +19,7 @@ import {
   eventCard,
   orderCards,
   scoringPrompt,
+  SCORING_SYSTEM,
   INELIGIBLE_CAP,
   OFF_TOPIC_CAP,
   scoringUrl,
@@ -223,6 +224,15 @@ describe("eventCard and scoringPrompt", () => {
     expect(person.liked).toEqual([{ title: "Robo Cup", type: "competition", tags: ["robotics"] }]);
     expect(person.passed_on).toEqual([{ title: "Crypto Night", type: "meetup", tags: ["web3"] }]);
     expect(prompt.indexOf('"id":3')).toBeLessThan(prompt.indexOf('"id":2'));
+  });
+
+  it("labels a traveller the way the logistics rule names them", () => {
+    const card = eventCard(event({ id: 1 }), "abroad", now);
+    const prompt = scoringPrompt({ ...profile, formats: ["local", "travel"] }, [card]);
+    const person = JSON.parse(prompt.split("\n")[1] ?? "") as { formats: string[] };
+    // The rule softens distance only for someone "willing to travel": the label must match it.
+    expect(person.formats).toContain("willing to travel");
+    expect(SCORING_SYSTEM).toContain('for someone "willing to travel", an abroad event is at most 1');
   });
 
   it("builds taste from saved, going and dismissed events, at most 6 of each", () => {
