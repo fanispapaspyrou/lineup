@@ -147,6 +147,7 @@ function toProfile(row: ProfileRow): Profile | null {
   if (row.profile_hash === null || row.onboarded_at === null) return null;
   const parsed = profileFields.parse(row);
   const fields = {
+    age: row.age,
     cityId: row.city_id,
     formats: parsed.formats,
     interests: row.interests,
@@ -155,6 +156,7 @@ function toProfile(row: ProfileRow): Profile | null {
   return {
     id: row.id,
     displayName: row.display_name ?? "",
+    age: row.age,
     cityId: row.city_id,
     formats: parsed.formats,
     interests: row.interests,
@@ -173,11 +175,11 @@ const digestKindSchema = z.enum(["scheduled", "manual"]);
 const digestStatusSchema = z.enum(["sent", "logged", "failed"]);
 const userStatusSchema = z.enum(["saved", "going", "dismissed", "hidden"]);
 const scorePartsSchema = z.object({
-  fit: z.number().int().min(0).max(2),
+  fit: z.number().int().min(0).max(3),
+  payoff: z.number().int().min(0).max(3),
   handsOn: z.number().int().min(0).max(2),
-  payoff: z.number().int().min(0).max(2),
-  chance: z.number().int().min(0).max(2),
   logistics: z.number().int().min(0).max(2),
+  eligible: z.boolean(),
 });
 
 function parseParts(raw: Json | null): ScoreParts | null {
@@ -464,22 +466,23 @@ export class SupabaseStore implements Store {
     );
   }
 
-  async requeueForExtraction(eventIds: readonly number[], now: Date): Promise<number[]> {
+  async requeueForExtraction(
+    eventIds: readonly number[],
+    now: Date,
+    options: { includeLinks?: boolean } = {},
+  ): Promise<number[]> {
     if (eventIds.length === 0) return [];
-    const rows = checkData(
-      "requeue for extraction",
-      await this.db
-        .from("events")
-        .update({
-          status: "pending_extraction",
-          extract_attempts: 0,
-          updated_at: now.toISOString(),
-        })
-        .in("id", [...eventIds])
-        .eq("status", "ready")
-        .eq("origin", "scout")
-        .select("id"),
-    );
+    let query = this.db
+      .from("events")
+      .update({
+        status: "pending_extraction",
+        extract_attempts: 0,
+        updated_at: now.toISOString(),
+      })
+      .in("id", [...eventIds])
+      .eq("status", "ready");
+    if (options.includeLinks !== true) query = query.eq("origin", "scout");
+    const rows = checkData("requeue for extraction", await query.select("id"));
     return rows.map((row) => row.id);
   }
 
@@ -648,10 +651,10 @@ export class SupabaseStore implements Store {
               ? null
               : {
                   fit: score.parts.fit,
-                  handsOn: score.parts.handsOn,
                   payoff: score.parts.payoff,
-                  chance: score.parts.chance,
+                  handsOn: score.parts.handsOn,
                   logistics: score.parts.logistics,
+                  eligible: score.parts.eligible,
                 },
           model: score.model,
           profile_hash: score.profileHash,
@@ -826,6 +829,7 @@ class SupabaseUserStore implements UserStore {
         .upsert({
           id: this.userId,
           display_name: input.displayName,
+          age: input.age,
           city_id: input.cityId,
           formats: input.formats,
           interests: input.interests,

@@ -53,6 +53,7 @@ function event(overrides: Partial<PublicEvent> = {}): PublicEvent {
 
 const input: ProfileInput = {
   displayName: "Alex",
+  age: null,
   cityId: "athens",
   formats: ["local", "online"],
   interests: ["ai", "robotics"],

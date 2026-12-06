@@ -287,6 +287,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          age: number | null
           city_id: string | null
           created_at: string
           digest_frequency: string
@@ -304,6 +305,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          age?: number | null
           city_id?: string | null
           created_at?: string
           digest_frequency?: string
@@ -320,6 +322,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          age?: number | null
           city_id?: string | null
           created_at?: string
           digest_frequency?: string

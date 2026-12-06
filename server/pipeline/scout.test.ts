@@ -124,6 +124,65 @@ describe("runPipeline (replay)", () => {
     expect(summary.errors.some((error) => error.includes("monthly budget"))).toBe(true);
     expect(await deps.store.eventsByStatus("pending_extraction", 10)).toHaveLength(3);
   });
+
+  it("re-extracts link events only when an SSRF-guarded linkHttp is provided, fetching via linkHttp", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    await runPipeline(deps);
+    const uniqueId = await deps.store.insertIfNew(
+      {
+        source: "link",
+        sourceId: "https://example.test/link-only",
+        canonicalUrl: "https://example.test/link-only",
+        dedupeHash: null,
+        title: "Link Only Event",
+        organiser: null,
+        type: "fellowship",
+        startsAt: null,
+        endsAt: null,
+        timezone: "UTC",
+        locationText: "",
+        isOnline: false,
+        scoutedCityId: null,
+        accessType: null,
+        registerUrl: null,
+        prizes: null,
+        tags: [],
+        unverifiedFields: [],
+      },
+      deps.now(),
+      { origin: "link", addedBy: "u1" },
+    );
+    if (uniqueId === null) throw new Error("link insert failed");
+    const linkEvent = await deps.store.getEvent(uniqueId);
+    if (linkEvent === null) throw new Error("missing link event");
+    await deps.store.applyExtraction(uniqueId, { ...linkEvent }, "ready", deps.now());
+
+    // Without linkHttp: link events are never requeued.
+    expect(await deps.store.requeueForExtraction([uniqueId], deps.now())).toEqual([]);
+
+    // With linkHttp: re-extraction fetches link events strictly through linkHttp, never deps.http.
+    const fetchedViaLink: string[] = [];
+    const fetchedViaPlain: string[] = [];
+    const plainHttp = {
+      getJson: deps.http.getJson.bind(deps.http),
+      getText: async (url: string) => {
+        fetchedViaPlain.push(url);
+        return deps.http.getText(url);
+      },
+    };
+    const linkHttp = {
+      getJson: deps.http.getJson.bind(deps.http),
+      getText: (url: string) => {
+        fetchedViaLink.push(url);
+        return Promise.reject(new Error("expected link fetcher"));
+      },
+    };
+    await runPipeline({ ...deps, http: plainHttp, linkHttp }, { reextract: 1 });
+    expect(fetchedViaLink).toEqual(["https://example.test/link-only"]);
+    expect(fetchedViaPlain).not.toContain("https://example.test/link-only");
+    // Restored to ready after the failed re-extraction fetch so it never disappears from feeds.
+    expect((await deps.store.getEvent(uniqueId))?.status).toBe("ready");
+  });
 });
 
 describe("monthlyBudgetFromEnv", () => {

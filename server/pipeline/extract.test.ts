@@ -465,6 +465,17 @@ describe("tech check, summary and tags", () => {
       page,
     );
     expect(unsure.isTech).toBe(true);
+    expect(unsure.isTechConfirmed).toBe(false);
+
+    // Short verbatim event headings (< 12 chars) still confirm a tech event for add-by-link.
+    const shortHeading = validateExtraction(
+      extraction({
+        is_tech_event: { value: true, evidence: "AI Meetup", confidence: "high" },
+      }),
+      event,
+      { ...page, text: "AI Meetup — May 15 in Athens. Register free." },
+    );
+    expect(shortHeading.isTechConfirmed).toBe(true);
   });
 
   it("caps the summary at MAX_SUMMARY_CHARS and drops an empty one", () => {

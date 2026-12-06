@@ -36,8 +36,10 @@ export interface Feed {
   items: FeedItem[];
   /** Top candidates still lack an LLM score for this profile: the client fires POST /score. */
   scoringPending: boolean;
-  /** Why scores are what they are, so the UI can explain quick matches or caps clearly. */
+  /** Why scores are what they are, so the UI can explain pending/capped/fallback states clearly. */
   scoringState: ScoringState;
+  /** Matching candidates in this view still waiting for an AI score (never shown as fake scores). */
+  unscoredCount: number;
 }
 
 function matchesFormat(tier: LocationTier, format: FeedFormat | null): boolean {
@@ -112,26 +114,40 @@ export function buildFeed(
         : candidates.filter((candidate) => statuses.get(candidate.event.id) === query.view);
   }
 
-  const items = pool
-    .filter(
-      (candidate) =>
-        (query.type === null || candidate.event.type === query.type) &&
-        matchesFormat(candidate.tier, query.format),
-    )
-    .map((candidate): FeedItem => {
-      const score = fresh.get(candidate.event.id);
-      return {
-        event: candidate.event,
-        tier: candidate.tier,
-        score: score?.score ?? candidate.heuristic,
-        reason: score?.reason ?? null,
-        parts: score?.parts ?? null,
-        source: score === undefined ? "quick" : "llm",
-        status: statuses.get(candidate.event.id) ?? null,
-      };
-    })
-    .filter((item) => item.score >= query.min);
-  // Candidates are already in heuristic order; a stable sort by score keeps it for ties.
-  items.sort((a, b) => b.score - a.score);
-  return { items, scoringPending, scoringState };
+  const matching = pool.filter(
+    (candidate) =>
+      (query.type === null || candidate.event.type === query.type) &&
+      matchesFormat(candidate.tier, query.format),
+  );
+  let unscoredCount = 0;
+  const items: FeedItem[] = [];
+  for (const candidate of matching) {
+    const score = fresh.get(candidate.event.id);
+    const isLink = addedByMe.has(candidate.event.id);
+    if (score === undefined) {
+      unscoredCount++;
+      // In "For you", never display fake heuristic numbers: wait for real AI scores (keep newly
+      // added links visible as pending so users never lose a link they just pasted).
+      if (query.view === "all" && !isLink) continue;
+    } else if (query.view === "all" && score.parts?.eligible === false && !isLink) {
+      // Ineligible scouted events (e.g. outside user's age range) stay out of "For you".
+      continue;
+    }
+    const item: FeedItem = {
+      event: candidate.event,
+      tier: candidate.tier,
+      score: score?.score ?? candidate.heuristic,
+      reason: score?.reason ?? null,
+      parts: score?.parts ?? null,
+      source: score === undefined ? "quick" : "llm",
+      status: statuses.get(candidate.event.id) ?? null,
+    };
+    if (item.source === "llm" ? item.score >= query.min : query.min === 0) items.push(item);
+  }
+  // AI-scored items first (best score first), then any pending user-added/saved/going items.
+  items.sort((a, b) => {
+    if (a.source !== b.source) return a.source === "llm" ? -1 : 1;
+    return b.score - a.score;
+  });
+  return { items, scoringPending, scoringState, unscoredCount };
 }

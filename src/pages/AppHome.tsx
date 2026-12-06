@@ -45,7 +45,13 @@ function belongs(view: FeedView, status: UserEventStatus | null): boolean {
 type Load =
   | { state: "loading" }
   | { state: "error" }
-  | { state: "ready"; events: FeedEvent[]; refreshing: boolean; scoringState: ScoringState };
+  | {
+      state: "ready";
+      events: FeedEvent[];
+      refreshing: boolean;
+      scoringState: ScoringState;
+      unscoredCount: number;
+    };
 
 interface Toast {
   id: number;
@@ -78,6 +84,7 @@ export function AppHome() {
   const [enabledFormats, setEnabledFormats] = useState<FeedFormat[] | undefined>(undefined);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [scoring, setScoring] = useState(false);
+  const [scoreAttempted, setScoreAttempted] = useState(false);
   // Per-filter view state: automatically resets whenever queryKey changes (zero setState-in-effect).
   const [viewUi, setViewUi] = useState<{
     key: string;
@@ -195,6 +202,7 @@ export function AppHome() {
         events: withOverrides(feed.events, view),
         refreshing: false,
         scoringState: feed.scoringState,
+        unscoredCount: feed.unscoredCount,
       });
       return feed;
     } catch (error) {
@@ -247,6 +255,7 @@ export function AppHome() {
         const feed = await fetchFeed();
         if (feed === null || !feed.scoringPending || scoredOnce.current || !alive()) return;
         scoredOnce.current = true;
+        setScoreAttempted(true);
         setScoring(true);
         try {
           const result = await api<ScoreResponse>("/score", { method: "POST" });
@@ -257,7 +266,14 @@ export function AppHome() {
             );
           }
         } catch {
-          // Quick matches stay; the next visit retries quietly.
+          // Leave the loading skeletons behind and surface a clear retry banner instead of spinning forever.
+          if (alive()) {
+            setLoad((current) =>
+              current.state === "ready" && current.scoringState === "pending"
+                ? { ...current, scoringState: "fallback" }
+                : current,
+            );
+          }
         } finally {
           setScoring(false);
         }
@@ -411,6 +427,8 @@ export function AppHome() {
   };
 
   const retry = () => {
+    scoredOnce.current = false;
+    setScoreAttempted(false);
     setLoad({ state: "loading" });
     setAttempt((count) => count + 1);
   };
@@ -457,28 +475,42 @@ export function AppHome() {
   };
 
   const viewLabel = VIEWS.find((view) => view.value === query.view)?.label ?? "";
-  const statusLine = scoring
-    ? "Scoring your top events…"
-    : load.state === "ready"
-      ? query.view === "all"
-        ? onlyLowerAvailable
-          ? `${String(lowerScored.length)} ${lowerScored.length === 1 ? "event" : "events"} below 6, best first`
-          : lowerScored.length > 0
-            ? `${String(featured.length)} strong ${featured.length === 1 ? "match" : "matches"} (6+) · ${String(lowerScored.length)} under 6 tucked away`
-            : `${String(count)} ${count === 1 ? "event" : "events"}, best match first`
-        : `${String(count)} ${viewLabel.toLowerCase()}`
-      : "";
+  const waitingForScores =
+    load.state === "ready" &&
+    query.view === "all" &&
+    load.events.length === 0 &&
+    (scoring || (load.scoringState === "pending" && !scoreAttempted));
+  const extraUnscored =
+    load.state === "ready" && !scoring && query.view === "all" && load.scoringState === "ready"
+      ? load.unscoredCount
+      : 0;
+  const overnightSuffix =
+    extraUnscored > 0 ? ` · ${String(extraUnscored)} more checked overnight` : "";
+  const statusLine =
+    scoring || waitingForScores
+      ? "Scoring your top events…"
+      : load.state === "ready"
+        ? query.view === "all"
+          ? onlyLowerAvailable
+            ? `${String(lowerScored.length)} ${lowerScored.length === 1 ? "event" : "events"} below 6, best first${overnightSuffix}`
+            : lowerScored.length > 0
+              ? `${String(featured.length)} strong ${featured.length === 1 ? "match" : "matches"} (6+) · ${String(lowerScored.length)} under 6 tucked away${overnightSuffix}`
+              : `${String(count)} ${count === 1 ? "event" : "events"}, best match first${overnightSuffix}`
+          : `${String(count)} ${viewLabel.toLowerCase()}`
+        : "";
   const scoringBanner =
     load.state === "ready" && !scoring && query.view === "all"
       ? load.scoringState === "capped"
         ? {
             title: "Daily AI scoring limit reached",
-            body: "New profile changes show quick estimates (capped at 7) until midnight UTC, when AI scores refresh automatically.",
+            body: "You can still browse your scored lineup and edit non-scoring settings. New profile scoring unlocks again after midnight UTC.",
+            canRetry: false,
           }
         : load.scoringState === "fallback"
           ? {
-              title: "Showing quick estimates for some events",
-              body: "AI scoring was temporarily busy and will upgrade these automatically on the next refresh.",
+              title: "AI scoring was temporarily busy",
+              body: "Some events haven't been scored yet and will update automatically on the next refresh.",
+              canRetry: true,
             }
           : null
       : null;
@@ -538,10 +570,17 @@ export function AppHome() {
             <div
               role="status"
               data-testid="scoring-banner"
-              className="mb-6 flex flex-col gap-1 rounded-control border border-ink/25 bg-card px-4 py-3"
+              className="mb-6 flex flex-col items-start gap-2 rounded-control border border-ink/25 bg-card px-4 py-3"
             >
-              <p className="font-semibold text-ink">{scoringBanner.title}</p>
-              <p className="text-muted">{scoringBanner.body}</p>
+              <div className="flex flex-col gap-1">
+                <p className="font-semibold text-ink">{scoringBanner.title}</p>
+                <p className="text-muted">{scoringBanner.body}</p>
+              </div>
+              {scoringBanner.canRetry && (
+                <Button variant="ghost" onClick={retry}>
+                  Try scoring again
+                </Button>
+              )}
             </div>
           )}
 
@@ -591,7 +630,7 @@ export function AppHome() {
               No 6+ matches right now — showing the {String(lowerScored.length)} closest below 6.
             </p>
           )}
-          {load.state === "loading" && (
+          {(load.state === "loading" || waitingForScores) && (
             <ol className="flex flex-col" aria-label="Loading your lineup" aria-busy="true">
               <EventCardSkeleton />
               <EventCardSkeleton />
@@ -614,7 +653,7 @@ export function AppHome() {
             </div>
           )}
 
-          {load.state === "ready" && load.events.length === 0 && (
+          {load.state === "ready" && !waitingForScores && load.events.length === 0 && (
             <div className="flex flex-col items-start gap-4 border-t-2 border-ink pt-6">
               {hasRefinements(query) ? (
                 <>

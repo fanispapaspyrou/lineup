@@ -16,6 +16,7 @@ const recorded = JSON.parse(
 const now = new Date("2026-12-05T10:00:00.000Z");
 const input: ProfileInput = {
   displayName: "Alex",
+  age: null,
   cityId: "athens",
   formats: ["local", "online"],
   interests: ["ai", "robotics"],
@@ -125,7 +126,7 @@ describe("addByLink", () => {
     ]);
   });
 
-  it("stores a non-tech page as rejected and answers from the cache next time", async () => {
+  it("stores a non-tech page or non-event tech page as rejected and answers from the cache next time", async () => {
     const llm = new FakeLlm(() =>
       extraction({
         is_tech_event: {
@@ -140,6 +141,19 @@ describe("addByLink", () => {
     expect(await addByLink(deps, mine, URL_A)).toMatchObject({ ok: false, error: "not_tech" });
     expect(llm.requests).toHaveLength(1);
     expect(http.requested).toHaveLength(1);
+
+    // An unconfirmed non-event page (e.g. a tech company homepage with is_tech_event null) is rejected too.
+    const homepageLlm = new FakeLlm(() =>
+      extraction({
+        is_tech_event: { value: null, evidence: null, confidence: "low" },
+        start: { value: null, evidence: null, confidence: "high" },
+      }),
+    );
+    const home = await setup({ llm: homepageLlm });
+    expect(await addByLink(home.deps, home.mine, "https://example.test/company")).toMatchObject({
+      ok: false,
+      error: "not_tech",
+    });
   });
 
   it("refuses an ended event", async () => {

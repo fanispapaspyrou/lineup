@@ -10,7 +10,7 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   const email = `alex+${String(Date.now())}@example.test`;
   await onboardAlex(page, email);
 
-  // Scores land after POST /api/score: (a) 9, (b) 8, (c) 6 in the main lineup; (e) 3 sits under
+  // Scores land after POST /api/score: (a) 9, (b) 8, (c) 6 in the main lineup; (e) 2 sits under
   // the lower-scored toggle; (d) abroad and (f) ended are absent.
   await expect(cards(page).first().getByTestId("score")).toHaveText("9");
   await expect(cards(page).locator("h2")).toHaveText([
@@ -28,13 +28,13 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   await expect(page.getByRole("button", { name: "Nearby", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Travel", exact: true })).toHaveCount(0);
 
-  // Expanding "Why this score?" shows the 5 rubric sub-scores.
+  // Expanding "Why this score?" shows the 4 rubric sub-scores.
   await cards(page).first().getByRole("button", { name: "Why this score?" }).click();
   const breakdown = cards(page).first().getByTestId("score-breakdown");
   await expect(breakdown).toContainText("Topic fit");
-  await expect(breakdown).toContainText("2/2");
-  await expect(breakdown).toContainText("Your shot");
-  await expect(breakdown).toContainText("1/2");
+  await expect(breakdown).toContainText("3/3");
+  await expect(breakdown).toContainText("Payoff");
+  await expect(breakdown).toContainText("2/3");
 
   // Lower-scored events (under 6) are tucked away and expand on demand.
   await page.getByRole("button", { name: "Show 1 lower-scored event (under 6)" }).click();
@@ -44,7 +44,7 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
     "Athens AI Meetup: Agents in Production",
     "Product Design Systems Meetup (Online)",
   ]);
-  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6", "3"]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6", "2"]);
 
   await expect(cards(page).first().getByTestId("reason")).toContainText("48-hour AI build sprint");
   const robotics = cards(page).nth(1);
@@ -79,7 +79,7 @@ test("a returning user signs in straight to their lineup", async ({ page }) => {
 
 test("edits the profile from the feed and saves without changes", async ({ page }) => {
   await onboardAlex(page, `alex+edit${String(Date.now())}@example.test`);
-  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
   await expect(page.getByLabel("Your goal", { exact: true })).toHaveValue(
     "Win a robotics competition this year",
@@ -93,11 +93,13 @@ test("edits the profile from the feed and saves without changes", async ({ page 
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(/\/app$/);
 
-  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await page.getByLabel("Your age", { exact: true }).fill("18");
   await page.getByLabel("Your goal", { exact: true }).fill("Ship a robot this spring");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await page.getByRole("link", { name: "Profile" }).click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page.getByLabel("Your age", { exact: true })).toHaveValue("18");
   await expect(page.getByLabel("Your goal", { exact: true })).toHaveValue(
     "Ship a robot this spring",
   );

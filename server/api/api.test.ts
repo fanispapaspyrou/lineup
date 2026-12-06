@@ -71,15 +71,12 @@ describe("API in replay mode", () => {
     const me = (await call(ctx, "GET", "/me", { token })).body as MeResponse;
     expect(me.profile).toMatchObject({ cityId: "athens", interests: ["ai", "robotics"] });
 
-    // PUT /me never calls the LLM; the feed shows heuristic order at once.
+    // PUT /me never calls the LLM; unscored scout events stay hidden until POST /score finishes.
     const quick = await call(ctx, "GET", "/feed", { token });
     expect((quick.body as FeedResponse).scoringPending).toBe(true);
-    expect(titles(quick.body)).toEqual([
-      "Athens Autonomous Robotics Competition",
-      "Athens AI Meetup: Agents in Production",
-      "Global Online AI Hackathon",
-      "Product Design Systems Meetup (Online)",
-    ]);
+    expect((quick.body as FeedResponse).scoringState).toBe("pending");
+    expect((quick.body as FeedResponse).unscoredCount).toBe(4);
+    expect(titles(quick.body)).toEqual([]);
     const services = await ctx.services();
     expect(services.replay?.store.llmCalls).toHaveLength(0);
 
@@ -88,18 +85,19 @@ describe("API in replay mode", () => {
     const feed = (await call(ctx, "GET", "/feed", { token })).body as FeedResponse;
     expect(feed.scoringPending).toBe(false);
     expect(feed.scoringState).toBe("ready");
+    expect(feed.unscoredCount).toBe(0);
     expect(feed.events.map((event) => [event.title, event.score])).toEqual([
       ["Global Online AI Hackathon", 9],
       ["Athens Autonomous Robotics Competition", 8],
       ["Athens AI Meetup: Agents in Production", 6],
-      ["Product Design Systems Meetup (Online)", 3],
+      ["Product Design Systems Meetup (Online)", 2],
     ]);
     expect(feed.events[0]?.scoreParts).toEqual({
-      fit: 2,
-      handsOn: 2,
+      fit: 3,
       payoff: 2,
-      chance: 1,
+      handsOn: 2,
       logistics: 2,
+      eligible: true,
     });
     expect(feed.events[0]?.reason).toContain("48-hour");
     expect(feed.events[1]?.accessType).toBe("application");
@@ -122,6 +120,7 @@ describe("API in replay mode", () => {
     const ctx = replayContext();
     const token = await signUp(ctx, "alex@example.test");
     await call(ctx, "PUT", "/me", { token, body: alex });
+    await call(ctx, "POST", "/score", { token });
     const feed = (await call(ctx, "GET", "/feed", { token })).body as FeedResponse;
     const design = feed.events.find((event) => event.title.startsWith("Product Design"));
     const robotics = feed.events.find((event) => event.title.startsWith("Athens Autonomous"));
@@ -187,6 +186,45 @@ describe("API in replay mode", () => {
     expect((await call(ctx, "PUT", "/me", { token, body: { ...alex, extra: 1 } })).status).toBe(
       400,
     );
+    expect((await call(ctx, "PUT", "/me", { token, body: { ...alex, age: 8 } })).status).toBe(400);
+    expect((await call(ctx, "PUT", "/me", { token, body: { ...alex, age: 18 } })).status).toBe(200);
+  });
+
+  it("blocks new uncached scoring edits once the daily scoring cap is reached, while allowing non-scoring edits", async () => {
+    const ctx = replayContext();
+    const token = await signUp(ctx, "cap@example.test");
+    await call(ctx, "PUT", "/me", { token, body: alex });
+    await call(ctx, "POST", "/score", { token });
+    const services = await ctx.services();
+    const userId = ((await call(ctx, "GET", "/me", { token })).body as MeResponse).user.id;
+    for (let index = 0; index < 25; index++) {
+      await services.store.recordLlmCall({
+        runId: null,
+        userId,
+        purpose: "score",
+        url: `x/${String(index)}`,
+        model: "claude-haiku-5-5",
+        outcome: "ok",
+        inputTokens: 1,
+        outputTokens: 1,
+        costUsd: 0,
+        at: services.now(),
+      });
+    }
+    expect(((await call(ctx, "GET", "/me", { token })).body as MeResponse).scoringCapped).toBe(
+      true,
+    );
+    // Changing displayName (non-scoring) still succeeds.
+    expect(
+      (await call(ctx, "PUT", "/me", { token, body: { ...alex, displayName: "Alex P" } })).status,
+    ).toBe(200);
+    // Changing goals to a brand-new uncached hash returns 429.
+    const blocked = await call(ctx, "PUT", "/me", {
+      token,
+      body: { ...alex, goals: "Something brand new" },
+    });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toMatchObject({ error: "scoring_cap_reached" });
   });
 
   it("refuses duplicate sign-ups and wrong passwords", async () => {

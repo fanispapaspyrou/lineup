@@ -196,11 +196,16 @@ export class MemoryStore implements Store {
     return Promise.resolve();
   }
 
-  requeueForExtraction(eventIds: readonly number[], now: Date): Promise<number[]> {
+  requeueForExtraction(
+    eventIds: readonly number[],
+    now: Date,
+    options: { includeLinks?: boolean } = {},
+  ): Promise<number[]> {
     const requeued: number[] = [];
     for (const eventId of eventIds) {
       const row = this.find(eventId);
-      if (row?.event.status !== "ready" || row.event.origin !== "scout") continue;
+      if (row?.event.status !== "ready") continue;
+      if (row.event.origin !== "scout" && options.includeLinks !== true) continue;
       row.event.status = "pending_extraction";
       row.extractAttempts = 0;
       row.updatedAt = now.toISOString();
