@@ -6,6 +6,7 @@ export type FeedFormat = "online" | "local" | "travel";
 export interface FeedQuery {
   view: FeedView;
   topOnly: boolean;
+  closingSoon: boolean;
   type: string | null;
   format: FeedFormat | null;
 }
@@ -31,22 +32,28 @@ export const TYPE_LABEL: Record<string, string> = {
   workshop: "Workshop",
   fellowship: "Fellowship",
   summer_school: "Summer school",
-  other: "Event",
+  scholarship: "Scholarship",
+  internship: "Internship",
+  erasmus: "Erasmus",
+  other: "Opportunity",
 };
 
 /** Filter chips, in order ("other" is not offered as a filter). */
 export const FILTER_TYPES = [
   "hackathon",
-  "conference",
-  "competition",
-  "meetup",
-  "workshop",
   "fellowship",
   "summer_school",
+  "scholarship",
+  "internship",
+  "erasmus",
+  "competition",
+  "conference",
+  "meetup",
+  "workshop",
 ];
 
 export function hasRefinements(query: FeedQuery): boolean {
-  return query.topOnly || query.type !== null || query.format !== null;
+  return query.topOnly || query.closingSoon || query.type !== null || query.format !== null;
 }
 
 const VIEW_VALUES = new Set<string>(VIEWS.map((view) => view.value));
@@ -60,6 +67,7 @@ export function queryFromParams(params: URLSearchParams): FeedQuery {
   return {
     view: VIEW_VALUES.has(view) ? (view as FeedView) : "all",
     topOnly: params.get("min") === "8",
+    closingSoon: params.get("closing") === "1",
     type: type !== null && /^[a-z_]{1,30}$/.test(type) ? type : null,
     format: format !== null && FORMAT_VALUES.has(format) ? (format as FeedFormat) : null,
   };
@@ -70,6 +78,7 @@ export function paramsFromQuery(query: FeedQuery): URLSearchParams {
   const params = new URLSearchParams();
   if (query.view !== "all") params.set("view", query.view);
   if (query.topOnly) params.set("min", "8");
+  if (query.closingSoon) params.set("closing", "1");
   if (query.type !== null) params.set("type", query.type);
   if (query.format !== null) params.set("format", query.format);
   return params;

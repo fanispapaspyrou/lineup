@@ -1,0 +1,138 @@
+import type { Stage } from "../../src/shared/profile.js";
+import { foldText } from "./normalize.js";
+
+/**
+ * Deterministically derives structured age bounds and stage restrictions from a verified
+ * `eligibility` string (e.g. "Aged 15 to 25, based anywhere in Europe" or "High school students
+ * only"). Used to pre-filter obvious mismatches for $0.00 before paid Haiku scoring.
+ *
+ * Conservative by design:
+ * - Every age rule requires explicit age wording or an unambiguous `18+` / `under 25` phrasing
+ *   (so "Up to 20 spots", "At least 60 ECTS credits", and "30+ countries" never match).
+ * - Never populates `audience` when the text also welcomes everyone, professionals (other than
+ *   "young professionals"), founders, developers, or unqualified "students".
+ */
+
+export interface ParsedEligibility {
+  minAge: number | null;
+  maxAge: number | null;
+  audience: Stage[];
+}
+
+const MIN_VALID_AGE = 10;
+const MAX_VALID_AGE = 100;
+
+function validAge(n: number): number | null {
+  return Number.isInteger(n) && n >= MIN_VALID_AGE && n <= MAX_VALID_AGE ? n : null;
+}
+
+/** Matches broad audiences that should never be excluded by stage (note: excludes "young professionals"). */
+const BROAD_AUDIENCE =
+  /(?:^|[^\p{L}\p{N}])(anyone|everyone|all ages|open to all|(?<!young )professionals|developers|engineers|builders|founders|entrepreneurs|working|anyone interested)(?:$|[^\p{L}\p{N}])/u;
+
+/** Specific student/stage words (tested on accent-folded lowercase text). */
+const STAGE_PATTERNS: { stage: Stage; pattern: RegExp }[] = [
+  {
+    stage: "high_school",
+    pattern:
+      /(?:^|[^\p{L}\p{N}])(high[\s-]?school|secondary[\s-]?school|pre-university|λυκει\p{L}*|μαθητ\p{L}*)(?:$|[^\p{L}\p{N}])/u,
+  },
+  {
+    stage: "undergrad",
+    pattern:
+      /(?:^|[^\p{L}\p{N}])(undergrad(?:uate)?s?|bachelor(?:'?s)?|university students?|college students?|προπτυχιακ\p{L}*)(?:$|[^\p{L}\p{N}])/u,
+  },
+  {
+    stage: "grad",
+    pattern:
+      /(?:^|[^\p{L}\p{N}])(master(?:'?s)?|ph\s*d|doctoral|postgrad(?:uate)?|graduate students?|μεταπτυχιακ\p{L}*|διδακτορικ\p{L}*)(?:$|[^\p{L}\p{N}])/u,
+  },
+  {
+    stage: "early_career",
+    pattern:
+      /(?:^|[^\p{L}\p{N}])(early[\s-]?career|recent graduates?|young professionals?)(?:$|[^\p{L}\p{N}])/u,
+  },
+];
+
+/**
+ * Detects generic unqualified "students" (e.g. "Open to students and recent graduates") when no
+ * specific student tier (high school / undergrad / master / phd) was matched, so we never drop
+ * undergrads/grads by matching only `early_career`.
+ */
+const GENERIC_STUDENT = /(?:^|[^\p{L}\p{N}])(students?|φοιτητ\p{L}*)(?:$|[^\p{L}\p{N}])/u;
+
+/** Parses verified eligibility text into optional age bounds and exclusive stage list. */
+export function parseEligibility(eligibility: string | null): ParsedEligibility {
+  if (eligibility === null || eligibility.trim() === "") {
+    return { minAge: null, maxAge: null, audience: [] };
+  }
+  const text = eligibility.trim();
+  const folded = foldText(text);
+
+  let minAge: number | null = null;
+  let maxAge: number | null = null;
+
+  // Explicit age range: "ages 15-25", "aged 15 to 25", "age 18–24", "15–25 years old".
+  const rangeMatch =
+    /\b(?:ages?|aged|age range)\s*(\d{2})\s*(?:to|and|[-–—])\s*(\d{2})\b|\b(\d{2})\s*[-–—]\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b/i.exec(
+      text,
+    );
+  if (rangeMatch !== null) {
+    const low = validAge(Number(rangeMatch[1] ?? rangeMatch[3]));
+    const high = validAge(Number(rangeMatch[2] ?? rangeMatch[4]));
+    if (low !== null && high !== null && low <= high) {
+      minAge = low;
+      maxAge = high;
+    }
+  } else {
+    // Lower bound with explicit age context or unambiguous `18+` (never `30+ countries` or `60 ECTS`).
+    const minMatch =
+      /\b(\d{2})\s*\+(?=\s*(?:$|[,.;:()\-–—]|only\b|years?\s*old\b|y\.?o\.?\b|and\b|or\b|in\b|from\b))|\bminimum\s+age(?:\s+of)?\s*(\d{2})\b|\bat\s+least\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b|\b(?:aged?\s+over|older\s+than)\s*(\d{2})\b|\b(\d{2})\s*(?:years?\s*old\s*)?(?:and|or)\s+older\b/i.exec(
+        text,
+      );
+    if (minMatch !== null) {
+      const parsed = validAge(
+        Number(minMatch[1] ?? minMatch[2] ?? minMatch[3] ?? minMatch[4] ?? minMatch[5]),
+      );
+      if (parsed !== null) minAge = parsed;
+    }
+    // Upper bound with explicit age context (never `up to 20 spots` or `max 30 participants`).
+    const maxMatch =
+      /\bmax(?:imum)?\s+age(?:\s+of)?\s*(\d{2})\b|\b(?:aged?\s+)?under\s*(\d{2})(?=\s*(?:$|[,.;:()\-–—]|years?\s*old\b|y\.?o\.?\b|only\b))|\b(?:aged?\s+)?(?:up\s+to|max(?:imum)?(?:\s+of)?|<=|≤)\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b|\byounger\s+than\s*(\d{2})\b|\b(\d{2})\s*(?:years?\s*old\s*)?(?:and\s+under|or\s+younger)\b/i.exec(
+        text,
+      );
+    if (maxMatch !== null) {
+      const parsed = validAge(
+        Number(maxMatch[1] ?? maxMatch[2] ?? maxMatch[3] ?? maxMatch[4] ?? maxMatch[5]),
+      );
+      if (parsed !== null) {
+        // "under 25" / "younger than 25" is strictly < 25 (max 24); "up to 25" / "max age 25" is inclusive.
+        const strict = /\b(?:under|younger\s+than)\s*\d{2}\b/i.test(maxMatch[0]);
+        maxAge = strict ? validAge(parsed - 1) : parsed;
+      }
+    }
+    if (minAge !== null && maxAge !== null && minAge > maxAge) {
+      minAge = null;
+      maxAge = null;
+    }
+  }
+
+  // Only restrict `audience` when the eligibility line names specific stages without also welcoming
+  // everyone/professionals/founders/builders or unqualified "students".
+  const audience: Stage[] = [];
+  if (!BROAD_AUDIENCE.test(folded)) {
+    for (const { stage, pattern } of STAGE_PATTERNS) {
+      if (pattern.test(folded)) audience.push(stage);
+    }
+    const hasSpecificStudentStage = audience.some(
+      (stage) => stage === "high_school" || stage === "undergrad" || stage === "grad",
+    );
+    // "Open to students and recent graduates" names generic "students" alongside early_career:
+    // keep audience open rather than hiding it from undergrad/grad students.
+    if (!hasSpecificStudentStage && GENERIC_STUDENT.test(folded)) {
+      audience.length = 0;
+    }
+  }
+
+  return { minAge, maxAge, audience };
+}

@@ -35,16 +35,16 @@ export const scoreOutputSchema = z.strictObject({
   ),
 });
 
-export const SCORING_SYSTEM = `You score tech events for one person: how well the event aligns with their goals and how much taking part would move them forward, given their age, city, formats, interests, goals and the events they liked or passed on before. They want a few strong opportunities, not a firehose, so be demanding and distinguish life-changing programmes from ordinary local hackathons.
+export const SCORING_SYSTEM = `You score tech events and opportunities (hackathons, conferences, meetups, workshops, competitions, fellowships, summer schools, scholarships, internships, and Erasmus+ programmes) for one person: how well each opportunity aligns with their goals and how much taking part would move them forward, given their age, stage, city, formats, interests, goals and the ones they liked or passed on before. They want a few strong opportunities, not a firehose, so be demanding and distinguish life-changing programmes from ordinary local events.
 
 First check eligibility:
-- eligible (boolean): false ONLY if the card states a clear requirement that excludes this person (for example, an age limit like "ages 13-17" or "under 20" when person.age is outside it, "high school students only" for someone older, or a residency/country rule that excludes their home). If eligibility is null, unknown, or they qualify, set eligible to true. When eligible is false, the total score is automatically 0.
+- eligible (boolean): false ONLY if the card states a clear requirement that excludes this person (for example, an age limit like "ages 13-17" or "under 20" when person.age is outside it, "high school students only" when person.stage is undergrad or grad, or a residency/country rule that excludes their home). If eligibility is null, unknown, or they qualify, set eligible to true. When eligible is false, the total score is automatically 0.
 
-Then score every event in four parts that sum to 0-10 (added up for you, except that eligible false sets the total to 0, fit 0 caps it at 2, and an ordinary abroad event with payoff < 2 and no travel funding is capped at 5):
-- fit (0-3): topic match with their interests and goals. 3 = dead-on match for what they are trying to achieve; 2 = solid match; 1 = loosely related or adjacent; 0 = off-topic.
-- payoff (0-3): what they walk away with. 3 = rare or career-changing (prestigious network like YC/top founders/investors, funded residency/fellowship/accelerator, major prizes $15k+, people they could not otherwise meet); 2 = strong (serious prizes $3k-$15k, capable builder field, real mentoring or career payoff); 1 = modest (small local prizes, ordinary weekend hackathon, casual networking); 0 = little beyond basic talks or content.
-- hands_on (0-2): 2 = they build, compete, pitch, or join an immersive residency, accelerator or fellowship programme; 1 = interactive workshops or a mix; 0 = passive (talks, panels, expo).
-- logistics (0-2): 2 = easy for them (local, or online if they want online, or abroad with travel/accommodation funded; affordable, timing workable); 1 = workable effort (same country, moderate cost, or abroad for someone willing to travel ONLY when payoff >= 2); 0 = hard (abroad with no travel/stay funding when not willing to travel, OR an ordinary abroad event with payoff < 2 and no travel/stay funding, OR expensive, OR deadline closing imminently).
+Then score every opportunity in four parts that sum to 0-10 (added up for you, except that eligible false sets the total to 0, fit 0 caps it at 2, and an ordinary abroad event with payoff < 2 and no travel funding is capped at 5):
+- fit (0-3): topic and stage match with their interests and goals. 3 = dead-on match for what they are trying to achieve; 2 = solid match; 1 = loosely related or adjacent; 0 = off-topic.
+- payoff (0-3): what they walk away with. 3 = rare or career-changing (prestigious network like YC/top founders/investors, funded scholarship/residency/fellowship/internship/summer school, Erasmus+ exchange, major prizes $15k+, people they could not otherwise meet); 2 = strong (serious prizes $3k-$15k, capable builder field, real mentoring or career payoff); 1 = modest (small local prizes, ordinary weekend hackathon, casual networking); 0 = little beyond basic talks or content.
+- hands_on (0-2): depth of involvement. 2 = they actively build, compete, pitch, research, intern, or join an immersive fellowship, summer school, residency, Erasmus+ exchange, or funded scholarship programme; 1 = interactive workshops or a mix; 0 = passive (talks, panels, expo).
+- logistics (0-2): 2 = easy for them (local, or online if they want online, or abroad with travel/accommodation/stipend funded; affordable, timing workable); 1 = workable effort (same country, moderate cost, or abroad for someone willing to travel ONLY when payoff >= 2); 0 = hard (abroad with no travel/stay funding when not willing to travel, OR an ordinary abroad event with payoff < 2 and no travel/stay funding, OR expensive, OR deadline closing imminently).
 
 Rules:
 - Judge each event strictly on its own against the four parts above, independent of the other events in the batch, so the same event gets the same score every time.
@@ -225,15 +225,26 @@ export interface Taste {
 export const MAX_TASTE_ITEMS = 6;
 
 const FORMAT_LABELS = { local: "in person nearby", online: "online", travel: "willing to travel" };
+const STAGE_LABELS = {
+  high_school: "high school student",
+  undergrad: "university undergraduate",
+  grad: "master's or PhD student",
+  early_career: "early career / founder",
+};
 
 export function scoringPrompt(
-  profile: Pick<Profile, "cityId" | "formats" | "interests" | "goals"> & { age?: number | null },
+  profile: Pick<Profile, "cityId" | "formats" | "interests" | "goals"> & {
+    age?: number | null;
+    stage?: Profile["stage"];
+  },
   cards: readonly EventCard[],
   taste: Taste = { liked: [], passedOn: [] },
 ): string {
   const city = profile.cityId === null ? undefined : cityById(profile.cityId);
   const person = {
     age: profile.age ?? null,
+    stage:
+      profile.stage === undefined || profile.stage === null ? null : STAGE_LABELS[profile.stage],
     home: city === undefined ? "anywhere (no home city)" : `${city.name}, ${city.country}`,
     formats: profile.formats.map((format) => FORMAT_LABELS[format]),
     interests: profile.interests,

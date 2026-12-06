@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database, Json } from "../db/database.types.js";
 import { eventTypeSchema } from "../pipeline/event-type.js";
-import { profileHash } from "../scoring/match.js";
+import { inWindow, profileHash } from "../scoring/match.js";
 import {
   PARTICIPATIONS,
   SKILL_LEVELS,
@@ -11,9 +11,12 @@ import {
   type ScoutedEvent,
   type StoredEvent,
 } from "../pipeline/types.js";
+import { cityById } from "../../src/shared/cities.js";
 import {
   DIGEST_FREQUENCIES,
   FORMATS,
+  OPPORTUNITY_TYPES,
+  STAGES,
   type DigestFrequency,
   type Profile,
   type ProfileInput,
@@ -48,7 +51,7 @@ const PUBLIC_EVENT_COLUMNS =
   "location_text, city, country, is_online, scouted_city_id, access_type, register_url, " +
   "register_steps, apply_deadline, results_date, cost, travel_support, prizes, eligibility, " +
   "summary, tags, unverified_fields, status, origin, participation, skill_level, selectivity, " +
-  "expected_size, perks";
+  "expected_size, perks, min_age, max_age, audience";
 type PublicEventRow = Omit<
   EventRow,
   "added_by" | "listing_text" | "dedupe_hash" | "extract_attempts" | "first_seen_at" | "updated_at"
@@ -65,6 +68,8 @@ const accessSchema = z.enum(["open", "application", "invite"]).nullable();
 const originSchema = z.enum(["scout", "link"]);
 const participationSchema = z.enum(PARTICIPATIONS).nullable();
 const skillLevelSchema = z.enum(SKILL_LEVELS).nullable();
+const stageSchema = z.enum(STAGES);
+const audienceSchema = z.array(stageSchema);
 
 /** Postgres returns timestamptz as "2026-12-05 10:00:00+00"; the app uses ISO strings with Z. */
 function iso(value: string | null): string | null {
@@ -116,6 +121,9 @@ function toPublicEvent(row: PublicEventRow): PublicEvent {
     selectivity: row.selectivity,
     expectedSize: row.expected_size,
     perks: row.perks,
+    minAge: row.min_age,
+    maxAge: row.max_age,
+    audience: audienceSchema.parse(row.audience),
   };
 }
 
@@ -138,6 +146,8 @@ function checkData<T>(operation: string, result: Result<T>): NonNullable<T> {
 }
 
 const profileFields = z.object({
+  stage: stageSchema.nullable(),
+  opportunity_types: z.array(z.enum(OPPORTUNITY_TYPES)),
   formats: z.array(z.enum(FORMATS)),
   digest_frequency: z.enum(DIGEST_FREQUENCIES),
 });
@@ -146,9 +156,15 @@ const profileFields = z.object({
 function toProfile(row: ProfileRow): Profile | null {
   if (row.profile_hash === null || row.onboarded_at === null) return null;
   const parsed = profileFields.parse(row);
+  const opportunityTypes =
+    parsed.opportunity_types.length > 0 ? parsed.opportunity_types : [...OPPORTUNITY_TYPES];
+  // Normalize unknown/removed city ids to null ("Other / anywhere") so scoring & Settings never break.
+  const cityId = row.city_id !== null && cityById(row.city_id) !== undefined ? row.city_id : null;
   const fields = {
     age: row.age,
-    cityId: row.city_id,
+    cityId,
+    stage: parsed.stage,
+    opportunityTypes,
     formats: parsed.formats,
     interests: row.interests,
     goals: row.goals ?? "",
@@ -157,7 +173,9 @@ function toProfile(row: ProfileRow): Profile | null {
     id: row.id,
     displayName: row.display_name ?? "",
     age: row.age,
-    cityId: row.city_id,
+    cityId,
+    stage: parsed.stage,
+    opportunityTypes,
     formats: parsed.formats,
     interests: row.interests,
     goals: row.goals ?? "",
@@ -212,6 +230,7 @@ function windowFilter(now: Date): string {
     `and(ends_at.gte.${at},starts_at.lte.${horizon})`,
     `and(ends_at.is.null,starts_at.gte.${at},starts_at.lte.${horizon})`,
     `and(ends_at.is.null,starts_at.is.null)`,
+    `apply_deadline.gte.${at}`,
   ].join(",");
 }
 
@@ -434,6 +453,9 @@ export class SupabaseStore implements Store {
           selectivity: update.selectivity,
           expected_size: update.expectedSize,
           perks: update.perks,
+          min_age: update.minAge,
+          max_age: update.maxAge,
+          audience: update.audience,
           tags: update.tags,
           unverified_fields: update.unverifiedFields,
           status,
@@ -625,7 +647,7 @@ export class SupabaseStore implements Store {
         .order("id")
         .range(from, to),
     );
-    return rows.map(toStoredEvent);
+    return rows.map(toStoredEvent).filter((event) => inWindow(event, now));
   }
 
   async scoresFor(userId: string): Promise<UserScore[]> {
@@ -831,6 +853,8 @@ class SupabaseUserStore implements UserStore {
           display_name: input.displayName,
           age: input.age,
           city_id: input.cityId,
+          stage: input.stage,
+          opportunity_types: input.opportunityTypes,
           formats: input.formats,
           interests: input.interests,
           goals: input.goals,
@@ -860,7 +884,7 @@ class SupabaseUserStore implements UserStore {
         .range(from, to)
         .overrideTypes<PublicEventRow[], { merge: false }>(),
     );
-    return rows.map(toPublicEvent);
+    return rows.map(toPublicEvent).filter((event) => inWindow(event, now));
   }
 
   scores(): Promise<UserScore[]> {

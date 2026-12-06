@@ -1,7 +1,7 @@
 import { profileHash } from "../scoring/match.js";
 import { describe, expect, it } from "vitest";
 import { NO_DETAILS, type ExtractionUpdate, type ScoutedEvent } from "../pipeline/types.js";
-import type { ProfileInput } from "../../src/shared/profile.js";
+import { OPPORTUNITY_TYPES, type ProfileInput } from "../../src/shared/profile.js";
 import type { Store } from "./store.js";
 
 /** A signed-up user the contract can act as: a real auth user and JWT on Supabase. */
@@ -282,6 +282,8 @@ export function storeContract(
       displayName: "Contract Alex",
       age: 20,
       cityId: "athens",
+      stage: "undergrad",
+      opportunityTypes: [...OPPORTUNITY_TYPES],
       formats: ["local", "online"],
       interests: ["ai", "robotics"],
       goals: "Win a robotics competition",
@@ -325,26 +327,47 @@ export function storeContract(
       const pending = await store.insertIfNew(scouted(), now);
       const undated = await store.insertIfNew(scouted(), now, { origin: "link", addedBy: null });
       const tooFar = await store.insertIfNew(scouted(), now);
+      const farWithDeadline = await store.insertIfNew(scouted(), now);
       if (
         ready === null ||
         ended === null ||
         pending === null ||
         undated === null ||
-        tooFar === null
+        tooFar === null ||
+        farWithDeadline === null
       ) {
         throw new Error("insert failed");
       }
-      // Starts past the 180-day window.
+      // Starts past the 180-day window with no open application deadline: excluded.
       await store.applyExtraction(
         tooFar,
-        update({ startsAt: "2099-08-01T08:00:00.000Z", endsAt: "2099-08-02T08:00:00.000Z" }),
+        update({
+          startsAt: "2099-08-01T08:00:00.000Z",
+          endsAt: "2099-08-02T08:00:00.000Z",
+          applyDeadline: null,
+        }),
+        "ready",
+        now,
+      );
+      // Starts past the 180-day window, but has an open application deadline: included.
+      await store.applyExtraction(
+        farWithDeadline,
+        update({
+          startsAt: "2099-08-01T08:00:00.000Z",
+          endsAt: "2099-08-02T08:00:00.000Z",
+          applyDeadline: "2099-02-20T21:59:59.000Z",
+        }),
         "ready",
         now,
       );
       await store.applyExtraction(ready, update(), "ready", now);
       await store.applyExtraction(
         ended,
-        update({ startsAt: "2099-01-01T08:00:00.000Z", endsAt: "2099-01-02T08:00:00.000Z" }),
+        update({
+          startsAt: "2099-01-01T08:00:00.000Z",
+          endsAt: "2099-01-02T08:00:00.000Z",
+          applyDeadline: null,
+        }),
         "ready",
         now,
       );
@@ -353,6 +376,7 @@ export function storeContract(
       const ids = (await store.readyEvents(now)).map((event) => event.id);
       expect(ids).toContain(ready);
       expect(ids).toContain(undated);
+      expect(ids).toContain(farWithDeadline);
       expect(ids).not.toContain(ended);
       expect(ids).not.toContain(pending);
       expect(ids).not.toContain(tooFar);

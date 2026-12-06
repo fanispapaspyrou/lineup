@@ -8,6 +8,23 @@ import { z } from "zod";
 export const FORMATS = ["local", "online", "travel"] as const;
 export type Format = (typeof FORMATS)[number];
 
+export const STAGES = ["high_school", "undergrad", "grad", "early_career"] as const;
+export type Stage = (typeof STAGES)[number];
+
+export const OPPORTUNITY_TYPES = [
+  "hackathon",
+  "conference",
+  "competition",
+  "meetup",
+  "workshop",
+  "fellowship",
+  "summer_school",
+  "scholarship",
+  "internship",
+  "erasmus",
+] as const;
+export type OpportunityType = (typeof OPPORTUNITY_TYPES)[number];
+
 export const DIGEST_FREQUENCIES = ["off", "daily", "weekly"] as const;
 export type DigestFrequency = (typeof DIGEST_FREQUENCIES)[number];
 
@@ -30,6 +47,14 @@ export const profileInputSchema = z.strictObject({
     .default(null),
   /** Curated city id, or null for "Other / anywhere". */
   cityId: z.string().min(1).max(40).nullable(),
+  /** Optional education/career stage used for free eligibility pre-filtering. */
+  stage: z.enum(STAGES).nullable().default(null),
+  /** Opportunity types this user wants to see (defaults to all types). */
+  opportunityTypes: z
+    .array(z.enum(OPPORTUNITY_TYPES))
+    .min(1, "Pick at least one")
+    .transform((types) => [...new Set(types)])
+    .default([...OPPORTUNITY_TYPES]),
   formats: z
     .array(z.enum(FORMATS))
     .min(1)

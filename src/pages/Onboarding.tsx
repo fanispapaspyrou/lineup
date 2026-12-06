@@ -6,9 +6,10 @@ import { Button, Chip, ErrorText, FieldLabel, inputClass, Masthead } from "../co
 import { api, ApiFailure } from "../lib/api.ts";
 import { useSession } from "../lib/session-context.ts";
 import type { MeResponse } from "../shared/api.ts";
-import { CITIES } from "../shared/cities.ts";
+import { CITIES, cityById } from "../shared/cities.ts";
 import {
   INTEREST_SUGGESTIONS,
+  OPPORTUNITY_TYPES,
   type profileInputSchema,
   MAX_AGE,
   MAX_GOALS_CHARS,
@@ -17,6 +18,8 @@ import {
   MIN_AGE,
   type DigestFrequency,
   type Format,
+  type OpportunityType,
+  type Stage,
 } from "../shared/profile.ts";
 
 const FORMAT_OPTIONS: { value: Format; label: string }[] = [
@@ -25,13 +28,39 @@ const FORMAT_OPTIONS: { value: Format; label: string }[] = [
   { value: "travel", label: "Willing to travel" },
 ];
 
+const STAGE_OPTIONS: { value: Stage; label: string }[] = [
+  { value: "high_school", label: "High school" },
+  { value: "undergrad", label: "University student" },
+  { value: "grad", label: "Master's / PhD" },
+  { value: "early_career", label: "Graduate / Founder" },
+];
+
+const OPPORTUNITY_GROUPS: { label: string; types: readonly OpportunityType[] }[] = [
+  { label: "Hackathons & competitions", types: ["hackathon", "competition"] },
+  { label: "Fellowships & summer schools", types: ["fellowship", "summer_school"] },
+  { label: "Scholarships & grants", types: ["scholarship"] },
+  { label: "Internships", types: ["internship"] },
+  { label: "Erasmus & exchanges", types: ["erasmus"] },
+  { label: "Conferences, meetups & workshops", types: ["conference", "meetup", "workshop"] },
+];
+
 const DIGEST_OPTIONS: { value: DigestFrequency; label: string }[] = [
   { value: "weekly", label: "Weekly" },
   { value: "daily", label: "Daily" },
   { value: "off", label: "Off" },
 ];
 
-const FIELD_ORDER = ["displayName", "age", "cityId", "formats", "interests", "goals", "socialUrl"];
+const FIELD_ORDER = [
+  "displayName",
+  "age",
+  "cityId",
+  "stage",
+  "opportunityTypes",
+  "formats",
+  "interests",
+  "goals",
+  "socialUrl",
+];
 
 function nameFromEmail(email: string | null): string {
   const local = email?.split("@")[0]?.split(/[._+-]/)[0] ?? "";
@@ -44,6 +73,8 @@ interface Form {
   displayName: string;
   age: string;
   cityId: string;
+  stage: Stage | null;
+  opportunityTypes: OpportunityType[];
   formats: Format[];
   interests: string[];
   goals: string;
@@ -102,6 +133,8 @@ export function Onboarding() {
                 displayName: me.user.name ?? nameFromEmail(me.user.email),
                 age: "",
                 cityId: "athens",
+                stage: null,
+                opportunityTypes: [...OPPORTUNITY_TYPES],
                 formats: ["local", "online"],
                 interests: [],
                 goals: "",
@@ -113,7 +146,12 @@ export function Onboarding() {
                 // Only the editable fields: the server rejects anything else (profileHash, ...).
                 displayName: profile.displayName,
                 age: profile.age === null ? "" : String(profile.age),
-                cityId: profile.cityId ?? "",
+                cityId:
+                  profile.cityId !== null && cityById(profile.cityId) !== undefined
+                    ? profile.cityId
+                    : "",
+                stage: profile.stage,
+                opportunityTypes: profile.opportunityTypes,
                 formats: profile.formats,
                 interests: profile.interests,
                 goals: profile.goals,
@@ -140,9 +178,20 @@ export function Onboarding() {
   const toggle = <T,>(list: T[], value: T): T[] =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 
+  const scoringLocked = editing && scoringCapped;
+
+  const toggleGroup = (types: readonly OpportunityType[]) => {
+    if (form === null || scoringLocked) return;
+    const allOn = types.every((type) => form.opportunityTypes.includes(type));
+    const next = allOn
+      ? form.opportunityTypes.filter((type) => !types.includes(type))
+      : [...new Set([...form.opportunityTypes, ...types])];
+    update({ opportunityTypes: next });
+  };
+
   const addInterest = () => {
     const value = interestDraft.trim().toLowerCase().slice(0, MAX_INTEREST_CHARS);
-    if (form === null || value === "") return;
+    if (scoringLocked || form === null || value === "") return;
     if (!form.interests.includes(value) && form.interests.length < MAX_INTERESTS)
       update({ interests: [...form.interests, value] });
     setInterestDraft("");
@@ -165,6 +214,7 @@ export function Onboarding() {
       if (!/^\d+$/.test(form.age.trim()) || parsedAge < MIN_AGE || parsedAge > MAX_AGE)
         local.age = `Enter an age between ${String(MIN_AGE)} and ${String(MAX_AGE)}`;
     }
+    if (form.opportunityTypes.length === 0) local.opportunityTypes = "Pick at least one";
     if (form.formats.length === 0) local.formats = "Pick at least one";
     if (form.interests.length === 0) local.interests = "Add at least one interest";
     setErrors(local);
@@ -212,20 +262,21 @@ export function Onboarding() {
         </h1>
         <p className="text-lg text-muted">
           {editing
-            ? "Changes to city, age, formats, interests, or goals re-score your feed."
-            : "Tell us what you're after. Every event gets scored for you, with a reason."}
+            ? "Changes to age, city, stage, opportunity types, formats, interests, or goals re-score your feed."
+            : "Tell us what you're after. Every opportunity gets scored for you, with a reason."}
         </p>
       </header>
 
-      {editing && scoringCapped && (
+      {scoringLocked && (
         <div
           role="status"
+          data-testid="scoring-locked-banner"
           className="flex flex-col gap-1 rounded-control border border-ink/25 bg-card px-4 py-3"
         >
           <p className="font-semibold text-ink">Daily AI re-scoring limit reached</p>
           <p className="text-muted">
-            You can still update your name, link, Who's Going, or digests. Changes to your city,
-            age, formats, interests, or goals unlock again after midnight UTC.
+            Matching preferences are locked until midnight UTC. You can still update your name,
+            link, Who's Going, and email digest below.
           </p>
         </div>
       )}
@@ -250,7 +301,7 @@ export function Onboarding() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <FieldLabel htmlFor="age" hint="Optional · filters age-limited events">
+          <FieldLabel htmlFor="age" hint="Optional · filters by age">
             Your age
           </FieldLabel>
           <input
@@ -259,6 +310,7 @@ export function Onboarding() {
             inputMode="numeric"
             maxLength={3}
             placeholder="e.g. 20"
+            disabled={scoringLocked}
             value={form.age}
             onChange={(event) => {
               update({ age: event.target.value.replace(/[^\d]/g, "") });
@@ -274,6 +326,7 @@ export function Onboarding() {
           <div className="relative">
             <select
               id="cityId"
+              disabled={scoringLocked}
               value={form.cityId}
               onChange={(event) => {
                 update({ cityId: event.target.value });
@@ -298,11 +351,50 @@ export function Onboarding() {
           {errors.cityId !== undefined && <ErrorText>{errors.cityId}</ErrorText>}
         </div>
 
+        <Section title="Your stage" hint="Optional · filters student-only programmes">
+          <div id="stage" tabIndex={-1} className="flex flex-wrap gap-2">
+            {STAGE_OPTIONS.map((option) => (
+              <Chip
+                key={option.value}
+                disabled={scoringLocked}
+                pressed={form.stage === option.value}
+                onToggle={() => {
+                  update({ stage: form.stage === option.value ? null : option.value });
+                }}
+              >
+                {option.label}
+              </Chip>
+            ))}
+          </div>
+          {errors.stage !== undefined && <ErrorText>{errors.stage}</ErrorText>}
+        </Section>
+
+        <Section title="What you're looking for" hint="Uncheck anything you don't want scored.">
+          <div id="opportunityTypes" tabIndex={-1} className="flex flex-wrap gap-2">
+            {OPPORTUNITY_GROUPS.map((group) => (
+              <Chip
+                key={group.label}
+                disabled={scoringLocked}
+                pressed={group.types.some((type) => form.opportunityTypes.includes(type))}
+                onToggle={() => {
+                  toggleGroup(group.types);
+                }}
+              >
+                {group.label}
+              </Chip>
+            ))}
+          </div>
+          {errors.opportunityTypes !== undefined && (
+            <ErrorText>{errors.opportunityTypes}</ErrorText>
+          )}
+        </Section>
+
         <Section title="How you'll go">
           <div id="formats" tabIndex={-1} className="flex flex-wrap gap-2">
             {FORMAT_OPTIONS.map((option) => (
               <Chip
                 key={option.value}
+                disabled={scoringLocked}
                 pressed={form.formats.includes(option.value)}
                 onToggle={() => {
                   update({ formats: toggle(form.formats, option.value) });
@@ -320,6 +412,7 @@ export function Onboarding() {
             {suggestions.map((interest) => (
               <Chip
                 key={interest}
+                disabled={scoringLocked}
                 pressed={form.interests.includes(interest)}
                 onToggle={() => {
                   update({ interests: toggle(form.interests, interest) });
@@ -337,6 +430,7 @@ export function Onboarding() {
               id="interest-draft"
               placeholder="e.g. climate tech"
               maxLength={MAX_INTEREST_CHARS}
+              disabled={scoringLocked}
               value={interestDraft}
               onChange={(event) => {
                 setInterestDraft(event.target.value);
@@ -348,7 +442,7 @@ export function Onboarding() {
               type="button"
               variant="ghost"
               onClick={addInterest}
-              disabled={interestDraft.trim() === ""}
+              disabled={scoringLocked || interestDraft.trim() === ""}
             >
               Add
             </Button>
@@ -367,6 +461,7 @@ export function Onboarding() {
             id="goals"
             rows={3}
             maxLength={MAX_GOALS_CHARS}
+            disabled={scoringLocked}
             placeholder="Win a robotics competition this year"
             value={form.goals}
             onChange={(event) => {
@@ -451,6 +546,8 @@ function toPayload(form: Form): ProfileInputBody {
     displayName: form.displayName,
     age: trimmedAge === "" ? null : Number(trimmedAge),
     cityId: form.cityId === "" ? null : form.cityId,
+    stage: form.stage,
+    opportunityTypes: form.opportunityTypes,
     formats: form.formats,
     interests: form.interests,
     goals: form.goals,

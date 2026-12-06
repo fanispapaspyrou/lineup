@@ -2,7 +2,7 @@ import type { Profile } from "../../src/shared/profile.js";
 import type { ScoreParts, ScoringState } from "../../src/shared/api.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, UserEventStatus, UserScore } from "../store/store.js";
-import { heuristicScore, inWindow, tierFor } from "./match.js";
+import { heuristicScore, inWindow, isClosingSoon, tierFor } from "./match.js";
 import { byHeuristic, candidatesFor, TOP_CANDIDATES, type Candidate } from "./score-user.js";
 
 /** How long a Quick match (LLM down or over budget) waits before the client retries scoring. */
@@ -15,6 +15,8 @@ export interface FeedQuery {
   view: FeedView;
   /** Minimum score ("8+ only" sends 8). */
   min: number;
+  /** Only opportunities with an application deadline in the next 14 days. */
+  closingSoon?: boolean;
   type: string | null;
   format: FeedFormat | null;
 }
@@ -117,7 +119,8 @@ export function buildFeed(
   const matching = pool.filter(
     (candidate) =>
       (query.type === null || candidate.event.type === query.type) &&
-      matchesFormat(candidate.tier, query.format),
+      matchesFormat(candidate.tier, query.format) &&
+      (query.closingSoon !== true || isClosingSoon(candidate.event, now)),
   );
   let unscoredCount = 0;
   const items: FeedItem[] = [];
@@ -144,8 +147,13 @@ export function buildFeed(
     };
     if (item.source === "llm" ? item.score >= query.min : query.min === 0) items.push(item);
   }
-  // AI-scored items first (best score first), then any pending user-added/saved/going items.
+  // AI-scored items first; when "Closing soon" is active, soonest deadline comes first.
   items.sort((a, b) => {
+    if (query.closingSoon === true) {
+      const aDeadline = a.event.applyDeadline ?? "9999";
+      const bDeadline = b.event.applyDeadline ?? "9999";
+      if (aDeadline !== bDeadline) return aDeadline < bDeadline ? -1 : 1;
+    }
     if (a.source !== b.source) return a.source === "llm" ? -1 : 1;
     return b.score - a.score;
   });

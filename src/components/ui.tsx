@@ -65,7 +65,7 @@ export function FieldLabel({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <label htmlFor={htmlFor} className="font-semibold">
+      <label htmlFor={htmlFor} className="shrink-0 font-semibold">
         {children}
       </label>
       {hint !== undefined && <span className="text-muted">{hint}</span>}
@@ -74,7 +74,7 @@ export function FieldLabel({
 }
 
 export const inputClass =
-  "min-h-12 w-full rounded-control border border-ink/25 bg-card px-4 text-base text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-muted hover:border-ink/50 focus:border-ink focus:shadow-focus focus:outline-none aria-[invalid=true]:border-danger";
+  "min-h-12 w-full rounded-control border border-ink/25 bg-card px-4 text-base text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-muted hover:border-ink/50 focus:border-ink focus:shadow-focus focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-ink/25 aria-[invalid=true]:border-danger";
 
 export function ErrorText({ id, children }: { id?: string; children: ReactNode }) {
   return (
@@ -88,18 +88,21 @@ export function ErrorText({ id, children }: { id?: string; children: ReactNode }
 export function Chip({
   pressed,
   onToggle,
+  disabled = false,
   children,
 }: {
   pressed: boolean;
   onToggle: () => void;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
+      disabled={disabled}
       onClick={onToggle}
-      className={`min-h-11 rounded-pill border px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 ${
+      className={`min-h-11 rounded-pill border px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
         pressed ? "border-ink bg-ink text-paper" : "border-ink/25 bg-card text-ink hover:border-ink"
       }`}
     >

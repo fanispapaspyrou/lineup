@@ -1,14 +1,21 @@
 import type { EventType } from "../event-type.js";
 import type { Http } from "../http.js";
+import { foldText } from "../normalize.js";
 
 /** Shared by the feed adapters (ICS, Luma, RSS): their items carry no event type or clean URL. */
 
 /** Checked in order: "AI Summer School Hackathon" is a summer school before it is a hackathon. */
 const TYPE_PATTERNS: readonly [EventType, RegExp][] = [
   ["summer_school", /\b(summer|winter|spring|autumn) school\b/],
+  ["erasmus", /\berasmus\+?\b|\byouth exchange\b/],
+  [
+    "scholarship",
+    /\b(scholarship|scholarships|bursary|bursaries)\b|(?:^|[^\p{L}\p{N}])υποτροφ\p{L}*/u,
+  ],
+  ["internship", /\b(internship|internships)\b|(?:^|[^\p{L}\p{N}])πρακτικ\p{L}*\s+ασκησ\p{L}*/u],
   ["hackathon", /\bhack(athon|athons|s|day|fest)?\b|\bbuildathon\b/],
   ["competition", /\b(competition|challenge|contest|olympiad)\b/],
-  ["fellowship", /\b(fellowship|fellowships|scholarship|scholarships|residency)\b/],
+  ["fellowship", /\b(fellowship|fellowships|residency|accelerator)\b/],
   ["conference", /\b(conference|summit|symposium|congress|expo|convention)\b/],
   ["workshop", /\b(workshop|bootcamp|masterclass|tutorial)\b/],
   ["meetup", /\b(meetup|meet-up|meetups|networking|mixer)\b/],
@@ -16,7 +23,7 @@ const TYPE_PATTERNS: readonly [EventType, RegExp][] = [
 
 /** The event type a title names ("… Hackathon 2027" → hackathon), or null if it names none. */
 export function guessType(title: string): EventType | null {
-  const text = title.toLowerCase();
+  const text = foldText(title);
   for (const [type, pattern] of TYPE_PATTERNS) if (pattern.test(text)) return type;
   return null;
 }

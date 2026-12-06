@@ -103,4 +103,33 @@ test("edits the profile from the feed and saves without changes", async ({ page 
   await expect(page.getByLabel("Your goal", { exact: true })).toHaveValue(
     "Ship a robot this spring",
   );
+  // Curated cities are focused on Athens plus "Other / anywhere".
+  await expect(page.locator("#cityId option")).toHaveText(["Athens", "Other / anywhere"]);
+});
+
+test("locks matching preferences when the daily AI re-scoring limit is reached", async ({
+  page,
+}) => {
+  await onboardAlex(page, `alex+capped${String(Date.now())}@example.test`);
+  await page.route("**/api/me", async (route) => {
+    if (route.request().method() !== "GET") {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    const json = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...json, scoringCapped: true } });
+  });
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page.getByTestId("scoring-locked-banner")).toBeVisible();
+  await expect(page.getByLabel("Your age", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Your city", { exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Your goal", { exact: true })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "University student", exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Online", exact: true })).toBeDisabled();
+  // Non-scoring fields stay editable so users can still update name, link, Who's Going, or digests.
+  await expect(page.getByLabel("Your name", { exact: true })).toBeEnabled();
+  await expect(page.getByLabel("A link to you", { exact: true })).toBeEnabled();
 });

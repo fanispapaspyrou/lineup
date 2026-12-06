@@ -91,6 +91,8 @@ export async function getMe(request: Request, services: Services): Promise<Respo
             displayName: profile.displayName,
             age: profile.age,
             cityId: profile.cityId,
+            stage: profile.stage,
+            opportunityTypes: profile.opportunityTypes,
             formats: profile.formats,
             interests: profile.interests,
             goals: profile.goals,
@@ -168,6 +170,7 @@ export async function postScore(request: Request, services: Services): Promise<R
 const feedQuerySchema = z.object({
   view: z.enum(["all", "saved", "going", "dismissed"]).catch("all"),
   min: z.coerce.number().int().min(0).max(10).catch(0),
+  closingSoon: z.boolean().catch(false),
   type: z
     .string()
     .regex(/^[a-z_]{1,30}$/)
@@ -220,6 +223,7 @@ export async function getFeed(request: Request, services: Services): Promise<Res
   const query = feedQuerySchema.parse({
     view: params.get("view") ?? undefined,
     min: params.get("min") ?? undefined,
+    closingSoon: params.get("closing") === "1",
     type: params.get("type"),
     format: params.get("format"),
   });

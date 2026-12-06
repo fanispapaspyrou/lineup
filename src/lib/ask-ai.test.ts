@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FeedEvent } from "../shared/api.ts";
-import type { Profile } from "../shared/profile.ts";
+import { OPPORTUNITY_TYPES, type Profile } from "../shared/profile.ts";
 import { buildAskAiPrompt, chatGptUrl, claudeUrl } from "./ask-ai.ts";
 
 const event: FeedEvent = {
@@ -43,6 +43,8 @@ const profile: Profile = {
   displayName: "Alex Private Name",
   age: 18,
   cityId: "athens",
+  stage: "undergrad",
+  opportunityTypes: [...OPPORTUNITY_TYPES],
   formats: ["local", "travel"],
   interests: ["ai", "startups"],
   goals: "Found a tech startup and meet high-value builders",

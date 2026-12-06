@@ -11,7 +11,7 @@ import { api } from "../lib/api.ts";
 import { buildAskAiPrompt, chatGptUrl, claudeUrl, type AskAiProfile } from "../lib/ask-ai.ts";
 import { TYPE_LABEL } from "../lib/feed-query.ts";
 import { formatDay, formatEventDates, formatPlace } from "../lib/format.ts";
-import { googleCalendarUrl } from "../lib/ics.ts";
+import { googleCalendarUrl, googleDeadlineCalendarUrl } from "../lib/ics.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import {
   BookmarkIcon,
@@ -34,6 +34,34 @@ const ACCESS_LABEL = {
   application: "Application required",
   invite: "Invite only",
 } as const;
+
+const DAY_MS = 86_400_000;
+const CLOSING_BADGE_DAYS = 14;
+
+function localIsoDay(date: Date, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+/** Shows a crisp urgency pill when an application deadline is within 14 calendar days. */
+function closingBadgeLabel(applyDeadline: string | null, timezone: string): string | null {
+  if (applyDeadline === null) return null;
+  const deadlineMs = Date.parse(applyDeadline);
+  const now = new Date();
+  if (deadlineMs < now.getTime()) return null;
+  const todayDay = localIsoDay(now, timezone);
+  const deadlineDay = localIsoDay(new Date(deadlineMs), timezone);
+  const diffDays = Math.round(
+    (Date.parse(`${deadlineDay}T00:00:00Z`) - Date.parse(`${todayDay}T00:00:00Z`)) / DAY_MS,
+  );
+  if (diffDays < 0 || diffDays > CLOSING_BADGE_DAYS) return null;
+  if (diffDays === 0) return "Closes today";
+  if (diffDays === 1) return "Closes tomorrow";
+  return `Closes in ${String(diffDays)} days`;
+}
 
 /** Billing follows the score: an 8+ is a headliner, a Quick match is pencilled in. */
 function billing(event: FeedEvent): "headliner" | "support" | "pencilled" {
@@ -288,6 +316,7 @@ export interface EventCardProps {
   profile?: AskAiProfile | null;
   onStatus: (event: FeedEvent, status: UserEventStatus | null) => void;
   onCalendar: (event: FeedEvent) => void;
+  onDeadlineCalendar?: (event: FeedEvent) => void;
   onCopyPrompt?: (prompt: string) => void;
   /** Bumped after each Going write this session; open goer lists refetch. */
   goersKey?: number;
@@ -298,6 +327,7 @@ export function EventCard({
   profile = null,
   onStatus,
   onCalendar,
+  onDeadlineCalendar,
   onCopyPrompt,
   goersKey = 0,
 }: EventCardProps) {
@@ -311,6 +341,9 @@ export function EventCard({
   const bill = billing(event);
   const hasParts = event.scoreSource === "llm" && event.scoreParts !== null;
   const gcalUrl = googleCalendarUrl(event);
+  const gcalDeadlineUrl = googleDeadlineCalendarUrl(event);
+  const hasCalendar = gcalUrl !== null || gcalDeadlineUrl !== null;
+  const closingLabel = closingBadgeLabel(event.applyDeadline, event.timezone);
   const aiPrompt = openMenu === "ai" ? buildAskAiPrompt(event, profile) : null;
 
   useEffect(() => {
@@ -411,6 +444,14 @@ export function EventCard({
               {event.scoreSource === "llm" && event.scoreParts?.eligible === false && (
                 <span className="rounded-pill border border-danger/40 px-2.5 font-semibold leading-7 text-danger">
                   Not eligible
+                </span>
+              )}
+              {closingLabel !== null && (
+                <span
+                  data-testid="closing-soon"
+                  className="rounded-pill bg-accent-soft px-2.5 font-semibold leading-7 text-accent-ink"
+                >
+                  {closingLabel}
                 </span>
               )}
               <span>
@@ -647,46 +688,83 @@ export function EventCard({
               ariaLabel="Add to calendar"
               ariaHaspopup="menu"
               ariaExpanded={openMenu === "calendar"}
-              disabled={gcalUrl === null}
+              disabled={!hasCalendar}
               onClick={() => {
                 setOpenMenu((current) => (current === "calendar" ? null : "calendar"));
               }}
             >
               <CalendarIcon />
             </ActionButton>
-            {openMenu === "calendar" && gcalUrl !== null && (
+            {openMenu === "calendar" && hasCalendar && (
               <div
                 role="menu"
                 aria-label={`Add ${event.title} to calendar`}
                 data-testid="calendar-menu"
-                className={`${menuPanelClass} right-0 w-56 origin-top-right sm:left-0 sm:right-auto sm:origin-top-left`}
+                className={`${menuPanelClass} right-0 w-64 origin-top-right sm:left-0 sm:right-auto sm:origin-top-left`}
               >
-                <a
-                  role="menuitem"
-                  href={gcalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    setOpenMenu(null);
-                  }}
-                  className={menuItemClass}
-                >
-                  <ExternalIcon className="size-4 shrink-0 text-muted" />
-                  <span>Google Calendar</span>
-                </a>
-                <button
-                  role="menuitem"
-                  type="button"
-                  onClick={() => {
-                    setOpenMenu(null);
-                    calTriggerRef.current?.focus();
-                    onCalendar(event);
-                  }}
-                  className={menuItemClass}
-                >
-                  <DownloadIcon className="size-4 shrink-0 text-muted" />
-                  <span>Apple / Outlook (.ics)</span>
-                </button>
+                {gcalUrl !== null && (
+                  <>
+                    <a
+                      role="menuitem"
+                      href={gcalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        setOpenMenu(null);
+                      }}
+                      className={menuItemClass}
+                    >
+                      <ExternalIcon className="size-4 shrink-0 text-muted" />
+                      <span>Google Calendar</span>
+                    </a>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        calTriggerRef.current?.focus();
+                        onCalendar(event);
+                      }}
+                      className={menuItemClass}
+                    >
+                      <DownloadIcon className="size-4 shrink-0 text-muted" />
+                      <span>Apple / Outlook (.ics)</span>
+                    </button>
+                  </>
+                )}
+                {gcalUrl !== null && gcalDeadlineUrl !== null && (
+                  <hr className="my-1 border-ink/15" />
+                )}
+                {gcalDeadlineUrl !== null && (
+                  <>
+                    <a
+                      role="menuitem"
+                      href={gcalDeadlineUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        setOpenMenu(null);
+                      }}
+                      className={menuItemClass}
+                    >
+                      <ExternalIcon className="size-4 shrink-0 text-muted" />
+                      <span>Deadline → Google Calendar</span>
+                    </a>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        calTriggerRef.current?.focus();
+                        onDeadlineCalendar?.(event);
+                      }}
+                      className={menuItemClass}
+                    >
+                      <DownloadIcon className="size-4 shrink-0 text-muted" />
+                      <span>Deadline (.ics)</span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>

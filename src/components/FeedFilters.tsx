@@ -44,11 +44,14 @@ export function FeedFilters({
   query,
   onChange,
   enabledFormats,
+  enabledTypes,
 }: {
   query: FeedQuery;
   onChange: (next: FeedQuery) => void;
   /** Formats turned on in the user's profile; disabled formats are hidden unless active in the URL. */
   enabledFormats?: readonly FeedFormat[];
+  /** Opportunity types turned on in the user's profile; disabled types stay hidden unless active in the URL. */
+  enabledTypes?: readonly string[];
 }) {
   const visibleFormats =
     enabledFormats === undefined
@@ -56,6 +59,10 @@ export function FeedFilters({
       : FORMATS.filter(
           (format) => enabledFormats.includes(format.value) || query.format === format.value,
         );
+  const visibleTypes =
+    enabledTypes === undefined
+      ? FILTER_TYPES
+      : FILTER_TYPES.filter((type) => enabledTypes.includes(type) || query.type === type);
   return (
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="Show" className="grid grid-cols-4 border-b border-ink/25">
@@ -94,6 +101,15 @@ export function FeedFilters({
         >
           8+ only
         </FilterChip>
+        <FilterChip
+          hot
+          pressed={query.closingSoon}
+          onToggle={() => {
+            onChange({ ...query, closingSoon: !query.closingSoon });
+          }}
+        >
+          Closing soon
+        </FilterChip>
         {visibleFormats.length > 0 && <Divider />}
         {visibleFormats.map((format) => (
           <FilterChip
@@ -106,8 +122,8 @@ export function FeedFilters({
             {format.label}
           </FilterChip>
         ))}
-        <Divider />
-        {FILTER_TYPES.map((type) => (
+        {visibleTypes.length > 0 && <Divider />}
+        {visibleTypes.map((type) => (
           <FilterChip
             key={type}
             pressed={query.type === type}

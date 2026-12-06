@@ -9,6 +9,9 @@ export const eventTypeSchema = z.enum([
   "workshop",
   "fellowship",
   "summer_school",
+  "scholarship",
+  "internship",
+  "erasmus",
   "other",
 ]);
 
