@@ -88,6 +88,7 @@
   /* A strong ease-out: UI responds at once, then settles (Tailwind's ease-out uses it too). */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-rise: fade-up 300ms var(--ease-out);
+  --animate-pop: pop-in 160ms var(--ease-out);
   --animate-settle: settle 380ms var(--ease-out);
   --animate-toast: toast-in 320ms var(--ease-out);
   --animate-bill: bill-in 520ms var(--ease-out) both;
@@ -167,6 +168,14 @@
   }
 }
 
+/* Popover menu entering from its trigger (scale from 0.96, never from 0). */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-2px);
+  }
+}
+
 /* The landing bill being printed, one line after another (delay set inline). */
 @keyframes bill-in {
   from {
@@ -194,6 +203,11 @@
     }
   }
   @keyframes toast-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
     from {
       opacity: 0;
     }

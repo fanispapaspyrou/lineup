@@ -7,6 +7,7 @@ import { FeedFilters } from "../components/FeedFilters.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
 import { Button, Masthead, mastLinkClass } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
+import { copyPrompt, type AskAiProfile } from "../lib/ask-ai.ts";
 import { auth } from "../lib/auth.ts";
 import {
   hasRefinements,
@@ -81,6 +82,7 @@ export function AppHome() {
   const query = queryFromParams(searchParams);
   const queryKey = paramsFromQuery(query).toString();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const [profile, setProfile] = useState<AskAiProfile | null>(null);
   const [enabledFormats, setEnabledFormats] = useState<FeedFormat[] | undefined>(undefined);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [scoring, setScoring] = useState(false);
@@ -224,6 +226,7 @@ export function AppHome() {
     void api<MeResponse>("/me")
       .then((me) => {
         if (!run.active) return;
+        setProfile(me.profile);
         showGoing.current = me.profile?.showGoing === true;
         if (me.profile !== null) {
           let formats: FeedFormat[] = [...me.profile.formats];
@@ -382,6 +385,12 @@ export function AppHome() {
 
   const addToCalendar = (event: FeedEvent) => {
     if (!downloadIcs(event)) showToast("This event has no date yet.");
+  };
+
+  const handleCopyPrompt = (prompt: string) => {
+    void copyPrompt(prompt).then((ok) => {
+      showToast(ok ? "Prompt copied — paste into Gemini or any AI" : "Couldn't copy prompt.");
+    });
   };
 
   const addedByLink = (eventId: number, already: boolean) => {
@@ -712,8 +721,10 @@ export function AppHome() {
                   <EventCard
                     key={event.id}
                     event={event}
+                    profile={profile}
                     onStatus={handleCardStatus}
                     onCalendar={addToCalendar}
+                    onCopyPrompt={handleCopyPrompt}
                     goersKey={goingWrites}
                   />
                 ))}
@@ -765,8 +776,10 @@ export function AppHome() {
                           <EventCard
                             key={event.id}
                             event={event}
+                            profile={profile}
                             onStatus={handleCardStatus}
                             onCalendar={addToCalendar}
+                            onCopyPrompt={handleCopyPrompt}
                             goersKey={goingWrites}
                           />
                         ))}
@@ -794,7 +807,7 @@ export function AppHome() {
       </main>
 
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
         role="status"
         aria-live="polite"
       >

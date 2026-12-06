@@ -30,16 +30,54 @@ test("filters to 8+ only and clears it", async ({ page }) => {
   await expect(cards(page)).toHaveCount(3);
 });
 
-test("downloads an .ics for an event", async ({ page }) => {
+test("opens Google Calendar link and downloads an .ics for an event", async ({ page }) => {
   await scoredFeed(page, "ics");
+  const roboticsCard = card(page, ROBOTICS);
+  await roboticsCard.getByRole("button", { name: "Add to calendar" }).click();
+  const menu = roboticsCard.getByTestId("calendar-menu");
+  await expect(menu).toBeVisible();
+  const gcalHref = await menu
+    .getByRole("menuitem", { name: "Google Calendar" })
+    .getAttribute("href");
+  expect(gcalHref).toContain("https://calendar.google.com/calendar/render?");
+  expect(gcalHref).toContain("action=TEMPLATE");
+  expect(gcalHref).toContain("20270220T070000Z");
+
   const download = page.waitForEvent("download");
-  await card(page, ROBOTICS).getByRole("button", { name: "Add to calendar" }).click();
+  await menu.getByRole("menuitem", { name: "Apple / Outlook (.ics)" }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("athens-autonomous-robotics-competition.ics");
   const path = await file.path();
   const ics = await readFile(path, "utf8");
   expect(ics).toContain(`SUMMARY:${ROBOTICS}`);
   expect(ics).toContain("DTSTART:20270220T070000Z");
+});
+
+test("opens Ask AI menu with ChatGPT, Claude, and Copy prompt", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await scoredFeed(page, "ask-ai");
+  const roboticsCard = card(page, ROBOTICS);
+  await roboticsCard.getByRole("button", { name: "Ask AI" }).click();
+  const menu = roboticsCard.getByTestId("ask-ai-menu");
+  await expect(menu).toBeVisible();
+
+  const gptHref = await menu
+    .getByRole("menuitem", { name: "Open in ChatGPT" })
+    .getAttribute("href");
+  const claudeHref = await menu
+    .getByRole("menuitem", { name: "Open in Claude" })
+    .getAttribute("href");
+  expect(gptHref).toContain("https://chatgpt.com/?q=");
+  expect(gptHref).toContain("Athens+Autonomous+Robotics+Competition");
+  expect(gptHref).toContain("Win+a+robotics+competition+this+year");
+  expect(claudeHref).toContain("https://claude.ai/new?q=");
+
+  await menu.getByRole("menuitem", { name: "Copy prompt (Gemini / any AI)" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByText("Prompt copied — paste into Gemini or any AI")).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("Event: Athens Autonomous Robotics Competition");
+  expect(copied).toContain("Goal: Win a robotics competition this year");
 });
 
 test("saves, goes and dismisses, and each list keeps them", async ({ page }) => {

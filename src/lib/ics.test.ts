@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FeedEvent } from "../shared/api.ts";
-import { buildIcs, icsFileName } from "./ics.ts";
+import { buildIcs, googleCalendarUrl, icsFileName } from "./ics.ts";
 
 const base: FeedEvent = {
   id: 42,
@@ -102,5 +102,32 @@ describe("icsFileName", () => {
   it("slugs the title", () => {
     expect(icsFileName(base)).toBe("athens-autonomous-robotics-competition.ics");
     expect(icsFileName({ ...base, title: "!!!" })).toBe("event.ics");
+  });
+});
+
+describe("googleCalendarUrl", () => {
+  it("builds a pre-filled Google Calendar template URL for timed events", () => {
+    const raw = googleCalendarUrl(base);
+    expect(raw).not.toBeNull();
+    const url = new URL(raw ?? "");
+    expect(url.origin + url.pathname).toBe("https://calendar.google.com/calendar/render");
+    expect(url.searchParams.get("action")).toBe("TEMPLATE");
+    expect(url.searchParams.get("text")).toBe("Athens Autonomous Robotics Competition");
+    expect(url.searchParams.get("dates")).toBe("20270220T070000Z/20270221T160000Z");
+    expect(url.searchParams.get("location")).toBe("Athens, Greece");
+    expect(url.searchParams.get("details")).toContain("Build robots; win things.");
+    expect(url.searchParams.get("details")).toContain(base.url);
+  });
+
+  it("uses exclusive YYYYMMDD/YYYYMMDD dates for all-day listings and returns null without a start", () => {
+    const dateOnly: FeedEvent = {
+      ...base,
+      startsAt: "2027-03-19T22:00:00.000Z",
+      endsAt: "2027-03-21T21:59:59.000Z",
+      unverifiedFields: ["time"],
+    };
+    const url = new URL(googleCalendarUrl(dateOnly) ?? "");
+    expect(url.searchParams.get("dates")).toBe("20270320/20270322");
+    expect(googleCalendarUrl({ ...base, startsAt: null })).toBeNull();
   });
 });
