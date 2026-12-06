@@ -90,8 +90,19 @@ function where(event: FeedEvent): string {
   return event.locationText !== "" ? event.locationText : cityCountry;
 }
 
-/** Null when the event has no start date yet (the button is disabled then). */
-export function buildIcs(event: FeedEvent, now: Date = new Date()): string | null {
+function eventDescription(event: FeedEvent): { link: string; description: string } {
+  const link = event.registerUrl ?? event.url;
+  const description = [event.summary, event.reason, link]
+    .filter((part): part is string => part !== null && part !== "")
+    .join("\n\n");
+  return { link, description };
+}
+
+function eventDates(event: FeedEvent): {
+  start: Date;
+  end: Date;
+  allDay: [string, string] | null;
+} | null {
   if (event.startsAt === null) return null;
   const start = new Date(event.startsAt);
   const parsedEnd = event.endsAt === null ? null : new Date(event.endsAt);
@@ -99,16 +110,22 @@ export function buildIcs(event: FeedEvent, now: Date = new Date()): string | nul
     parsedEnd !== null && parsedEnd.getTime() > start.getTime()
       ? parsedEnd
       : new Date(start.getTime() + DEFAULT_LENGTH_MS);
-  const allDay = allDayRange(event, start, parsedEnd);
+  return { start, end, allDay: allDayRange(event, start, parsedEnd) };
+}
+
+/** Null when the event has no start date yet (the button is disabled then). */
+export function buildIcs(event: FeedEvent, now: Date = new Date()): string | null {
+  const range = eventDates(event);
+  if (range === null) return null;
   const compact = (day: string) => day.replace(/-/g, "");
   const when =
-    allDay === null
-      ? [`DTSTART:${utcStamp(start)}`, `DTEND:${utcStamp(end)}`]
-      : [`DTSTART;VALUE=DATE:${compact(allDay[0])}`, `DTEND;VALUE=DATE:${compact(allDay[1])}`];
-  const link = event.registerUrl ?? event.url;
-  const description = [event.summary, event.reason, link]
-    .filter((part): part is string => part !== null && part !== "")
-    .join("\n\n");
+    range.allDay === null
+      ? [`DTSTART:${utcStamp(range.start)}`, `DTEND:${utcStamp(range.end)}`]
+      : [
+          `DTSTART;VALUE=DATE:${compact(range.allDay[0])}`,
+          `DTEND;VALUE=DATE:${compact(range.allDay[1])}`,
+        ];
+  const { link, description } = eventDescription(event);
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -127,6 +144,26 @@ export function buildIcs(event: FeedEvent, now: Date = new Date()): string | nul
     "END:VCALENDAR",
   ];
   return `${lines.map(fold).join("\r\n")}\r\n`;
+}
+
+/** Pre-filled 1-tap Google Calendar template URL (no OAuth required), or null without a start date. */
+export function googleCalendarUrl(event: FeedEvent): string | null {
+  const range = eventDates(event);
+  if (range === null) return null;
+  const compact = (day: string) => day.replace(/-/g, "");
+  const dates =
+    range.allDay === null
+      ? `${utcStamp(range.start)}/${utcStamp(range.end)}`
+      : `${compact(range.allDay[0])}/${compact(range.allDay[1])}`;
+  const { description } = eventDescription(event);
+  const location = where(event);
+  const url = new URL("https://calendar.google.com/calendar/render");
+  url.searchParams.set("action", "TEMPLATE");
+  url.searchParams.set("text", event.title);
+  url.searchParams.set("dates", dates);
+  if (location !== "") url.searchParams.set("location", location);
+  if (description !== "") url.searchParams.set("details", description.slice(0, 1500));
+  return url.toString();
 }
 
 export function icsFileName(event: FeedEvent): string {

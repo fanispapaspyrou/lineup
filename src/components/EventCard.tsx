@@ -1,16 +1,30 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { api } from "../lib/api.ts";
+import { buildAskAiPrompt, chatGptUrl, claudeUrl, type AskAiProfile } from "../lib/ask-ai.ts";
 import { TYPE_LABEL } from "../lib/feed-query.ts";
 import { formatDay, formatEventDates, formatPlace } from "../lib/format.ts";
+import { googleCalendarUrl } from "../lib/ics.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import {
   BookmarkIcon,
   CalendarIcon,
   ChevronIcon,
+  CopyIcon,
   DismissIcon,
+  DownloadIcon,
+  ExternalIcon,
   GoingIcon,
   PeopleIcon,
   RestoreIcon,
+  SparkleIcon,
   TrashIcon,
   WarningIcon,
 } from "./icons.tsx";
@@ -144,6 +158,9 @@ function ActionButton({
   danger = false,
   disabled = false,
   ariaLabel,
+  ariaExpanded,
+  ariaHaspopup,
+  buttonRef,
 }: {
   label: string;
   pressed?: boolean;
@@ -153,6 +170,9 @@ function ActionButton({
   danger?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
+  ariaExpanded?: boolean;
+  ariaHaspopup?: "menu";
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   const on = pressed === true;
   const tone = on
@@ -164,18 +184,26 @@ function ActionButton({
       : "text-ink hover:bg-ink/5";
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-pressed={pressed}
+      aria-expanded={ariaExpanded}
+      aria-haspopup={ariaHaspopup}
       aria-label={ariaLabel}
-      className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-control px-1 [&>svg]:shrink-0 sm:min-h-11 sm:flex-row sm:gap-1.5 font-medium transition-[color,background-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:active:scale-100 sm:px-3 ${tone}`}
+      className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-control px-1 [&>svg]:shrink-0 sm:min-h-11 sm:w-auto sm:flex-row sm:gap-1.5 font-medium transition-[color,background-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:active:scale-100 sm:px-3 ${tone}`}
     >
       {children}
       <span>{label}</span>
     </button>
   );
 }
+
+const menuPanelClass =
+  "absolute top-full z-20 mt-1.5 flex animate-pop flex-col rounded-control border border-ink/20 bg-card p-1.5 shadow-toast";
+const menuItemClass =
+  "flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-left font-medium text-ink transition-colors duration-150 hover:bg-ink/5 active:scale-97";
 
 /** "N going" (opted-in goers only); tapping it lists their names and social links. */
 function WhosGoing({
@@ -257,17 +285,87 @@ function WhosGoing({
 
 export interface EventCardProps {
   event: FeedEvent;
+  profile?: AskAiProfile | null;
   onStatus: (event: FeedEvent, status: UserEventStatus | null) => void;
   onCalendar: (event: FeedEvent) => void;
+  onCopyPrompt?: (prompt: string) => void;
   /** Bumped after each Going write this session; open goer lists refetch. */
   goersKey?: number;
 }
 
-export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCardProps) {
+export function EventCard({
+  event,
+  profile = null,
+  onStatus,
+  onCalendar,
+  onCopyPrompt,
+  goersKey = 0,
+}: EventCardProps) {
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"calendar" | "ai" | null>(null);
   const breakdownId = useId();
+  const aiContainerRef = useRef<HTMLDivElement>(null);
+  const aiTriggerRef = useRef<HTMLButtonElement>(null);
+  const calContainerRef = useRef<HTMLDivElement>(null);
+  const calTriggerRef = useRef<HTMLButtonElement>(null);
   const bill = billing(event);
   const hasParts = event.scoreSource === "llm" && event.scoreParts !== null;
+  const gcalUrl = googleCalendarUrl(event);
+  const aiPrompt = openMenu === "ai" ? buildAskAiPrompt(event, profile) : null;
+
+  useEffect(() => {
+    if (openMenu === null) return;
+    const activeContainer = () =>
+      openMenu === "ai" ? aiContainerRef.current : calContainerRef.current;
+    const onPointerDown = (eventTarget: PointerEvent) => {
+      const target = eventTarget.target;
+      if (!(target instanceof Node)) return;
+      const container = activeContainer();
+      if (container !== null && !container.contains(target)) setOpenMenu(null);
+    };
+    const onFocusIn = (focusEvent: FocusEvent) => {
+      const target = focusEvent.target;
+      if (!(target instanceof Node)) return;
+      const container = activeContainer();
+      if (container !== null && !container.contains(target)) setOpenMenu(null);
+    };
+    const onKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== "Escape") return;
+      const trigger = openMenu === "ai" ? aiTriggerRef.current : calTriggerRef.current;
+      setOpenMenu(null);
+      trigger?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
+
+  /** WAI-ARIA arrow/Home/End navigation inside an open role="menu" popover. */
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    if (items.length === 0) return;
+    event.preventDefault();
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? items.length - 1
+          : event.key === "ArrowDown"
+            ? index === -1
+              ? 0
+              : (index + 1) % items.length
+            : index <= 0
+              ? items.length - 1
+              : index - 1;
+    items[next]?.focus();
+  };
   const toggleBreakdown = hasParts
     ? () => {
         setBreakdownOpen((open) => !open);
@@ -344,14 +442,14 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
         </div>
 
         <div className="flex flex-col gap-3 sm:pl-28">
-          {bill === "pencilled" ? (
-            <p className="text-muted">
-              <span className="font-semibold text-ink">AI score pending</span> — updates
-              automatically.
-              {event.summary !== null && <> {event.summary}</>}
-            </p>
-          ) : (
-            <div className="flex flex-col items-start gap-1.5">
+          <div className="flex flex-col items-start gap-1.5">
+            {bill === "pencilled" ? (
+              <p className="text-muted">
+                <span className="font-semibold text-ink">AI score pending</span> — updates
+                automatically.
+                {event.summary !== null && <> {event.summary}</>}
+              </p>
+            ) : (
               <p
                 className={`animate-rise font-medium text-ink ${bill === "headliner" ? "text-lg" : ""}`}
                 data-testid="reason"
@@ -359,6 +457,8 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
                 <span className="sr-only">Why it fits you: </span>
                 {event.reason}
               </p>
+            )}
+            <div className="relative flex flex-wrap items-center gap-x-4 gap-y-1 sm:static">
               {hasParts && (
                 <button
                   type="button"
@@ -373,17 +473,81 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
                   <ChevronIcon open={breakdownOpen} />
                 </button>
               )}
-              {breakdownOpen && event.scoreParts !== null && (
-                <ScoreBreakdown
-                  id={breakdownId}
-                  parts={event.scoreParts}
-                  score={event.score}
-                  tier={event.tier}
-                  travelSupport={event.travelSupport}
-                />
-              )}
+              <div ref={aiContainerRef} onKeyDown={onMenuKeyDown} className="sm:relative">
+                <button
+                  ref={aiTriggerRef}
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === "ai"}
+                  onClick={() => {
+                    setOpenMenu((current) => (current === "ai" ? null : "ai"));
+                  }}
+                  className="inline-flex min-h-10 items-center gap-1.5 text-muted underline decoration-line underline-offset-4 transition-colors duration-150 hover:text-ink hover:decoration-ink"
+                >
+                  <SparkleIcon className="size-4" />
+                  <span>Ask AI</span>
+                  <ChevronIcon open={openMenu === "ai"} />
+                </button>
+                {openMenu === "ai" && aiPrompt !== null && (
+                  <div
+                    role="menu"
+                    aria-label={`Ask AI about ${event.title}`}
+                    data-testid="ask-ai-menu"
+                    className={`${menuPanelClass} left-0 w-72 max-w-[calc(100vw-2rem)] origin-top-left`}
+                  >
+                    <a
+                      role="menuitem"
+                      href={chatGptUrl(aiPrompt)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        setOpenMenu(null);
+                      }}
+                      className={menuItemClass}
+                    >
+                      <ExternalIcon className="size-4 shrink-0 text-muted" />
+                      <span>Open in ChatGPT</span>
+                    </a>
+                    <a
+                      role="menuitem"
+                      href={claudeUrl(aiPrompt)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        setOpenMenu(null);
+                      }}
+                      className={menuItemClass}
+                    >
+                      <ExternalIcon className="size-4 shrink-0 text-muted" />
+                      <span>Open in Claude</span>
+                    </a>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        aiTriggerRef.current?.focus();
+                        onCopyPrompt?.(aiPrompt);
+                      }}
+                      className={menuItemClass}
+                    >
+                      <CopyIcon className="size-4 shrink-0 text-muted" />
+                      <span>Copy prompt (Gemini / any AI)</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-          )}
+            {breakdownOpen && event.scoreParts !== null && (
+              <ScoreBreakdown
+                id={breakdownId}
+                parts={event.scoreParts}
+                score={event.score}
+                tier={event.tier}
+                travelSupport={event.travelSupport}
+              />
+            )}
+          </div>
 
           {(event.accessType !== null || facts.length > 0) && (
             <dl className="flex flex-col gap-1">
@@ -476,16 +640,56 @@ export function EventCard({ event, onStatus, onCalendar, goersKey = 0 }: EventCa
           >
             <GoingIcon filled={event.status === "going"} />
           </ActionButton>
-          <ActionButton
-            label="Calendar"
-            ariaLabel="Add to calendar"
-            disabled={event.startsAt === null}
-            onClick={() => {
-              onCalendar(event);
-            }}
-          >
-            <CalendarIcon />
-          </ActionButton>
+          <div ref={calContainerRef} onKeyDown={onMenuKeyDown} className="relative">
+            <ActionButton
+              buttonRef={calTriggerRef}
+              label="Calendar"
+              ariaLabel="Add to calendar"
+              ariaHaspopup="menu"
+              ariaExpanded={openMenu === "calendar"}
+              disabled={gcalUrl === null}
+              onClick={() => {
+                setOpenMenu((current) => (current === "calendar" ? null : "calendar"));
+              }}
+            >
+              <CalendarIcon />
+            </ActionButton>
+            {openMenu === "calendar" && gcalUrl !== null && (
+              <div
+                role="menu"
+                aria-label={`Add ${event.title} to calendar`}
+                data-testid="calendar-menu"
+                className={`${menuPanelClass} right-0 w-56 origin-top-right sm:left-0 sm:right-auto sm:origin-top-left`}
+              >
+                <a
+                  role="menuitem"
+                  href={gcalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    setOpenMenu(null);
+                  }}
+                  className={menuItemClass}
+                >
+                  <ExternalIcon className="size-4 shrink-0 text-muted" />
+                  <span>Google Calendar</span>
+                </a>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    calTriggerRef.current?.focus();
+                    onCalendar(event);
+                  }}
+                  className={menuItemClass}
+                >
+                  <DownloadIcon className="size-4 shrink-0 text-muted" />
+                  <span>Apple / Outlook (.ics)</span>
+                </button>
+              </div>
+            )}
+          </div>
           <ActionButton
             label="Dismiss"
             onClick={() => {
