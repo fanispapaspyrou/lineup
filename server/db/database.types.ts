@@ -104,6 +104,11 @@ export type Database = {
           timezone: string
           title: string
           travel_support: string | null
+          participation: string | null
+          skill_level: string | null
+          selectivity: string | null
+          expected_size: number | null
+          perks: string | null
           type: string
           unverified_fields: string[]
           updated_at: string
@@ -142,6 +147,11 @@ export type Database = {
           timezone: string
           title: string
           travel_support?: string | null
+          participation?: string | null
+          skill_level?: string | null
+          selectivity?: string | null
+          expected_size?: number | null
+          perks?: string | null
           type: string
           unverified_fields?: string[]
           updated_at?: string
@@ -179,6 +189,11 @@ export type Database = {
           timezone?: string
           title?: string
           travel_support?: string | null
+          participation?: string | null
+          skill_level?: string | null
+          selectivity?: string | null
+          expected_size?: number | null
+          perks?: string | null
           type?: string
           unverified_fields?: string[]
           updated_at?: string

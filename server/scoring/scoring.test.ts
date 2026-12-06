@@ -11,10 +11,22 @@ import {
   interestMatches,
   isCandidate,
   profileHash,
+  SCORING_VERSION,
   tierFor,
 } from "./match.js";
-import { scoringUrl, validateScores } from "./prompt.js";
-import { DAILY_SCORE_CALLS, scoreAllUsers, scoreUser } from "./score-user.js";
+import {
+  distanceKm,
+  eventCard,
+  orderCards,
+  scoringPrompt,
+  INELIGIBLE_CAP,
+  OFF_TOPIC_CAP,
+  scoringUrl,
+  totalScore,
+  validateScores,
+  type ScorePart,
+} from "./prompt.js";
+import { DAILY_SCORE_CALLS, scoreAllUsers, scoreUser, tasteFrom } from "./score-user.js";
 
 const now = new Date("2026-12-05T10:00:00.000Z");
 
@@ -63,6 +75,11 @@ const profile: Profile = {
 };
 
 describe("profileHash", () => {
+  it("changes with the scoring version, so a new method re-scores everyone", () => {
+    expect(SCORING_VERSION).toBeGreaterThanOrEqual(2);
+    expect(profileHash(input)).toMatch(/^[0-9a-f]{16}$/);
+  });
+
   it("ignores order and fields scoring doesn't read", () => {
     const hash = profileHash(input);
     expect(
@@ -135,25 +152,127 @@ describe("heuristicScore", () => {
   });
 });
 
+/** Five parts (0–2 each) that add up to `score`, filled chance, fit, logistics, hands_on, payoff. */
+function parts(score: number): Record<ScorePart, number> {
+  const order: ScorePart[] = ["chance", "fit", "logistics", "hands_on", "payoff"];
+  const out = { fit: 0, hands_on: 0, payoff: 0, chance: 0, logistics: 0 };
+  let left = score;
+  for (const part of order) {
+    out[part] = Math.min(2, left);
+    left -= out[part];
+  }
+  return out;
+}
+
+describe("eventCard and scoringPrompt", () => {
+  it("adds days left, distance, the new facts and only the unverified fields that matter", () => {
+    const card = eventCard(
+      event({
+        isOnline: false,
+        scoutedCityId: null,
+        locationText: "Berlin, Germany",
+        city: "Berlin",
+        country: "Germany",
+        startsAt: "2026-12-15T10:00:00.000Z",
+        applyDeadline: "2026-12-08T21:59:59.000Z",
+        participation: "team",
+        skillLevel: "advanced",
+        selectivity: "40 teams selected",
+        expectedSize: 160,
+        perks: "Investor demo day",
+        unverifiedFields: ["time", "prizes", "perks"],
+      }),
+      "abroad",
+      now,
+      "athens",
+    );
+    expect(card).toMatchObject({
+      starts_in_days: 10,
+      deadline_in_days: 4,
+      participation: "team",
+      skill_level: "advanced",
+      selectivity: "40 teams selected",
+      expected_size: 160,
+      perks: "Investor demo day",
+      unverified: ["prizes", "perks"],
+    });
+    // Athens to Berlin is about 1,800 km.
+    expect(card.distance_km).toBeGreaterThan(1700);
+    expect(card.distance_km).toBeLessThan(1900);
+    expect(eventCard(event({ isOnline: true }), "online", now, "athens").distance_km).toBeNull();
+    expect(distanceKm({ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 1 })).toBe(111);
+    // 23 hours away is tomorrow, not today; an event already running is 0.
+    expect(
+      eventCard(event({ startsAt: "2026-12-06T09:00:00.000Z" }), "local", now).starts_in_days,
+    ).toBe(1);
+    expect(
+      eventCard(event({ startsAt: "2026-12-04T09:00:00.000Z" }), "local", now).starts_in_days,
+    ).toBe(0);
+  });
+
+  it("orders cards by date then id and passes the person's taste", () => {
+    const late = eventCard(event({ id: 2, startsAt: "2027-02-01T08:00:00.000Z" }), "local", now);
+    const early = eventCard(event({ id: 3, startsAt: "2027-01-01T08:00:00.000Z" }), "local", now);
+    const undated = eventCard(event({ id: 1, startsAt: null, endsAt: null }), "local", now);
+    expect(orderCards([late, undated, early]).map((card) => card.id)).toEqual([3, 2, 1]);
+    const prompt = scoringPrompt(profile, [late, early], {
+      liked: [{ title: "Robo Cup", type: "competition", tags: ["robotics"] }],
+      passedOn: [{ title: "Crypto Night", type: "meetup", tags: ["web3"] }],
+    });
+    const person = JSON.parse(prompt.split("\n")[1] ?? "") as Record<string, unknown>;
+    expect(person.liked).toEqual([{ title: "Robo Cup", type: "competition", tags: ["robotics"] }]);
+    expect(person.passed_on).toEqual([{ title: "Crypto Night", type: "meetup", tags: ["web3"] }]);
+    expect(prompt.indexOf('"id":3')).toBeLessThan(prompt.indexOf('"id":2'));
+  });
+
+  it("builds taste from saved, going and dismissed events, at most 6 of each", () => {
+    const events = Array.from({ length: 9 }, (_, index) =>
+      event({ id: index + 1, title: `E${String(index + 1)}` }),
+    );
+    const statuses = new Map<number, "saved" | "going" | "dismissed">([
+      [1, "saved"],
+      [2, "going"],
+      [3, "dismissed"],
+      [42, "saved"],
+      ...[4, 5, 6, 7, 8, 9].map((id) => [id, "saved"] as [number, "saved"]),
+    ]);
+    const taste = tasteFrom(events, statuses);
+    expect(taste.liked).toHaveLength(6);
+    expect(taste.liked.slice(0, 2).map((item) => item.title)).toEqual(["E1", "E2"]);
+    expect(taste.passedOn.map((item) => item.title)).toEqual(["E3"]);
+  });
+});
+
 describe("validateScores", () => {
-  it("drops unknown ids, bad scores and empty reasons, and cuts long reasons", () => {
+  it("drops unknown ids, bad parts and empty reasons, sums the parts and cuts long reasons", () => {
     const text = JSON.stringify({
       scores: [
-        { event_id: 1, score: 9, reason: " Great fit " },
-        { event_id: 2, score: 7.5, reason: "fractional" },
-        { event_id: 3, score: 11, reason: "too high" },
-        { event_id: 4, score: 5, reason: "  " },
-        { event_id: 99, score: 5, reason: "not asked" },
-        { event_id: 1, score: 2, reason: "duplicate" },
-        { event_id: 5, score: 4, reason: "x".repeat(200) },
+        { event_id: 1, ...parts(9), reason: " Great fit " },
+        { event_id: 2, ...parts(6), fit: 1.5, reason: "fractional part" },
+        { event_id: 3, ...parts(6), payoff: 3, reason: "part too high" },
+        { event_id: 4, ...parts(5), reason: "  " },
+        { event_id: 99, ...parts(5), reason: "not asked" },
+        { event_id: 1, ...parts(2), reason: "duplicate" },
+        { event_id: 5, ...parts(4), reason: "x".repeat(200) },
+        { event_id: 6, score: 7, reason: "old format, no parts" },
       ],
     });
-    const valid = validateScores(text, new Set([1, 2, 3, 4, 5]));
+    const valid = validateScores(text, new Set([1, 2, 3, 4, 5, 6]));
     expect([...valid.keys()]).toEqual([1, 5]);
     expect(valid.get(1)).toEqual({ score: 9, reason: "Great fit" });
     expect(valid.get(5)?.reason).toHaveLength(140);
     expect(validateScores("not json", new Set([1])).size).toBe(0);
     expect(validateScores(null, new Set([1])).size).toBe(0);
+  });
+
+  it("caps off-topic events at 3 and ineligible ones at 2", () => {
+    expect(totalScore({ fit: 0, hands_on: 2, payoff: 2, chance: 2, logistics: 2 })).toBe(
+      OFF_TOPIC_CAP,
+    );
+    expect(totalScore({ fit: 2, hands_on: 2, payoff: 2, chance: 0, logistics: 2 })).toBe(
+      INELIGIBLE_CAP,
+    );
+    expect(totalScore({ fit: 2, hands_on: 2, payoff: 2, chance: 2, logistics: 2 })).toBe(10);
   });
 });
 
@@ -176,7 +295,9 @@ class FakeLlm implements LlmClient {
 
 function answer(entries: { event_id: number; score: number; reason: string }[]): LlmResponse {
   return {
-    text: JSON.stringify({ scores: entries }),
+    text: JSON.stringify({
+      scores: entries.map(({ score, ...rest }) => ({ ...rest, ...parts(score) })),
+    }),
     stopReason: "end_turn",
     usage: { inputTokens: 1000, outputTokens: 100 },
   };
@@ -222,24 +343,25 @@ function deps(store: MemoryStore, llm: LlmClient, monthlyBudgetUsd = 10) {
 }
 
 describe("scoreUser", () => {
-  it("scores the top 50 in 2 batches of 25 and is a no-op once fresh", async () => {
+  it("scores the top 50 in 5 batches of 10 at high effort and is a no-op once fresh", async () => {
     const store = await storeWith(60);
     const llm = new FakeLlm((ids) =>
       answer(ids.map((id) => ({ event_id: id, score: id % 11, reason: `reason ${String(id)}` }))),
     );
     const result = await scoreUser(deps(store, llm), "u1");
     expect(result).toMatchObject({ status: "scored", llmScored: 50, heuristic: 0 });
-    expect(llm.requests).toHaveLength(2);
-    expect(llm.requests.every((request) => request.prompt.split("\n").length === 4 + 25)).toBe(
+    expect(llm.requests).toHaveLength(5);
+    expect(llm.requests.every((request) => request.prompt.split("\n").length === 4 + 10)).toBe(
       true,
     );
-    expect(store.llmCalls.filter((call) => call.purpose === "score")).toHaveLength(2);
+    expect(llm.requests.every((request) => request.effort === "high")).toBe(true);
+    expect(store.llmCalls.filter((call) => call.purpose === "score")).toHaveLength(5);
     // Idempotent per (user, profile hash): the top 50 are fresh, so a repeat call is a no-op.
     expect((await scoreUser(deps(store, llm), "u1")).status).toBe("fresh");
-    expect(llm.requests).toHaveLength(2);
+    expect(llm.requests).toHaveLength(5);
     // The cron looks deeper and scores the remaining 10.
     expect(await scoreUser(deps(store, llm), "u1", 100)).toMatchObject({ llmScored: 10 });
-    expect(llm.requests).toHaveLength(3);
+    expect(llm.requests).toHaveLength(6);
   });
 
   it("shares one run between parallel calls for the same user", async () => {
@@ -301,6 +423,29 @@ describe("scoreUser", () => {
     });
   });
 
+  it("gives each call what's left of a time budget and skips the retry pass when it's short", async () => {
+    const store = await storeWith(4);
+    const llm = new FakeLlm((ids) =>
+      answer(ids.filter((id) => id <= 2).map((id) => ({ event_id: id, score: 8, reason: "fits" }))),
+    );
+    const result = await scoreUser(deps(store, llm), "u1", 50, { timeBudgetMs: 5_000 });
+    expect(result).toMatchObject({ llmScored: 2, heuristic: 2 });
+    expect(llm.requests).toHaveLength(1);
+    expect(llm.requests[0]?.deadlineMs).toBeLessThanOrEqual(5_000);
+    expect(llm.requests[0]?.deadlineMs).toBeGreaterThan(0);
+  });
+
+  it("logs a timed-out call at its worst-case cost, so the monthly cap never undercounts", async () => {
+    const store = await storeWith(2);
+    const slow = new FakeLlm(
+      () => new LlmError("anthropic: call timed out", "systemic", { timedOut: true }),
+    );
+    expect(await scoreUser(deps(store, slow), "u1")).toMatchObject({ llmScored: 0, heuristic: 2 });
+    const [call] = store.llmCalls;
+    expect(call).toMatchObject({ outcome: "timeout", purpose: "score" });
+    expect(call?.costUsd).toBeGreaterThan(0);
+  });
+
   it("falls back to the heuristic when the LLM is down or over budget", async () => {
     const down = await storeWith(3);
     const failing = new FakeLlm(() => new LlmError("anthropic: overloaded", "systemic"));
@@ -351,11 +496,23 @@ describe("scoreUser", () => {
       heuristic: 0,
       notes: [],
     });
+    const u2Hash = profileHash({ ...input, interests: ["web"] });
     expect((await store.scoresFor("u2")).map((score) => score.profileHash)).toEqual([
-      "h2",
-      "h2",
-      "h2",
+      u2Hash,
+      u2Hash,
+      u2Hash,
     ]);
+  });
+
+  it("stops starting new users once the cron's time budget is used", async () => {
+    const store = await storeWith(1);
+    const llm = new FakeLlm((ids) =>
+      answer(ids.map((id) => ({ event_id: id, score: 7, reason: "fits" }))),
+    );
+    const result = await scoreAllUsers(deps(store, llm), 0);
+    expect(result.users).toBe(0);
+    expect(result.notes[0]).toMatch(/time budget reached/);
+    expect(llm.requests).toHaveLength(0);
   });
 
   it("keeps scoring other users when one fails", async () => {

@@ -1,3 +1,4 @@
+import { profileHash } from "../scoring/match.js";
 import { describe, expect, it } from "vitest";
 import { NO_DETAILS, type ExtractionUpdate, type ScoutedEvent } from "../pipeline/types.js";
 import type { ProfileInput } from "../../src/shared/profile.js";
@@ -70,6 +71,11 @@ export function storeContract(
       country: "Greece",
       applyDeadline: "2099-01-20T21:59:59.000Z",
       summary: "A robotics hackathon.",
+      participation: "team",
+      skillLevel: "intermediate",
+      selectivity: "30 teams selected",
+      expectedSize: 120,
+      perks: "Mentoring from industry engineers",
       ...overrides,
     };
   }
@@ -124,6 +130,33 @@ export function storeContract(
       });
       const ready = await store.eventsByStatus("ready", 1000);
       expect(ready.map((e) => e.id)).toContain(id);
+    });
+
+    it("requeues ready scout events for re-extraction and restores the ones left pending", async () => {
+      const store = await open();
+      const done = await store.insertIfNew(scouted(), now);
+      const left = await store.insertIfNew(scouted(), now);
+      const pending = await store.insertIfNew(scouted(), now);
+      const link = await store.insertIfNew(scouted(), now, { origin: "link" });
+      if (done === null || left === null || pending === null || link === null)
+        throw new Error("not inserted");
+      for (const id of [done, left, link]) await store.applyExtraction(id, update(), "ready", now);
+      // Only ready scout events move; a pending or link event is left alone.
+      expect((await store.requeueForExtraction([done, left, pending, link], later)).sort()).toEqual(
+        [done, left].sort(),
+      );
+      expect((await store.getEvent(left))?.status).toBe("pending_extraction");
+      expect((await store.getEvent(link))?.status).toBe("ready");
+      await store.applyExtraction(done, update({ summary: "re-extracted" }), "ready", later);
+      await store.restoreReady([done, left], later);
+      expect(await store.getEvent(done)).toMatchObject({
+        status: "ready",
+        summary: "re-extracted",
+      });
+      expect(await store.getEvent(left)).toMatchObject({
+        status: "ready",
+        summary: "A robotics hackathon.",
+      });
     });
 
     it("lists pending events least recently tried first, without ended ones", async () => {
@@ -267,11 +300,15 @@ export function storeContract(
       expect(saved).toEqual({
         ...input,
         id: userId,
-        profileHash: "hash-1",
+        // Computed from the profile on read, whatever hash the caller passed.
+        profileHash: profileHash(input),
         onboardedAt: now.toISOString(),
       });
       const edited = await user.saveProfile({ ...input, goals: "Ship" }, "hash-2", later);
-      expect(edited).toMatchObject({ goals: "Ship", profileHash: "hash-2" });
+      expect(edited).toMatchObject({
+        goals: "Ship",
+        profileHash: profileHash({ ...input, goals: "Ship" }),
+      });
       expect(edited.onboardedAt).toBe(now.toISOString());
       expect(await store.getProfile(userId)).toEqual(edited);
       expect(await user.getProfile()).toEqual(edited);
@@ -491,7 +528,7 @@ export function storeContract(
       await store.setDigestFrequency(userId, "off");
       expect(await store.getProfile(userId)).toMatchObject({
         digestFrequency: "off",
-        profileHash: "hash-d",
+        profileHash: profileHash(input),
         goals: input.goals,
       });
     });

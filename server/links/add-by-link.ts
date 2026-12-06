@@ -58,7 +58,9 @@ export type AddLinkResult =
 export const DAILY_LINK_EXTRACTIONS = 10;
 /** Overall budget (SPEC "Failure handling: Slow AI response"); Vercel allows 60 s. */
 export const ADD_LINK_BUDGET_MS = 45_000;
-const MAX_TOKENS = 6_000;
+/** Medium, not high effort: the whole add (fetch, extract, score) must fit in ADD_LINK_BUDGET_MS. */
+const MAX_TOKENS = 12_000;
+const LINK_EXTRACTION_DEADLINE_MS = 25_000;
 const MAX_URL_CHARS = 2_000;
 
 const MESSAGES: Record<AddLinkError, string> = {
@@ -166,6 +168,7 @@ async function extract(
     return { kind: "error", error: "budget" };
 
   let outcome = "ok";
+  let timedOut = false;
   let usage = { inputTokens: 0, outputTokens: 0 };
   let extraction: Extraction | null = null;
   let rawJson: string | null = null;
@@ -177,7 +180,9 @@ async function extract(
       prompt,
       schema: extractionSchema,
       maxTokens: MAX_TOKENS,
-      effort: "low",
+      effort: "medium",
+      // Leaves room for the page fetch before and the scoring call after (LINK_SCORE_TIME_BUDGET_MS).
+      deadlineMs: LINK_EXTRACTION_DEADLINE_MS,
     });
     usage = response.usage;
     rawJson = response.text;
@@ -191,9 +196,11 @@ async function extract(
   } catch (error) {
     outcome = "error";
     if (!(error instanceof LlmError)) throw error;
+    timedOut = error.timedOut;
     console.error("add-by-link extraction:", error.message);
   }
-  const cost = costUsd(HAIKU, usage);
+  // A timed-out call may still be billed: count its worst case against the monthly cap.
+  const cost = timedOut ? worst : costUsd(HAIKU, usage);
   await store
     .recordLlmCall({
       runId: null,

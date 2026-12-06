@@ -7,7 +7,7 @@ import { MemoryStore } from "../store/memory.js";
 import type { Store } from "../store/store.js";
 import { SupabaseStore } from "../store/supabase.js";
 import { loadScoutConfig, type ScoutConfig } from "./config.js";
-import { enrichPending } from "./enrich.js";
+import { EXTRACTION_TIME_BUDGET_MS, enrichPending, type EnrichStats } from "./enrich.js";
 import { FirecrawlFallbackHttp, FirecrawlScraper, ScrapeBudget } from "./firecrawl.js";
 import { applyRules } from "./filter.js";
 import { FetchHttp, ReplayHttp, type Http } from "./http.js";
@@ -62,7 +62,95 @@ async function activeCities(store: Store): Promise<City[]> {
  * One global scouting pass (SPEC "Ingestion"): fetch → normalize → rule filter → dedupe/store →
  * page extraction. Per-user scoring and digests run after it (M2/M5).
  */
-export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
+export interface RunOptions {
+  /**
+   * Re-extract up to this many ready scout events (soonest first) with the current extraction
+   * prompt. Events whose re-extraction doesn't finish this run go back to ready unchanged.
+   */
+  reextract?: number;
+}
+
+/**
+ * Re-extracted a few at a time: a requeued event is hidden from feeds until it is done, so at most
+ * this many are ever out of the feed at once (even if the process is killed). Shares the run's
+ * call, escalation and time limits with the normal extraction pass.
+ */
+export const REEXTRACT_CHUNK = 3;
+
+/** Requeues, re-extracts (fresh calls) and restores ready events in chunks of REEXTRACT_CHUNK. */
+async function reextractReady(
+  deps: PipelineDeps,
+  runId: number,
+  errors: string[],
+  totals: EnrichStats,
+  limit: number,
+  now: Date,
+  deadlineAt: number,
+): Promise<void> {
+  const { limits } = deps.config;
+  const ids = await pickForReextraction(deps.store, now, limit);
+  errors.push(`re-extracting ${String(ids.length)} ready events`);
+  const stopped = /stopped for this run|monthly budget \(|call cap \(|time budget reached/;
+  // A cap, outage or the time budget hit by the normal pass stops re-extraction before it starts.
+  if (errors.some((error) => stopped.test(error))) return;
+  for (let index = 0; index < ids.length; index += REEXTRACT_CHUNK) {
+    // The run's caps are shared with the normal pass: what's left of them, never a fresh set.
+    const callsLeft = limits.maxLlmCallsPerRun - totals.llmCalls;
+    const escalationsLeft = limits.maxEscalationsPerRun - (totals.escalations ?? 0);
+    if (callsLeft <= 0) {
+      errors.push(
+        `LLM call cap (${String(limits.maxLlmCallsPerRun)}) reached: re-extraction stopped`,
+      );
+      break;
+    }
+    const chunk = await deps.store.requeueForExtraction(
+      ids.slice(index, index + REEXTRACT_CHUNK),
+      deps.now(),
+    );
+    const stats: EnrichStats = { llmCalls: 0, costUsd: 0, extracted: 0, escalations: 0 };
+    const before = errors.length;
+    try {
+      const config = {
+        ...deps.config,
+        limits: {
+          ...limits,
+          maxLlmCallsPerRun: callsLeft,
+          maxEscalationsPerRun: Math.max(0, escalationsLeft),
+        },
+      };
+      await enrichPending({ ...deps, config }, runId, errors, stats, {
+        reextractIds: chunk,
+        deadlineAt,
+      });
+    } finally {
+      // Whatever happened, events this chunk didn't finish go back to ready with their old fields.
+      await deps.store.restoreReady(chunk, deps.now());
+      totals.llmCalls += stats.llmCalls;
+      totals.costUsd += stats.costUsd;
+      totals.extracted += stats.extracted;
+      totals.escalations = (totals.escalations ?? 0) + (stats.escalations ?? 0);
+    }
+    if (errors.slice(before).some((error) => stopped.test(error))) break;
+  }
+}
+
+/** Ready scout events to re-extract: soonest first, at most `limit`. */
+export async function pickForReextraction(
+  store: PipelineDeps["store"],
+  now: Date,
+  limit: number,
+): Promise<number[]> {
+  return (await store.readyEvents(now))
+    .filter((event) => event.origin === "scout")
+    .sort((a, b) => (a.startsAt ?? "9999").localeCompare(b.startsAt ?? "9999") || a.id - b.id)
+    .slice(0, limit)
+    .map((event) => event.id);
+}
+
+export async function runPipeline(
+  deps: PipelineDeps,
+  options: RunOptions = {},
+): Promise<RunSummary> {
   const { config, store } = deps;
   const startedAt = deps.now();
   const runId = await store.startRun(startedAt);
@@ -71,7 +159,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
   let itemsFiltered = 0;
   let itemsNew = 0;
   let failed = false;
-  const llm = { llmCalls: 0, costUsd: 0, extracted: 0 };
+  const llm: EnrichStats = { llmCalls: 0, costUsd: 0, extracted: 0, escalations: 0 };
   const sources = buildSources(
     config,
     deps.sourceHttp,
@@ -120,7 +208,11 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
       }
     }
 
-    await enrichPending(deps, runId, errors, llm);
+    const deadlineAt = Date.now() + EXTRACTION_TIME_BUDGET_MS;
+    await enrichPending(deps, runId, errors, llm, { deadlineAt });
+    if (options.reextract !== undefined && options.reextract > 0) {
+      await reextractReady(deps, runId, errors, llm, options.reextract, startedAt, deadlineAt);
+    }
     if (deps.firecrawl !== undefined) errors.push(...deps.firecrawl.budget.notes());
   } catch (error) {
     errors.push(`pipeline: ${message(error)}`);
@@ -192,8 +284,11 @@ export function monthlyBudgetFromEnv(env: NodeJS.ProcessEnv): number {
   return value;
 }
 
-/** Extraction calls time out at 25 s (SPEC "Failure handling"). */
-const EXTRACTION_TIMEOUT_MS = 25_000;
+/**
+ * Extraction calls time out at 90 s (SPEC "Failure handling"): high effort thinks first, and the
+ * scout runs in GitHub Actions, not inside a 60 s function.
+ */
+const EXTRACTION_TIMEOUT_MS = 90_000;
 
 /** Live dependencies from environment variables (see .env.example). */
 export async function createLiveDeps(

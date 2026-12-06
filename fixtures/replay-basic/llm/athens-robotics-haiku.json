@@ -96,10 +96,31 @@
       "confidence": "medium"
     },
     "summary": "A selective in-person robotics competition in Athens where teams build and race autonomous robots.",
-    "tags": [
-      "robotics",
-      "hardware",
-      "ai"
-    ]
+    "tags": ["robotics", "hardware", "ai"],
+    "participation": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "skill_level": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "selectivity": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "expected_size": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "perks": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    }
   }
 }

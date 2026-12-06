@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { enrichPending } from "./enrich.js";
+import { LlmError } from "./llm.js";
 import { createReplayDeps, monthlyBudgetFromEnv, runPipeline } from "./scout.js";
 
 describe("runPipeline (replay)", () => {
@@ -45,6 +47,66 @@ describe("runPipeline (replay)", () => {
     await runPipeline(deps);
     const second = await runPipeline(deps);
     expect(second).toMatchObject({ itemsNew: 0, llmCalls: 0, extracted: 0 });
+  });
+
+  it("re-extracts ready events, and puts back any the run couldn't reach", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    await runPipeline(deps);
+    const ready = (await deps.store.eventsByStatus("ready", 10)).map((event) => event.id);
+    expect(ready.length).toBeGreaterThan(0);
+    // Re-extraction asks the model again (a prompt-only change must take effect), cache or not.
+    const calls = deps.store.llmCalls.length;
+    const again = await runPipeline(deps, { reextract: 10 });
+    expect(again.extracted).toBe(ready.length);
+    expect(deps.store.llmCalls.length - calls).toBeGreaterThanOrEqual(ready.length);
+    expect(again.llmCalls).toBeGreaterThanOrEqual(ready.length);
+    // Whatever the run manages (here: no budget), every requeued event ends up ready again.
+    const broke = await runPipeline({ ...deps, monthlyBudgetUsd: 0 }, { reextract: 10 });
+    expect(broke.errors).toContain(`re-extracting ${String(ready.length)} ready events`);
+    expect((await deps.store.eventsByStatus("ready", 10)).map((event) => event.id).sort()).toEqual(
+      [...ready].sort(),
+    );
+  });
+
+  it("re-extraction shares the run's call cap with the normal pass", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    await runPipeline(deps);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    const capped = { ...deps.config, limits: { ...deps.config.limits, maxLlmCallsPerRun: 1 } };
+    const run = await runPipeline({ ...deps, config: capped }, { reextract: 10 });
+    expect(run.llmCalls).toBeLessThanOrEqual(1);
+    expect(await deps.store.eventsByStatus("ready", 10)).toHaveLength(ready.length);
+  });
+
+  it("stops extraction at the time budget, leaving events pending for the next run", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    await runPipeline({ ...deps, monthlyBudgetUsd: 0 });
+    const runId = await deps.store.startRun(deps.now());
+    const errors: string[] = [];
+    const stats = { llmCalls: 0, costUsd: 0, extracted: 0 };
+    await enrichPending(deps, runId, errors, stats, { deadlineAt: Date.now() - 1 });
+    expect(errors).toContain(
+      "extraction time budget reached: remaining events wait for the next run",
+    );
+    expect(stats.llmCalls).toBe(0);
+    expect(await deps.store.eventsByStatus("pending_extraction", 10)).toHaveLength(3);
+  });
+
+  it("logs a timed-out call at its worst case and stops LLM work without charging the event", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    const slow = {
+      complete: () =>
+        Promise.reject(new LlmError("anthropic: call timed out", "systemic", { timedOut: true })),
+    };
+    const run = await runPipeline({ ...deps, llm: slow });
+    expect(run.extracted).toBe(0);
+    expect(run.errors.some((error) => error.includes("LLM work stopped for this run"))).toBe(true);
+    expect(deps.store.llmCalls).toHaveLength(1);
+    expect(deps.store.llmCalls[0]).toMatchObject({ outcome: "timeout" });
+    expect(deps.store.llmCalls[0]?.costUsd).toBeGreaterThan(0);
+    // Not counted as a failed attempt: the events are simply retried next run.
+    expect(await deps.store.eventsByStatus("pending_extraction", 10)).toHaveLength(3);
+    expect(await deps.store.eventsByStatus("extraction_failed", 10)).toHaveLength(0);
   });
 
   it("skips Sonnet once the per-run escalation cap is used up", async () => {

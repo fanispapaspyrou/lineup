@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { eventTypeSchema } from "../pipeline/event-type.js";
-import type { EventDetails, ScoutedEvent } from "../pipeline/types.js";
+import {
+  PARTICIPATIONS,
+  SKILL_LEVELS,
+  type EventDetails,
+  type ScoutedEvent,
+} from "../pipeline/types.js";
 import type { Store } from "./store.js";
 
 const nullableText = z.string().nullable();
@@ -42,6 +47,11 @@ const seedSchema = z.array(
       travelSupport: nullableText,
       eligibility: nullableText,
       summary: nullableText,
+      participation: z.enum(PARTICIPATIONS).nullable().default(null),
+      skillLevel: z.enum(SKILL_LEVELS).nullable().default(null),
+      selectivity: nullableText.default(null),
+      expectedSize: z.number().int().positive().nullable().default(null),
+      perks: nullableText.default(null),
     }),
   }),
 );

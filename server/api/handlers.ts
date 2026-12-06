@@ -16,7 +16,7 @@ import { sendDigestNow, verifyUnsubscribeToken, type DigestDeps } from "../diges
 import { addByLink } from "../links/add-by-link.js";
 import { buildFeed, type FeedItem } from "../scoring/feed.js";
 import { profileHash } from "../scoring/match.js";
-import { scoreUser } from "../scoring/score-user.js";
+import { SCORE_TIME_BUDGET_MS, scoreUser, TOP_CANDIDATES } from "../scoring/score-user.js";
 import type { Services } from "./services.js";
 
 export function json(body: unknown, status = 200): Response {
@@ -115,7 +115,9 @@ export async function putMe(request: Request, services: Services): Promise<Respo
 /** Background scoring of the top 50 unscored candidates; a no-op while scores are fresh. */
 export async function postScore(request: Request, services: Services): Promise<Response> {
   const { user } = await requireSession(request, services);
-  const result = await scoreUser(services, user.id);
+  const result = await scoreUser(services, user.id, TOP_CANDIDATES, {
+    timeBudgetMs: SCORE_TIME_BUDGET_MS,
+  });
   const body: ScoreResponse = {
     status: result.status,
     llmScored: result.llmScored,

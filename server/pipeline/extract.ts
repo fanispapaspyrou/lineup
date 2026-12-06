@@ -4,7 +4,14 @@ import { MAX_TAGS, TAG_VOCABULARY } from "../../src/shared/tags.js";
 import { isoDate, localDate, zonedToUtc } from "./dates.js";
 import { canonicalUrl, foldText, matchCity } from "./normalize.js";
 import type { Page } from "./page.js";
-import type { AccessType, EventStatus, ExtractionUpdate, StoredEvent } from "./types.js";
+import {
+  PARTICIPATIONS,
+  SKILL_LEVELS,
+  type AccessType,
+  type EventStatus,
+  type ExtractionUpdate,
+  type StoredEvent,
+} from "./types.js";
 
 // ---------------------------------------------------------------------------------------------
 // Output schema (SPEC "Ingestion" step 4): every field carries a verbatim page quote and a confidence.
@@ -44,7 +51,12 @@ export const extractionSchema = z.strictObject({
   eligibility: text,
   /** Whether this is a technology event (software, AI, hardware, startups, design, data...). */
   is_tech_event: field(z.boolean()),
-  /** Neutral 1–2 sentence description of the event, ≤ 240 characters. */
+  participation: field(z.enum(PARTICIPATIONS)),
+  skill_level: field(z.enum(SKILL_LEVELS)),
+  selectivity: text,
+  expected_size: field(z.number().int()),
+  perks: text,
+  /** Structured description (what · who · what you get · what it takes), ≤ MAX_SUMMARY_CHARS. */
   summary: z.string().nullable(),
   /** Up to 6 short topic tags, preferring the fixed vocabulary. */
   tags: z.array(z.string()),
@@ -88,7 +100,10 @@ Rules:
 - register_steps: one short sentence on how to register or apply.
 - cost, travel_support, prizes, eligibility: short phrases as the page states them.
 - is_tech_event: true if the event is about technology (software, AI/ML, data, hardware, robotics, security, cloud, web, mobile, developer tools, tech startups or founders, product or design for software), false if it is not (e.g. a general business, arts, sports or crypto-trading event). The evidence is a quote showing the topic.
-- summary: a neutral 1-2 sentence description of what the event is and who it is for, at most 240 characters. No hype, no opinions; null if the page says too little.
+- participation: solo, team (teams required) or either (solo or teams allowed). skill_level: beginner, intermediate, advanced, or all (open to every level), only as the page states it.
+- selectivity: how selective it is, as the page states it ("200 of 2,000 applicants accepted", "50 spots", "invite-only for past finalists"). expected_size: the number of participants or attendees the page states, as an integer.
+- perks: what taking part gets you beyond prizes, as the page states it: job interviews, accelerator places, investor or demo-day access, mentoring, credits, swag. Short phrase.
+- summary: at most ${String(MAX_SUMMARY_CHARS)} characters, plain sentences in this order, skipping any part the page doesn't state: what it is (format, length, topic); who it is for; what you get (prizes, perks, people you meet); what it takes (application, team, cost, travel). Facts from the page only. Copy numbers and amounts exactly as the page writes them. No hype or opinions (never "exciting", "amazing", "don't miss", "world-class"). Null if the page says too little.
 - tags: up to ${String(MAX_TAGS)} short lowercase topic tags. Prefer these: ${TAG_VOCABULARY.join(", ")}. Add a free tag only when none fits.`;
 
   const prompt = `Today is ${now.toISOString().slice(0, 10)}.
@@ -264,7 +279,73 @@ export function linkIsTrusted(link: string, page: Page): boolean {
   return bareHost(url.hostname) === bareHost(new URL(page.url).hostname);
 }
 
-export const MAX_SUMMARY_CHARS = 240;
+export const MAX_SUMMARY_CHARS = 320;
+
+/** Words a factual summary never needs; their presence means the model copied marketing copy. */
+const HYPE =
+  /\b(exciting|amazing|incredible|unmissable|unforgettable|awesome|world[- ]class|don[’']?t miss|do not miss|once[- ]in[- ]a[- ]lifetime)\b/i;
+
+/** Numbers in a text, thousands separators removed ("$25,000" → "25000", "1.5" stays). */
+function numbersIn(text: string): string[] {
+  return [...text.matchAll(/\d+(?:[,.]\d{3})*(?:\.\d+)?/g)].map((m) =>
+    m[0].replace(/[,.](?=\d{3}(?!\d))/g, ""),
+  );
+}
+
+/** A year on its own: no currency before it, no separator, "k" or head count after it. */
+const BARE_YEAR =
+  /(?<![\d$€£¥,.])20\d{2}(?![\d,.]|\s?k\b|\s+(?:participants|attendees|people|hackers|builders|developers|teams|applicants|spots|seats|members|students)\b)/gi;
+
+/** "10k" / "2.5K" amounts, as full numbers ("10000", "2500"). */
+function thousandsIn(text: string): string[] {
+  return [...text.matchAll(/(\d+(?:\.\d+)?)\s?k\b/gi)].map((m) =>
+    String(Math.round(Number(m[1]) * 1000)),
+  );
+}
+
+/**
+ * Numbers below this aren't checked: days, times, ordinals and "€10k"-style shorthands are written
+ * too many ways to compare. Prize amounts, sizes and years are what an invented fact looks like.
+ */
+const MIN_CHECKED_NUMBER = 100;
+
+/**
+ * A summary is kept only if every number of 100 or more in it appears on the page (also as a
+ * "k" shorthand there) and it has no hype words outside the event's own name, so an invented prize
+ * or size never reaches the card or the scorer. Null when it fails.
+ */
+export function checkedSummary(
+  summary: string | null,
+  pageText: string,
+  title = "",
+): string | null {
+  const trimmed = summary?.trim().replace(/\s+/g, " ") ?? "";
+  if (trimmed === "") return null;
+  // "Awesome AI Hackathon" may name itself; the summary may not add the hype.
+  const name = title.trim();
+  const withoutName =
+    name === "" ? trimmed : trimmed.split(new RegExp(escapeRegExp(name), "gi")).join(" ");
+  if (HYPE.test(withoutName)) return null;
+  const pageNumbers = new Set([...numbersIn(pageText), ...thousandsIn(pageText)]);
+  // "$50k" in the summary is checked as 50000. Bare years ("December 2026") are left to the
+  // verified dates; "$2,000", "2000 hackers" and "2k" are amounts and stay checked.
+  const withoutYears = trimmed.replace(BARE_YEAR, " ");
+  const checked = [...numbersIn(withoutYears), ...thousandsIn(withoutYears)].filter(
+    (number) => Number(number) >= MIN_CHECKED_NUMBER,
+  );
+  if (checked.some((number) => !pageNumbers.has(number))) return null;
+  return trimmed.slice(0, MAX_SUMMARY_CHARS);
+}
+
+/** Fields no listing gives: with no value on the page, an older "unverified" flag no longer applies. */
+const PAGE_ONLY_FIELDS = new Set([
+  "steps",
+  "cost",
+  "travel support",
+  "eligibility",
+  "selectivity",
+  "perks",
+]);
 
 export interface Validated {
   update: ExtractionUpdate;
@@ -305,7 +386,11 @@ export function validateExtraction(
 
   /** Verified value of a field, or null. Records stated-but-unverified fields. */
   const check = (name: string, f: Field, critical: boolean): string | null => {
-    if (f.value === null || f.value.trim() === "") return null;
+    if (f.value === null || f.value.trim() === "") {
+      // Only the page states these, so a flag from an earlier extraction is stale (re-extraction).
+      if (PAGE_ONLY_FIELDS.has(name)) unverified.delete(name);
+      return null;
+    }
     if (f.confidence !== "low" && evidenceOnPage(f.evidence, foldedPage)) {
       unverified.delete(name);
       return f.value.trim();
@@ -464,8 +549,21 @@ export function validateExtraction(
   const travelSupport = short(check("travel support", extraction.travel_support, false));
   const eligibility = short(check("eligibility", extraction.eligibility, false));
 
-  const summaryText = extraction.summary?.trim() ?? "";
-  const summary = summaryText === "" ? null : summaryText.slice(0, MAX_SUMMARY_CHARS);
+  const summary = checkedSummary(extraction.summary, page.text, event.title);
+  if (summary === null && (extraction.summary?.trim() ?? "") !== "") unverified.add("summary");
+  else unverified.delete("summary");
+
+  const participation = checkEnum(extraction.participation, foldedPage);
+  const skillLevel = checkEnum(extraction.skill_level, foldedPage);
+  if (participation.state === "unverified") unverified.add("participation");
+  else unverified.delete("participation");
+  if (skillLevel.state === "unverified") unverified.add("skill level");
+  else unverified.delete("skill level");
+  const selectivity = short(check("selectivity", extraction.selectivity, false));
+  const perks = short(check("perks", extraction.perks, false));
+  const expectedSize = checkSize(extraction.expected_size, foldedPage);
+  if (expectedSize === "unverified") unverified.add("size");
+  else unverified.delete("size");
   const tags = cleanTags(extraction.tags, event.tags);
   // Only a confident, quoted "not tech" rejects an event; anything unclear is kept for users to judge.
   const techCheck = checkEnum(
@@ -500,10 +598,37 @@ export function validateExtraction(
       travelSupport,
       eligibility,
       summary,
+      participation: participation.state === "verified" ? participation.value : null,
+      skillLevel: skillLevel.state === "verified" ? skillLevel.value : null,
+      selectivity,
+      expectedSize: expectedSize === "unverified" ? null : expectedSize,
+      perks,
     },
     weak: [...new Set(weak)],
     isTech,
   };
+}
+
+/** Expected size: the quote must be on the page and state the same number. */
+function checkSize(
+  f: { value: number | null; evidence: string | null; confidence: "high" | "medium" | "low" },
+  foldedPage: string,
+): number | null | "unverified" {
+  if (f.value === null) return null;
+  if (
+    f.value > 0 &&
+    f.confidence !== "low" &&
+    f.evidence !== null &&
+    evidenceOnPage(f.evidence, foldedPage) &&
+    numbersIn(f.evidence).includes(String(f.value))
+  ) {
+    return f.value;
+  }
+  return "unverified";
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 type EnumCheck<T> = { state: "verified"; value: T } | { state: "unverified" } | { state: "absent" };

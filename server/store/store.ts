@@ -165,6 +165,13 @@ export interface Store {
   deferExtraction(eventId: number, now: Date): Promise<void>;
   /** Counts an unusable LLM answer for the event; after `maxAttempts` it becomes extraction_failed. */
   failExtraction(eventId: number, maxAttempts: number, now: Date): Promise<void>;
+  /**
+   * Re-extraction (scout --reextract): puts these ready scout events back in the extraction queue
+   * with a fresh attempt count. Returns the ids that were requeued.
+   */
+  requeueForExtraction(eventIds: readonly number[], now: Date): Promise<number[]>;
+  /** Puts requeued events that are still pending back to ready, keeping their earlier fields. */
+  restoreReady(eventIds: readonly number[], now: Date): Promise<void>;
   recordLlmCall(call: LlmCallRecord): Promise<void>;
   /**
    * LLM spend (USD) since `since`: the larger of the per-call log and the per-run totals, so a

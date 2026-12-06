@@ -1,3 +1,4 @@
+import { profileHash } from "../scoring/match.js";
 import type {
   EventStatus,
   ExtractionUpdate,
@@ -193,6 +194,29 @@ export class MemoryStore implements Store {
     return Promise.resolve();
   }
 
+  requeueForExtraction(eventIds: readonly number[], now: Date): Promise<number[]> {
+    const requeued: number[] = [];
+    for (const eventId of eventIds) {
+      const row = this.find(eventId);
+      if (row?.event.status !== "ready" || row.event.origin !== "scout") continue;
+      row.event.status = "pending_extraction";
+      row.extractAttempts = 0;
+      row.updatedAt = now.toISOString();
+      requeued.push(eventId);
+    }
+    return Promise.resolve(requeued);
+  }
+
+  restoreReady(eventIds: readonly number[], now: Date): Promise<void> {
+    for (const eventId of eventIds) {
+      const row = this.find(eventId);
+      if (row?.event.status !== "pending_extraction") continue;
+      row.event.status = "ready";
+      row.updatedAt = now.toISOString();
+    }
+    return Promise.resolve();
+  }
+
   failExtraction(eventId: number, maxAttempts: number, now: Date): Promise<void> {
     const row = this.find(eventId);
     if (row?.event.status === "pending_extraction") {
@@ -278,9 +302,15 @@ export class MemoryStore implements Store {
   }
 
   /** Used by MemoryUserStore (RLS stand-in: a user writes only their own row). */
-  putProfile(userId: string, input: ProfileInput, profileHash: string, now: Date): Profile {
+  putProfile(userId: string, input: ProfileInput, _storedHash: string, now: Date): Profile {
     const onboardedAt = this.profiles.get(userId)?.onboardedAt ?? now.toISOString();
-    const profile: Profile = { ...structuredClone(input), id: userId, profileHash, onboardedAt };
+    // Like SupabaseStore: the hash is computed from the profile (SCORING_VERSION included).
+    const profile: Profile = {
+      ...structuredClone(input),
+      id: userId,
+      profileHash: profileHash(input),
+      onboardedAt,
+    };
     this.profiles.set(userId, profile);
     return structuredClone(profile);
   }

@@ -96,8 +96,31 @@
       "confidence": "medium"
     },
     "summary": "An evening AI meetup in Berlin with talks and demos from local builders.",
-    "tags": [
-      "ai"
-    ]
+    "tags": ["ai"],
+    "participation": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "skill_level": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "selectivity": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "expected_size": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    },
+    "perks": {
+      "value": null,
+      "evidence": null,
+      "confidence": "high"
+    }
   }
 }
