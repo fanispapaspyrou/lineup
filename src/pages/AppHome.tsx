@@ -18,7 +18,7 @@ import {
   type FeedQuery,
   type FeedView,
 } from "../lib/feed-query.ts";
-import { downloadIcs } from "../lib/ics.ts";
+import { downloadDeadlineIcs, downloadIcs } from "../lib/ics.ts";
 import { useFlip } from "../lib/use-flip.ts";
 import { useSession } from "../lib/session-context.ts";
 import type {
@@ -84,6 +84,7 @@ export function AppHome() {
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [profile, setProfile] = useState<AskAiProfile | null>(null);
   const [enabledFormats, setEnabledFormats] = useState<FeedFormat[] | undefined>(undefined);
+  const [enabledTypes, setEnabledTypes] = useState<string[] | undefined>(undefined);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [scoring, setScoring] = useState(false);
   const [scoreAttempted, setScoreAttempted] = useState(false);
@@ -237,6 +238,7 @@ export function AppHome() {
             if (!formats.includes("travel")) formats.push("travel");
           }
           setEnabledFormats(formats);
+          setEnabledTypes(me.profile.opportunityTypes);
         }
         setOnboarded(me.profile !== null);
       })
@@ -387,6 +389,10 @@ export function AppHome() {
     if (!downloadIcs(event)) showToast("This event has no date yet.");
   };
 
+  const addDeadlineToCalendar = (event: FeedEvent) => {
+    if (!downloadDeadlineIcs(event)) showToast("This opportunity has no application deadline yet.");
+  };
+
   const handleCopyPrompt = (prompt: string) => {
     void copyPrompt(prompt).then((ok) => {
       showToast(ok ? "Prompt copied — paste into Gemini or any AI" : "Couldn't copy prompt.");
@@ -398,7 +404,13 @@ export function AppHome() {
     revealPinned.current = true;
     statusOverrides.current.delete(eventId);
     showToast(already ? "Already in your lineup" : "Added to your lineup");
-    const everything = { view: "all", topOnly: false, type: null, format: null } as const;
+    const everything = {
+      view: "all",
+      topOnly: false,
+      closingSoon: false,
+      type: null,
+      format: null,
+    } as const;
     if (hasRefinements(query) || query.view !== "all") changeQuery(everything);
     else void fetchFeed().catch(() => undefined);
   };
@@ -456,7 +468,7 @@ export function AppHome() {
           ...load.events.filter((event) => event.id !== pinnedId),
         ];
 
-  const curateForYou = query.view === "all" && !query.topOnly;
+  const curateForYou = query.view === "all" && !query.topOnly && !query.closingSoon;
   const featured = curateForYou
     ? shown.filter(
         (event) => event.score >= STRONG_MIN_SCORE || event.addedByMe || event.id === pinnedId,
@@ -571,6 +583,7 @@ export function AppHome() {
             query={query}
             onChange={changeQuery}
             {...(enabledFormats === undefined ? {} : { enabledFormats })}
+            {...(enabledTypes === undefined ? {} : { enabledTypes })}
           />
         </div>
 
@@ -673,7 +686,13 @@ export function AppHome() {
                   <Button
                     variant="ghost"
                     onClick={() => {
-                      changeQuery({ view: query.view, topOnly: false, type: null, format: null });
+                      changeQuery({
+                        view: query.view,
+                        topOnly: false,
+                        closingSoon: false,
+                        type: null,
+                        format: null,
+                      });
                     }}
                   >
                     Clear filters
@@ -724,6 +743,7 @@ export function AppHome() {
                     profile={profile}
                     onStatus={handleCardStatus}
                     onCalendar={addToCalendar}
+                    onDeadlineCalendar={addDeadlineToCalendar}
                     onCopyPrompt={handleCopyPrompt}
                     goersKey={goingWrites}
                   />
@@ -779,6 +799,7 @@ export function AppHome() {
                             profile={profile}
                             onStatus={handleCardStatus}
                             onCalendar={addToCalendar}
+                            onDeadlineCalendar={addDeadlineToCalendar}
                             onCopyPrompt={handleCopyPrompt}
                             goersKey={goingWrites}
                           />

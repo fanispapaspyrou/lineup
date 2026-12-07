@@ -75,6 +75,7 @@ export type Database = {
           access_type: string | null
           added_by: string | null
           apply_deadline: string | null
+          audience: string[]
           canonical_url: string
           city: string | null
           cost: string | null
@@ -89,6 +90,8 @@ export type Database = {
           is_online: boolean
           listing_text: string | null
           location_text: string
+          max_age: number | null
+          min_age: number | null
           organiser: string | null
           origin: string
           participation: string | null
@@ -118,6 +121,7 @@ export type Database = {
           access_type?: string | null
           added_by?: string | null
           apply_deadline?: string | null
+          audience?: string[]
           canonical_url: string
           city?: string | null
           cost?: string | null
@@ -132,6 +136,8 @@ export type Database = {
           is_online?: boolean
           listing_text?: string | null
           location_text?: string
+          max_age?: number | null
+          min_age?: number | null
           organiser?: string | null
           origin?: string
           participation?: string | null
@@ -160,6 +166,7 @@ export type Database = {
           access_type?: string | null
           added_by?: string | null
           apply_deadline?: string | null
+          audience?: string[]
           canonical_url?: string
           city?: string | null
           cost?: string | null
@@ -174,6 +181,8 @@ export type Database = {
           is_online?: boolean
           listing_text?: string | null
           location_text?: string
+          max_age?: number | null
+          min_age?: number | null
           organiser?: string | null
           origin?: string
           participation?: string | null
@@ -298,9 +307,11 @@ export type Database = {
           interests: string[]
           last_digest_at: string | null
           onboarded_at: string | null
+          opportunity_types: string[]
           profile_hash: string | null
           show_going: boolean
           social_url: string | null
+          stage: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -316,9 +327,11 @@ export type Database = {
           interests?: string[]
           last_digest_at?: string | null
           onboarded_at?: string | null
+          opportunity_types?: string[]
           profile_hash?: string | null
           show_going?: boolean
           social_url?: string | null
+          stage?: string | null
           updated_at?: string
         }
         Update: {
@@ -333,9 +346,11 @@ export type Database = {
           interests?: string[]
           last_digest_at?: string | null
           onboarded_at?: string | null
+          opportunity_types?: string[]
           profile_hash?: string | null
           show_going?: boolean
           social_url?: string | null
+          stage?: string | null
           updated_at?: string
         }
         Relationships: []

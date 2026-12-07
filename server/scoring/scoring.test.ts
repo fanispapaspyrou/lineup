@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Profile } from "../../src/shared/profile.js";
+import { parseEligibility } from "../pipeline/eligibility.js";
+import { guessType } from "../pipeline/sources/feed.js";
+import { OPPORTUNITY_TYPES, type Profile } from "../../src/shared/profile.js";
 import { LlmError, type LlmClient, type LlmRequest, type LlmResponse } from "../pipeline/llm.js";
 import { NO_DETAILS } from "../pipeline/types.js";
 import { MemoryStore } from "../store/memory.js";
@@ -64,6 +66,8 @@ const input = {
   displayName: "Alex",
   age: null as number | null,
   cityId: "athens",
+  stage: null as Profile["stage"],
+  opportunityTypes: [...OPPORTUNITY_TYPES] as Profile["opportunityTypes"],
   formats: ["local", "online"] as Profile["formats"],
   interests: ["ai", "robotics"],
   goals: "Win a robotics competition",
@@ -90,8 +94,88 @@ describe("profileHash", () => {
       profileHash({ ...input, interests: ["robotics", "ai"], formats: ["online", "local"] }),
     ).toBe(hash);
     expect(profileHash({ ...input, goals: "Ship a startup" })).not.toBe(hash);
-    expect(profileHash({ ...input, cityId: "berlin" })).not.toBe(hash);
+    expect(profileHash({ ...input, cityId: null })).not.toBe(hash);
     expect(profileHash({ ...input, age: 18 })).not.toBe(hash);
+    expect(profileHash({ ...input, stage: "undergrad" })).not.toBe(hash);
+    expect(profileHash({ ...input, opportunityTypes: ["hackathon", "scholarship"] })).not.toBe(
+      hash,
+    );
+  });
+});
+
+describe("parseEligibility and free pre-filtering", () => {
+  it("parses age ranges, bounds, and exclusive student stages conservatively", () => {
+    expect(parseEligibility("Aged 15 to 25, based anywhere in Europe")).toEqual({
+      minAge: 15,
+      maxAge: 25,
+      audience: [],
+    });
+    expect(parseEligibility("High school students only, ages 14-18")).toEqual({
+      minAge: 14,
+      maxAge: 18,
+      audience: ["high_school"],
+    });
+    expect(parseEligibility("Undergraduates 18+ only")).toEqual({
+      minAge: 18,
+      maxAge: null,
+      audience: ["undergrad"],
+    });
+    expect(parseEligibility("Open to students and professionals, under 26")).toEqual({
+      minAge: null,
+      maxAge: 25,
+      audience: [],
+    });
+    // Non-age numbers ("spots", "ECTS credits", "countries") must never be parsed as ages.
+    expect(parseEligibility("Up to 20 spots per university")).toEqual({
+      minAge: null,
+      maxAge: null,
+      audience: [],
+    });
+    expect(parseEligibility("At least 30 ECTS credits, 30+ countries")).toEqual({
+      minAge: null,
+      maxAge: null,
+      audience: [],
+    });
+    // Generic "students" alongside "recent graduates" must not hide from undergrad/grad students.
+    expect(parseEligibility("Open to students and recent graduates")).toEqual({
+      minAge: null,
+      maxAge: null,
+      audience: [],
+    });
+    // Greek stage stems (with accents/inflections), Ph.D., and young professionals match cleanly.
+    expect(parseEligibility("Μαθητές λυκείου").audience).toEqual(["high_school"]);
+    expect(parseEligibility("Για προπτυχιακούς φοιτητές").audience).toEqual(["undergrad"]);
+    expect(parseEligibility("Ph.D. students only").audience).toEqual(["grad"]);
+    expect(parseEligibility("Young professionals only").audience).toEqual(["early_career"]);
+    // Opportunity titles map to the new opportunity types.
+    expect(guessType("Onassis Tech Scholarship 2027")).toBe("scholarship");
+    expect(guessType("CERN Summer Internship 2027")).toBe("internship");
+    expect(guessType("Erasmus+ Youth Exchange Athens")).toBe("erasmus");
+  });
+
+  it("filters out unchecked opportunity types, age mismatches, and stage mismatches for free", () => {
+    const scholarship = event({
+      id: 10,
+      type: "scholarship",
+      eligibility: "Master's and PhD students, aged 21 to 30",
+      minAge: 21,
+      maxAge: 30,
+      audience: ["grad"],
+    });
+    const youngUndergrad = {
+      ...profile,
+      age: 19,
+      stage: "undergrad" as const,
+      opportunityTypes: ["hackathon", "fellowship", "scholarship"] as Profile["opportunityTypes"],
+    };
+    expect(isCandidate(scholarship, youngUndergrad, "local", undefined, now)).toBe(false);
+    const matchingGrad = { ...youngUndergrad, age: 24, stage: "grad" as const };
+    expect(isCandidate(scholarship, matchingGrad, "local", undefined, now)).toBe(true);
+    const noScholarships = {
+      ...matchingGrad,
+      opportunityTypes: ["hackathon"] as Profile["opportunityTypes"],
+    };
+    expect(isCandidate(scholarship, noScholarships, "local", undefined, now)).toBe(false);
   });
 });
 
@@ -201,9 +285,16 @@ describe("eventCard and scoringPrompt", () => {
       perks: "Investor demo day",
       unverified: ["prizes", "perks"],
     });
-    // Athens to Berlin is about 1,800 km.
-    expect(card.distance_km).toBeGreaterThan(1700);
-    expect(card.distance_km).toBeLessThan(1900);
+    // Curated home city distance is 0 when event is in Athens, null for non-curated cities or online.
+    expect(card.distance_km).toBeNull();
+    expect(
+      eventCard(
+        event({ locationText: "Athens, Greece", city: "Athens", country: "Greece" }),
+        "local",
+        now,
+        "athens",
+      ).distance_km,
+    ).toBe(0);
     expect(eventCard(event({ isOnline: true }), "online", now, "athens").distance_km).toBeNull();
     expect(distanceKm({ latitude: 0, longitude: 0 }, { latitude: 0, longitude: 1 })).toBe(111);
     // 23 hours away is tomorrow, not today; an event already running is 0.

@@ -1,5 +1,5 @@
 /**
- * Curated cities (SPEC "Architecture decisions"): onboarding offers these plus "Other / anywhere".
+ * Curated city (SPEC "Architecture decisions"): currently focused on Athens plus "Other / anywhere".
  * Shared by the SPA and the server, so this file must stay free of imports.
  */
 export interface City {
@@ -45,69 +45,6 @@ export const CITIES: readonly City[] = [
       "Spata",
       "Dafni",
     ],
-  },
-  {
-    id: "london",
-    name: "London",
-    country: "United Kingdom",
-    timezone: "Europe/London",
-    latitude: 51.5072,
-    longitude: -0.1276,
-    aliases: ["Shoreditch", "Canary Wharf", "Camden", "Westminster"],
-  },
-  {
-    id: "berlin",
-    name: "Berlin",
-    country: "Germany",
-    timezone: "Europe/Berlin",
-    latitude: 52.52,
-    longitude: 13.405,
-    aliases: ["Kreuzberg", "Mitte", "Friedrichshain", "Neukölln", "Prenzlauer Berg"],
-  },
-  {
-    id: "paris",
-    name: "Paris",
-    country: "France",
-    timezone: "Europe/Paris",
-    latitude: 48.8566,
-    longitude: 2.3522,
-    aliases: ["La Défense", "Station F"],
-  },
-  {
-    id: "amsterdam",
-    name: "Amsterdam",
-    country: "Netherlands",
-    timezone: "Europe/Amsterdam",
-    latitude: 52.3676,
-    longitude: 4.9041,
-    aliases: [],
-  },
-  {
-    id: "lisbon",
-    name: "Lisbon",
-    country: "Portugal",
-    timezone: "Europe/Lisbon",
-    latitude: 38.7223,
-    longitude: -9.1393,
-    aliases: ["Lisboa"],
-  },
-  {
-    id: "new-york",
-    name: "New York",
-    country: "United States",
-    timezone: "America/New_York",
-    latitude: 40.7128,
-    longitude: -74.006,
-    aliases: ["NYC", "New York City", "Manhattan", "Brooklyn"],
-  },
-  {
-    id: "san-francisco",
-    name: "San Francisco",
-    country: "United States",
-    timezone: "America/Los_Angeles",
-    latitude: 37.7749,
-    longitude: -122.4194,
-    aliases: ["SF", "San Francisco Bay Area", "Bay Area"],
   },
 ];
 

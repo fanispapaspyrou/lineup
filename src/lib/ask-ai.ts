@@ -1,6 +1,6 @@
 import type { FeedEvent } from "../shared/api.ts";
 import { cityById } from "../shared/cities.ts";
-import type { Format, Profile } from "../shared/profile.ts";
+import type { Format, Profile, Stage } from "../shared/profile.ts";
 
 /**
  * Builds a clean, self-contained prompt combining one event's verified facts with the user's
@@ -51,7 +51,17 @@ function formatWhere(event: FeedEvent): string {
   return cityCountry !== "" ? cityCountry : "Location not stated";
 }
 
-export type AskAiProfile = Pick<Profile, "age" | "cityId" | "formats" | "interests" | "goals">;
+const STAGE_LABELS: Record<Stage, string> = {
+  high_school: "High school student",
+  undergrad: "University student",
+  grad: "Master's / PhD student",
+  early_career: "Graduate / Founder",
+};
+
+export type AskAiProfile = Pick<
+  Profile,
+  "age" | "cityId" | "stage" | "formats" | "interests" | "goals"
+>;
 
 /** Composes the prompt to hand off to ChatGPT, Claude, Gemini or any other AI assistant. */
 export function buildAskAiPrompt(event: FeedEvent, profile: AskAiProfile | null): string {
@@ -96,6 +106,7 @@ export function buildAskAiPrompt(event: FeedEvent, profile: AskAiProfile | null)
   if (profile !== null) {
     const about: string[] = [];
     if (profile.age !== null) about.push(`Age: ${String(profile.age)}`);
+    if (profile.stage !== null) about.push(`Stage: ${STAGE_LABELS[profile.stage]}`);
     const home = profile.cityId === null ? undefined : cityById(profile.cityId);
     about.push(home !== undefined ? `City: ${home.name}, ${home.country}` : "City: Anywhere");
     if (profile.formats.length > 0) {

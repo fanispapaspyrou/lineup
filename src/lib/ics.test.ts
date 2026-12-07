@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { FeedEvent } from "../shared/api.ts";
-import { buildIcs, googleCalendarUrl, icsFileName } from "./ics.ts";
+import {
+  buildDeadlineIcs,
+  buildIcs,
+  googleCalendarUrl,
+  googleDeadlineCalendarUrl,
+  icsFileName,
+} from "./ics.ts";
 
 const base: FeedEvent = {
   id: 42,
@@ -129,5 +135,27 @@ describe("googleCalendarUrl", () => {
     const url = new URL(googleCalendarUrl(dateOnly) ?? "");
     expect(url.searchParams.get("dates")).toBe("20270320/20270322");
     expect(googleCalendarUrl({ ...base, startsAt: null })).toBeNull();
+  });
+});
+
+describe("deadline calendar export", () => {
+  it("builds an all-day deadline .ics and Google Calendar URL even when startsAt is null", () => {
+    const withDeadline: FeedEvent = {
+      ...base,
+      startsAt: null,
+      endsAt: null,
+      applyDeadline: "2027-01-31T21:59:59.000Z",
+    };
+    const ics = buildDeadlineIcs(withDeadline, now) ?? "";
+    expect(ics).toContain("UID:deadline-42@meetlineup.app");
+    expect(ics).toContain("SUMMARY:Deadline: Athens Autonomous Robotics Competition");
+    expect(ics).toContain("DTSTART;VALUE=DATE:20270131");
+    expect(ics).toContain("DTEND;VALUE=DATE:20270201");
+
+    const url = new URL(googleDeadlineCalendarUrl(withDeadline) ?? "");
+    expect(url.searchParams.get("text")).toBe("Deadline: Athens Autonomous Robotics Competition");
+    expect(url.searchParams.get("dates")).toBe("20270131/20270201");
+    expect(buildDeadlineIcs({ ...base, applyDeadline: null }, now)).toBeNull();
+    expect(googleDeadlineCalendarUrl({ ...base, applyDeadline: null })).toBeNull();
   });
 });

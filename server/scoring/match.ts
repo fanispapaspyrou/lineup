@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { cityById } from "../../src/shared/cities.js";
-import type { Profile, ProfileInput } from "../../src/shared/profile.js";
+import { OPPORTUNITY_TYPES, type Profile, type ProfileInput } from "../../src/shared/profile.js";
+import { parseEligibility } from "../pipeline/eligibility.js";
 import { locationTier } from "../pipeline/normalize.js";
 import type { LocationTier } from "../pipeline/types.js";
 import { HORIZON_DAYS, type PublicEvent, type UserEventStatus } from "../store/store.js";
@@ -10,6 +11,8 @@ export { HORIZON_DAYS };
 /** Free per-user rules (SPEC "Per-user scoring"): tier, hard pre-filters, heuristic order. */
 
 const DAY_MS = 86_400_000;
+/** Opportunities with an application deadline within this many days match "Closing soon". */
+export const CLOSING_SOON_DAYS = 14;
 
 /** Heuristic scores stay below 8, so a "Quick match" never counts as an 8+ match or a digest pick. */
 export const MAX_HEURISTIC_SCORE = 7;
@@ -18,18 +21,26 @@ export const MAX_HEURISTIC_SCORE = 7;
  * Bump when the scoring method changes (prompt, card, model settings): every user's scores become
  * stale and are re-scored on their next feed visit or cron run. Changes the replay fixture keys.
  */
-export const SCORING_VERSION = 5;
+export const SCORING_VERSION = 6;
 
 /** The fields scoring reads; editing anything else (name, social link) keeps scores fresh. */
 export function profileHash(
   profile: Pick<ProfileInput, "cityId" | "formats" | "interests" | "goals"> & {
     age?: number | null;
+    stage?: ProfileInput["stage"];
+    opportunityTypes?: readonly string[];
   },
 ): string {
+  const types =
+    profile.opportunityTypes !== undefined && profile.opportunityTypes.length > 0
+      ? [...profile.opportunityTypes].sort()
+      : [...OPPORTUNITY_TYPES].sort();
   const canonical = JSON.stringify({
     v: SCORING_VERSION,
     age: profile.age ?? null,
     city: profile.cityId,
+    stage: profile.stage ?? null,
+    types,
     formats: [...profile.formats].sort(),
     interests: [...profile.interests].sort(),
     goals: profile.goals,
@@ -57,19 +68,57 @@ export function tierFor(event: TierEvent, cityId: string | null): LocationTier {
   return locationTier({ isOnline: false, locationText }, city).tier;
 }
 
-/** Not ended (end, else start, still ahead) and starting within the horizon. Undated events pass. */
-export function inWindow(event: Pick<PublicEvent, "startsAt" | "endsAt">, now: Date): boolean {
+/**
+ * Deadline-first visibility window:
+ * - Closed if `applyDeadline` or `endsAt ?? startsAt` is in the past.
+ * - Active if `applyDeadline` is still ahead (even when `startsAt` is null or > HORIZON_DAYS away),
+ *   or when `startsAt` is null / within HORIZON_DAYS.
+ */
+export function inWindow(
+  event: Pick<PublicEvent, "startsAt" | "endsAt"> & { applyDeadline?: string | null },
+  now: Date,
+): boolean {
+  const nowMs = now.getTime();
+  const deadlineMs =
+    event.applyDeadline !== undefined && event.applyDeadline !== null
+      ? Date.parse(event.applyDeadline)
+      : null;
+  if (deadlineMs !== null && deadlineMs < nowMs) return false;
   const end = event.endsAt ?? event.startsAt;
-  if (end !== null && Date.parse(end) < now.getTime()) return false;
-  if (event.startsAt !== null && Date.parse(event.startsAt) > now.getTime() + HORIZON_DAYS * DAY_MS)
+  if (end !== null && Date.parse(end) < nowMs) return false;
+  const hasFutureDeadline = deadlineMs !== null && deadlineMs >= nowMs;
+  if (
+    !hasFutureDeadline &&
+    event.startsAt !== null &&
+    Date.parse(event.startsAt) > nowMs + HORIZON_DAYS * DAY_MS
+  )
     return false;
   return true;
 }
 
-/** Hard pre-filters: what this user never sees or pays to score. */
+/** True when the event has an application deadline between now and CLOSING_SOON_DAYS ahead. */
+export function isClosingSoon(
+  event: Pick<PublicEvent, "applyDeadline">,
+  now: Date,
+  days = CLOSING_SOON_DAYS,
+): boolean {
+  if (event.applyDeadline === null) return false;
+  const delta = Date.parse(event.applyDeadline) - now.getTime();
+  return delta >= 0 && delta <= days * DAY_MS;
+}
+
+/**
+ * Free hard pre-filters: what this user never sees or pays Haiku to score.
+ * Checks dismissed/hidden, deadline-first window, format/travel, opportunity types, and verified
+ * age/stage limits (falling back to parsing `eligibility` on older rows).
+ */
 export function isCandidate(
   event: PublicEvent,
-  profile: Pick<Profile, "cityId" | "formats">,
+  profile: Pick<Profile, "cityId" | "formats"> & {
+    age?: number | null;
+    stage?: Profile["stage"];
+    opportunityTypes?: readonly string[];
+  },
   tier: LocationTier,
   status: UserEventStatus | undefined,
   now: Date,
@@ -79,6 +128,31 @@ export function isCandidate(
   if (tier === "online" && !profile.formats.includes("online")) return false;
   if (tier === "abroad" && profile.cityId !== null && !profile.formats.includes("travel"))
     return false;
+  if (
+    profile.opportunityTypes !== undefined &&
+    profile.opportunityTypes.length > 0 &&
+    event.type !== "other" &&
+    !profile.opportunityTypes.includes(event.type)
+  ) {
+    return false;
+  }
+  const hasStoredEligibility =
+    event.minAge !== null || event.maxAge !== null || event.audience.length > 0;
+  const parsed = hasStoredEligibility
+    ? { minAge: event.minAge, maxAge: event.maxAge, audience: event.audience }
+    : parseEligibility(event.eligibility);
+  if (profile.age !== undefined && profile.age !== null) {
+    if (parsed.minAge !== null && profile.age < parsed.minAge) return false;
+    if (parsed.maxAge !== null && profile.age > parsed.maxAge) return false;
+  }
+  if (
+    profile.stage !== undefined &&
+    profile.stage !== null &&
+    parsed.audience.length > 0 &&
+    !parsed.audience.includes(profile.stage)
+  ) {
+    return false;
+  }
   return true;
 }
 

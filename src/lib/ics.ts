@@ -180,10 +180,15 @@ export function icsFileName(event: FeedEvent): string {
 export function downloadIcs(event: FeedEvent): boolean {
   const text = buildIcs(event);
   if (text === null) return false;
+  saveBlob(text, icsFileName(event));
+  return true;
+}
+
+function saveBlob(text: string, filename: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = icsFileName(event);
+  link.download = filename;
   document.body.append(link);
   link.click();
   link.remove();
@@ -191,5 +196,51 @@ export function downloadIcs(event: FeedEvent): boolean {
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 1000);
+}
+
+/** All-day .ics reminder for an opportunity's application deadline, or null without one. */
+export function buildDeadlineIcs(event: FeedEvent, now: Date = new Date()): string | null {
+  if (event.applyDeadline === null) return null;
+  const [day] = localParts(new Date(event.applyDeadline), event.timezone);
+  const compact = (d: string) => d.replace(/-/g, "");
+  const { link, description } = eventDescription(event);
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Lineup//meetlineup.app//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:deadline-${String(event.id)}@meetlineup.app`,
+    `DTSTAMP:${utcStamp(now)}`,
+    `DTSTART;VALUE=DATE:${compact(day)}`,
+    `DTEND;VALUE=DATE:${compact(nextDay(day))}`,
+    `SUMMARY:${escapeText(`Deadline: ${event.title}`)}`,
+    `DESCRIPTION:${escapeText(description)}`,
+    `URL:${link}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  return `${lines.map(fold).join("\r\n")}\r\n`;
+}
+
+/** Pre-filled Google Calendar all-day reminder for an application deadline, or null without one. */
+export function googleDeadlineCalendarUrl(event: FeedEvent): string | null {
+  if (event.applyDeadline === null) return null;
+  const [day] = localParts(new Date(event.applyDeadline), event.timezone);
+  const compact = (d: string) => d.replace(/-/g, "");
+  const { description } = eventDescription(event);
+  const url = new URL("https://calendar.google.com/calendar/render");
+  url.searchParams.set("action", "TEMPLATE");
+  url.searchParams.set("text", `Deadline: ${event.title}`);
+  url.searchParams.set("dates", `${compact(day)}/${compact(nextDay(day))}`);
+  if (description !== "") url.searchParams.set("details", description.slice(0, 1500));
+  return url.toString();
+}
+
+export function downloadDeadlineIcs(event: FeedEvent): boolean {
+  const text = buildDeadlineIcs(event);
+  if (text === null) return false;
+  saveBlob(text, `deadline-${icsFileName(event)}`);
   return true;
 }

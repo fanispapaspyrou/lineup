@@ -26,6 +26,19 @@ export interface MeResponse {
     displayName: string;
     age: number | null;
     cityId: string | null;
+    stage: "high_school" | "undergrad" | "grad" | "early_career" | null;
+    opportunityTypes: (
+      | "hackathon"
+      | "conference"
+      | "competition"
+      | "meetup"
+      | "workshop"
+      | "fellowship"
+      | "summer_school"
+      | "scholarship"
+      | "internship"
+      | "erasmus"
+    )[];
     formats: ("local" | "online" | "travel")[];
     interests: string[];
     goals: string;

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { parseEligibility } from "../pipeline/eligibility.js";
 import { eventTypeSchema } from "../pipeline/event-type.js";
 import {
   PARTICIPATIONS,
@@ -76,7 +77,10 @@ export async function seedEvents(
   const ids = new Map<string, number>();
   for (const seed of seeds) {
     const event: ScoutedEvent = seed.event;
-    const details: EventDetails = seed.details;
+    const details: EventDetails = {
+      ...seed.details,
+      ...parseEligibility(seed.details.eligibility),
+    };
     const id = await store.insertIfNew(event, now);
     if (id === null) continue;
     await store.applyExtraction(

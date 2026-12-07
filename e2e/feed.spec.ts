@@ -37,11 +37,18 @@ test("opens Google Calendar link and downloads an .ics for an event", async ({ p
   const menu = roboticsCard.getByTestId("calendar-menu");
   await expect(menu).toBeVisible();
   const gcalHref = await menu
-    .getByRole("menuitem", { name: "Google Calendar" })
+    .getByRole("menuitem", { name: "Google Calendar", exact: true })
     .getAttribute("href");
   expect(gcalHref).toContain("https://calendar.google.com/calendar/render?");
   expect(gcalHref).toContain("action=TEMPLATE");
   expect(gcalHref).toContain("20270220T070000Z");
+
+  // Opportunities with an application deadline also offer 1-tap deadline export.
+  const deadlineHref = await menu
+    .getByRole("menuitem", { name: "Deadline → Google Calendar" })
+    .getAttribute("href");
+  expect(deadlineHref).toContain("Deadline%3A+Athens+Autonomous+Robotics+Competition");
+  expect(deadlineHref).toContain("20270131%2F20270201");
 
   const download = page.waitForEvent("download");
   await menu.getByRole("menuitem", { name: "Apple / Outlook (.ics)" }).click();

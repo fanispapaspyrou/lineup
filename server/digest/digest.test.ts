@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Profile, ProfileInput } from "../../src/shared/profile.js";
+import { OPPORTUNITY_TYPES, type Profile, type ProfileInput } from "../../src/shared/profile.js";
 import { NO_DETAILS } from "../pipeline/types.js";
 import { profileHash } from "../scoring/match.js";
 import { MemoryStore } from "../store/memory.js";
@@ -9,6 +9,7 @@ import {
   mailFromEnv,
   MAX_DIGEST_EVENTS,
   renderDigest,
+  savedDeadlineReminders,
   scheduledDigestDue,
   sendDigest,
   sendDueDigests,
@@ -55,6 +56,8 @@ const input: ProfileInput = {
   displayName: "Alex",
   age: null,
   cityId: "athens",
+  stage: null,
+  opportunityTypes: [...OPPORTUNITY_TYPES],
   formats: ["local", "online"],
   interests: ["ai", "robotics"],
   goals: "Win a robotics competition",
@@ -179,10 +182,48 @@ describe("scheduledDigestDue", () => {
     expect(scheduledDigestDue(profile, [], now)).toBe(true);
     expect(scheduledDigestDue(profile, [digest({ sentAt: hoursAgo(3) })], now)).toBe(false);
     expect(scheduledDigestDue(profile, [digest({ sentAt: hoursAgo(24 * 7) })], now)).toBe(true);
-    // Sunday 22:00 in San Francisco: not yet.
-    expect(scheduledDigestDue({ ...profile, cityId: "san-francisco" }, [], now)).toBe(false);
+    // Sunday 23:00 UTC is Monday 01:00 in Athens (due), still Sunday in UTC/anywhere (not yet).
+    const sundayLateUtc = new Date("2026-12-06T23:00:00.000Z");
+    expect(scheduledDigestDue(profile, [], sundayLateUtc)).toBe(true);
+    expect(scheduledDigestDue({ ...profile, cityId: null }, [], sundayLateUtc)).toBe(false);
     // Tuesday in Athens.
     expect(scheduledDigestDue(profile, [], new Date("2026-12-08T06:00:00.000Z"))).toBe(false);
+  });
+});
+
+describe("savedDeadlineReminders", () => {
+  it("picks saved opportunities closing within 7 days, soonest first", () => {
+    const soon = event({
+      id: 10,
+      title: "Erasmus Call",
+      applyDeadline: "2026-12-10T21:59:59.000Z",
+    });
+    const sooner = event({
+      id: 11,
+      title: "CERN Summer",
+      applyDeadline: "2026-12-08T21:59:59.000Z",
+    });
+    const far = event({ id: 12, title: "Far Call", applyDeadline: "2027-01-15T21:59:59.000Z" });
+    const unsaved = event({ id: 13, title: "Unsaved", applyDeadline: "2026-12-08T21:59:59.000Z" });
+    const statuses = new Map<number, "saved" | "going">([
+      [10, "saved"],
+      [11, "saved"],
+      [12, "saved"],
+      [13, "going"],
+    ]);
+    const due = savedDeadlineReminders([soon, sooner, far, unsaved], statuses, now);
+    expect(due.map((item) => item.id)).toEqual([11, 10]);
+
+    const message = renderDigest(
+      "Alex",
+      [],
+      "https://www.meetlineup.app",
+      "https://www.meetlineup.app/api/unsubscribe?token=t",
+      due,
+    );
+    expect(message.subject).toBe("2 saved deadlines closing soon");
+    expect(message.html).toContain("Closing soon from your Saved list");
+    expect(message.text).toContain("CERN Summer");
   });
 });
 
@@ -200,7 +241,7 @@ describe("renderDigest", () => {
       "https://www.meetlineup.app",
       "https://www.meetlineup.app/api/unsubscribe?token=t",
     );
-    expect(message.subject).toBe("1 event that fits you: <b>Hack</b> & co");
+    expect(message.subject).toBe("1 opportunity that fits you: <b>Hack</b> & co");
     expect(message.html).toContain("&lt;b&gt;Hack&lt;/b&gt; &amp; co");
     expect(message.html).toContain("Alex &lt;script&gt;");
     expect(message.html).toContain("Fits &quot;you&quot;");

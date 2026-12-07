@@ -4,7 +4,7 @@ import { profileHash } from "../scoring/match.js";
 import { HttpError, type Http } from "../pipeline/http.js";
 import { LlmError, type LlmClient, type LlmRequest, type LlmResponse } from "../pipeline/llm.js";
 import { MemoryStore } from "../store/memory.js";
-import type { ProfileInput } from "../../src/shared/profile.js";
+import { OPPORTUNITY_TYPES, type ProfileInput } from "../../src/shared/profile.js";
 import { addByLink, DAILY_LINK_EXTRACTIONS, parseLink, type AddLinkDeps } from "./add-by-link.js";
 
 const URL_A = "https://example.test/events/robotics-summit";
@@ -18,6 +18,8 @@ const input: ProfileInput = {
   displayName: "Alex",
   age: null,
   cityId: "athens",
+  stage: null,
+  opportunityTypes: [...OPPORTUNITY_TYPES],
   formats: ["local", "online"],
   interests: ["ai", "robotics"],
   goals: "Win a robotics competition this year",

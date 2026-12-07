@@ -115,8 +115,8 @@ describe("matchCity", () => {
   it.each([
     ["Athens, Greece", "athens"],
     ["Glyfada, Greece", "athens"],
-    ["Kreuzberg, Berlin, Germany", "berlin"],
-    ["Brooklyn, New York, United States", "new-york"],
+    ["Marousi, Athens, Greece", "athens"],
+    ["Berlin, Germany", null], // Athens-only right now
     ["Athens, GA", null], // a city name alone is ambiguous
     ["Thessaloniki, Greece", null],
   ] as const)("%s → %s", (locationText, id) => {
@@ -166,8 +166,8 @@ describe("normalizeItem", () => {
   });
 
   it("uses a curated city's zone when the location names it, still flagged", () => {
-    const event = normalizeItem(item({ isOnline: false, locationText: "Berlin, Germany" }));
-    expect(event.timezone).toBe("Europe/Berlin");
+    const event = normalizeItem(item({ isOnline: false, locationText: "Athens, Greece" }));
+    expect(event.timezone).toBe("Europe/Athens");
     expect(event.unverifiedFields).toEqual(expect.arrayContaining(["time", "timezone"]));
   });
 });

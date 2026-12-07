@@ -1,4 +1,4 @@
-import { profileHash } from "../scoring/match.js";
+import { inWindow, profileHash } from "../scoring/match.js";
 import type {
   EventStatus,
   ExtractionUpdate,
@@ -8,7 +8,6 @@ import type {
 import { NO_DETAILS } from "../pipeline/types.js";
 import type { DigestFrequency, Profile, ProfileInput } from "../../src/shared/profile.js";
 import {
-  HORIZON_DAYS,
   MAX_CACHED_PROFILE_HASHES,
   type CachedExtraction,
   type DigestRecord,
@@ -327,16 +326,9 @@ export class MemoryStore implements Store {
   }
 
   readyEvents(now: Date): Promise<StoredEvent[]> {
-    const nowIso = now.toISOString();
-    const horizonIso = new Date(now.getTime() + HORIZON_DAYS * 86_400_000).toISOString();
     return Promise.resolve(
       this.events
-        .filter(({ event }) => {
-          if (event.status !== "ready") return false;
-          if (event.startsAt !== null && event.startsAt > horizonIso) return false;
-          const end = event.endsAt ?? event.startsAt;
-          return end === null || end >= nowIso;
-        })
+        .filter(({ event }) => event.status === "ready" && inWindow(event, now))
         .sort((a, b) => a.event.id - b.event.id)
         .map((row) => this.copy(row)),
     );

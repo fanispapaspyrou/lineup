@@ -1,5 +1,17 @@
 # Global scout configuration (SPEC "Ingestion"). One run serves every user: no personal profile here.
-eventTypes: [hackathon, conference, competition, meetup, workshop, fellowship, summer_school]
+eventTypes:
+  [
+    hackathon,
+    conference,
+    competition,
+    meetup,
+    workshop,
+    fellowship,
+    summer_school,
+    scholarship,
+    internship,
+    erasmus,
+  ]
 keywords:
   # Broad tech list: an event needs one of these in its title, organiser or tags (or a matching type).
   include:
@@ -46,6 +58,17 @@ keywords:
     - blockchain
     - hardware
     - IoT
+    - scholarship
+    - fellowship
+    - summer school
+    - internship
+    - erasmus
+    - grant
+    - residency
+    - accelerator
+    - υποτροφία
+    - πρακτική
+    - διαγωνισμός
   # Spam and off-topic terms.
   exclude: [crypto trading, forex, NFT, casino, betting, MLM]
 dateWindowDays: 180

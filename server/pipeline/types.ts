@@ -1,3 +1,4 @@
+import type { Stage } from "../../src/shared/profile.js";
 import type { EventType } from "./event-type.js";
 
 export type LocationTier = "online" | "local" | "country" | "abroad";
@@ -88,6 +89,11 @@ export interface EventDetails {
   expectedSize: number | null;
   /** What taking part gets you beyond prizes (interviews, accelerator, investor access, mentoring). */
   perks: string | null;
+  /** Verified age bounds parsed from eligibility, used for free pre-filtering before LLM scoring. */
+  minAge: number | null;
+  maxAge: number | null;
+  /** Exclusive target stages parsed from eligibility; empty means open to every stage. */
+  audience: Stage[];
 }
 
 export const PARTICIPATIONS = ["solo", "team", "either"] as const;
@@ -110,6 +116,9 @@ export const NO_DETAILS: EventDetails = {
   selectivity: null,
   expectedSize: null,
   perks: null,
+  minAge: null,
+  maxAge: null,
+  audience: [],
 };
 
 /**

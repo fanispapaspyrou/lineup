@@ -120,8 +120,11 @@ async function settle(
   if (event.status !== "ready") return fail("unreadable");
   const now = deps.now();
   if (!inWindow(event, now)) {
+    const nowMs = now.getTime();
+    const deadlinePassed = event.applyDeadline !== null && Date.parse(event.applyDeadline) < nowMs;
     const end = event.endsAt ?? event.startsAt;
-    return fail(end !== null && Date.parse(end) < now.getTime() ? "ended" : "too_far");
+    const ended = end !== null && Date.parse(end) < nowMs;
+    return fail(deadlinePassed || ended ? "ended" : "too_far");
   }
   // "Already in your lineup" only if it was there: added by them before, or a scouted event their
   // filters show. Linking first also makes a private link event visible to them (RLS).

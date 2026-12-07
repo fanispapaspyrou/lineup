@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { formatDay, formatEventDates, formatPlace } from "../../src/lib/format.js";
 import { cityById } from "../../src/shared/cities.js";
 import type { Profile } from "../../src/shared/profile.js";
+import { isClosingSoon } from "../scoring/match.js";
 import { candidatesFor } from "../scoring/score-user.js";
 import type {
   DigestKind,
@@ -21,7 +22,11 @@ export const MAX_DIGEST_EVENTS = 10;
 /** "Send digest now" is limited to 3/hour per user (SPEC "Failure handling"). */
 export const SEND_NOW_PER_HOUR = 3;
 
+/** Saved opportunities whose application deadline is within this many days get a digest nudge. */
+export const SAVED_DEADLINE_DAYS = 7;
+
 const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 /** The cron runs twice a day: "daily" means once per ~day, whichever run comes first. */
 const DAILY_GAP_MS = 20 * HOUR_MS;
 const WEEKLY_GAP_MS = 6 * 24 * HOUR_MS;
@@ -143,6 +148,27 @@ export function digestPicks(
   return picks.slice(0, MAX_DIGEST_EVENTS);
 }
 
+/** Saved opportunities whose application deadline closes within SAVED_DEADLINE_DAYS, soonest first. */
+export function savedDeadlineReminders(
+  events: readonly PublicEvent[],
+  statuses: ReadonlyMap<number, UserEventStatus>,
+  now: Date,
+  excludeIds: ReadonlySet<number> = new Set(),
+): PublicEvent[] {
+  return events
+    .filter(
+      (event) =>
+        statuses.get(event.id) === "saved" &&
+        !excludeIds.has(event.id) &&
+        isClosingSoon(event, now, SAVED_DEADLINE_DAYS),
+    )
+    .sort((a, b) => {
+      const aTime = a.applyDeadline ?? "9999";
+      const bTime = b.applyDeadline ?? "9999";
+      return aTime < bTime ? -1 : aTime > bTime ? 1 : a.id - b.id;
+    });
+}
+
 /** Monday in the user's own city (UTC for "Other / anywhere"), so the email lands that morning. */
 function isMondayFor(profile: Profile, now: Date): boolean {
   const timeZone = (profile.cityId === null ? undefined : cityById(profile.cityId))?.timezone;
@@ -206,12 +232,18 @@ export function renderDigest(
   picks: readonly DigestPick[],
   appUrl: string,
   unsubscribeUrl: string,
+  closingSaved: readonly PublicEvent[] = [],
 ): Omit<MailMessage, "to"> {
   const count = picks.length;
+  const savedCount = closingSaved.length;
   const subject =
-    count === 1
-      ? `1 event that fits you: ${picks[0]?.event.title ?? ""}`
-      : `${String(count)} events that fit you`;
+    count === 0 && savedCount > 0
+      ? savedCount === 1
+        ? `Deadline soon: ${closingSaved[0]?.title ?? ""}`
+        : `${String(savedCount)} saved deadlines closing soon`
+      : count === 1
+        ? `1 opportunity that fits you: ${picks[0]?.event.title ?? ""}`
+        : `${String(count)} opportunities that fit you`;
   const feedUrl = `${appUrl}/app`;
   const settingsUrl = `${appUrl}/onboarding`;
   const ink = "#15130f";
@@ -238,6 +270,35 @@ export function renderDigest(
     })
     .join("\n");
 
+  const deadlineRows =
+    savedCount === 0
+      ? ""
+      : `<tr><td style="padding:16px 4px 10px"><h2 style="margin:0;font:700 18px/1.2 ${font};color:${ink}">Closing soon from your Saved list</h2></td></tr>\n` +
+        closingSaved
+          .map((event) => {
+            const link = safeLink(event.registerUrl ?? event.canonicalUrl, feedUrl);
+            const due =
+              event.applyDeadline === null
+                ? ""
+                : `Apply by ${formatDay(event.applyDeadline, event.timezone)}`;
+            return `<tr><td style="padding:0 0 10px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${card};border:1px solid ${accent};border-radius:12px">
+<tr><td style="padding:14px 16px">
+<a href="${escapeHtml(link)}" style="font:700 16px/1.25 ${font};color:${ink};text-decoration:none">${escapeHtml(event.title)}</a>
+<p style="margin:4px 0 0;font:13px/1.4 ${font};color:${accent};font-weight:600">${escapeHtml(due)}</p>
+</td></tr></table></td></tr>`;
+          })
+          .join("\n");
+
+  const heading =
+    count === 0 && savedCount > 0
+      ? `Hi ${displayName}, ${savedCount === 1 ? "one saved opportunity closes" : `${String(savedCount)} saved opportunities close`} soon.`
+      : `Hi ${displayName}, ${count === 1 ? "one opportunity scored" : `${String(count)} opportunities scored`} 8+ for you.`;
+  const subtitle =
+    count === 0 && savedCount > 0
+      ? "Application deadlines in the next 7 days."
+      : "New since your last digest, best fit first.";
+
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:0;background:${paper}">
@@ -245,16 +306,17 @@ export function renderDigest(
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px">
 <tr><td style="background:${ink};padding:18px 20px;border-radius:0 0 12px 12px;font:800 26px/1 ${font};color:${paper}">lineup<span style="color:${accent}">.</span></td></tr>
 <tr><td style="padding:28px 4px 16px">
-<h1 style="margin:0;font:800 28px/1.1 ${font};color:${ink}">Hi ${escapeHtml(displayName)}, ${count === 1 ? "one event scored" : `${String(count)} events scored`} 8+ for you.</h1>
-<p style="margin:10px 0 0;font:15px/1.5 ${font};color:${muted}">New since your last digest, best fit first.</p>
+<h1 style="margin:0;font:800 28px/1.1 ${font};color:${ink}">${escapeHtml(heading)}</h1>
+<p style="margin:10px 0 0;font:15px/1.5 ${font};color:${muted}">${escapeHtml(subtitle)}</p>
 </td></tr>
 ${rows}
+${deadlineRows}
 <tr><td style="padding:8px 0 0"><a href="${escapeHtml(feedUrl)}" style="display:inline-block;background:${ink};color:${paper};font:600 15px/1 ${font};padding:14px 22px;border-radius:10px;text-decoration:none">Open your lineup</a></td></tr>
 <tr><td style="padding:28px 4px 0;font:12px/1.5 ${font};color:${muted}">You get this because your Lineup digest is on. <a href="${escapeHtml(settingsUrl)}" style="color:${muted}">Change how often</a> or <a href="${escapeHtml(unsubscribeUrl)}" style="color:${muted}">unsubscribe</a>.</td></tr>
 </table></td></tr></table></body></html>`;
 
   const text = [
-    `Hi ${displayName}, ${count === 1 ? "one event scored" : `${String(count)} events scored`} 8+ for you.`,
+    heading,
     "",
     ...picks.flatMap((pick) => [
       `${String(pick.score)}/10  ${pick.event.title}`,
@@ -263,6 +325,16 @@ ${rows}
       `   ${safeLink(pick.event.registerUrl ?? pick.event.canonicalUrl, feedUrl)}`,
       "",
     ]),
+    ...(savedCount === 0
+      ? []
+      : [
+          "Closing soon from your Saved list:",
+          ...closingSaved.flatMap((event) => [
+            `!  ${event.title}${event.applyDeadline === null ? "" : ` (apply by ${formatDay(event.applyDeadline, event.timezone)})`}`,
+            `   ${safeLink(event.registerUrl ?? event.canonicalUrl, feedUrl)}`,
+            "",
+          ]),
+        ]),
     `Open your lineup: ${feedUrl}`,
     `Unsubscribe: ${unsubscribeUrl}`,
   ].join("\n");
@@ -308,11 +380,25 @@ export async function sendDigest(
     store.digestsSince(userId, new Date(0)),
   ]);
   const picks = digestPicks(profile, events, statuses, scores, seenEventIds(history), now, links);
-  if (picks.length === 0) return { status: "empty" };
+  const recentCutoff = now.getTime() - SAVED_DEADLINE_DAYS * DAY_MS;
+  const recentlyReminded = seenEventIds(
+    history.filter((digest) => Date.parse(digest.sentAt) >= recentCutoff),
+  );
+  const pickIds = new Set(picks.map((pick) => pick.event.id));
+  const closingSaved = savedDeadlineReminders(
+    events,
+    statuses,
+    now,
+    new Set([...pickIds, ...recentlyReminded]),
+  );
+  if (picks.length === 0 && closingSaved.length === 0) return { status: "empty" };
   const email = options.email === undefined ? await store.userEmail(userId) : options.email;
   if (email === null || email === "") return { status: "no_email" };
 
-  const eventIds = picks.map((pick) => pick.event.id);
+  const eventIds = [
+    ...picks.map((pick) => pick.event.id),
+    ...closingSaved.map((event) => event.id),
+  ];
   const { mail } = deps;
   const ownerOnly =
     mail.mode === "owner-only" && email.toLowerCase() !== mail.ownerEmail?.toLowerCase();
@@ -325,7 +411,7 @@ export async function sendDigest(
   const unsubscribeUrl = `${appUrl}/api/unsubscribe?token=${encodeURIComponent(
     unsubscribeToken(mail.unsubscribeSecret, userId),
   )}`;
-  const message = renderDigest(profile.displayName, picks, appUrl, unsubscribeUrl);
+  const message = renderDigest(profile.displayName, picks, appUrl, unsubscribeUrl, closingSaved);
   let resendId: string | null;
   try {
     resendId = await deps.mailer.send({ ...message, to: email });
