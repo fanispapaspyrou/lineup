@@ -620,5 +620,50 @@ export function storeContract(
       expect(await store.llmCallsSince(userId, "score", later, { interactiveOnly: true })).toBe(1);
       expect(await store.llmCallsSince(userId, "extract", now)).toBe(1);
     });
+
+    it("deduplicates custom sources across watchers and lets each user remove their own", async () => {
+      const store = await open();
+      const first = await newUser();
+      const second = await newUser();
+      const url = `https://example.test/announcements/${tag}`;
+      const created = await store.upsertCustomSource(
+        {
+          canonicalUrl: url,
+          fetchUrl: `https://www.example.test/announcements/${tag}/`,
+          kind: "page",
+          title: "AUEB Announcements",
+          contentHash: "hash-a",
+          seenUrls: ["https://example.test/a"],
+          lastCheckedAt: now,
+        },
+        now,
+      );
+      expect(await store.customSourceByUrl(url)).toMatchObject({
+        id: created.id,
+        fetchUrl: `https://www.example.test/announcements/${tag}/`,
+        title: "AUEB Announcements",
+      });
+      expect(await store.addUserSource(first.userId, created.id, now)).toBe("added");
+      expect(await store.addUserSource(first.userId, created.id, now)).toBe("exists");
+      expect(await store.addUserSource(second.userId, created.id, later)).toBe("added");
+
+      const firstWatched = await store.forUser(first.userId, first.accessToken).watchedSources();
+      expect(firstWatched.map((s) => s.id)).toEqual([created.id]);
+      expect((await store.userIdsWatchingSource(created.id)).sort()).toEqual(
+        [first.userId, second.userId].sort(),
+      );
+      expect((await store.activeCustomSources()).map((s) => s.id)).toContain(created.id);
+
+      // Removing for first user leaves second user watching; removing both stops polling it.
+      expect(
+        await store.forUser(first.userId, first.accessToken).removeUserSource(created.id),
+      ).toBe(true);
+      expect(await store.forUser(first.userId, first.accessToken).watchedSources()).toEqual([]);
+      expect(await store.userIdsWatchingSource(created.id)).toEqual([second.userId]);
+      expect(
+        await store.forUser(second.userId, second.accessToken).removeUserSource(created.id),
+      ).toBe(true);
+      expect((await store.activeCustomSources()).map((s) => s.id)).not.toContain(created.id);
+    });
   });
 }

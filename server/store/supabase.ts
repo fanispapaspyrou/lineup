@@ -25,6 +25,9 @@ import {
   HORIZON_DAYS,
   MAX_CACHED_PROFILE_HASHES,
   type CachedExtraction,
+  type CustomSource,
+  type CustomSourceInput,
+  type CustomSourceScanUpdate,
   type DigestRecord,
   type Goer,
   type InsertOptions,
@@ -38,12 +41,14 @@ import {
   type UserEventStatus,
   type UserScore,
   type UserStore,
+  type WatchedSource,
 } from "./store.js";
 
 type Client = SupabaseClient<Database>;
 type EventRow = Database["public"]["Tables"]["events"]["Row"];
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 type ScoreRow = Database["public"]["Tables"]["user_event_scores"]["Row"];
+type CustomSourceRow = Database["public"]["Tables"]["custom_sources"]["Row"];
 
 /** The events columns granted to signed-in users (migration 20261205150000). */
 const PUBLIC_EVENT_COLUMNS =
@@ -191,6 +196,22 @@ function toProfile(row: ProfileRow): Profile | null {
 const scoreModelSchema = z.enum(["haiku", "heuristic"]);
 const digestKindSchema = z.enum(["scheduled", "manual"]);
 const digestStatusSchema = z.enum(["sent", "logged", "failed"]);
+const customSourceKindSchema = z.enum(["rss", "ics", "luma", "page"]);
+
+function toCustomSource(row: CustomSourceRow): CustomSource {
+  return {
+    id: row.id,
+    canonicalUrl: row.canonical_url,
+    fetchUrl: row.fetch_url,
+    kind: customSourceKindSchema.parse(row.kind),
+    title: row.title,
+    contentHash: row.content_hash,
+    seenUrls: row.seen_urls,
+    lastCheckedAt: iso(row.last_checked_at),
+    consecutiveFailures: row.consecutive_failures,
+    pausedAt: iso(row.paused_at),
+  };
+}
 const userStatusSchema = z.enum(["saved", "going", "dismissed", "hidden"]);
 const scorePartsSchema = z.object({
   fit: z.number().int().min(0).max(3),
@@ -694,20 +715,35 @@ export class SupabaseStore implements Store {
     );
   }
 
-  async addUserLink(userId: string, eventId: number, now: Date): Promise<void> {
+  async addUserLink(
+    userId: string,
+    eventId: number,
+    now: Date,
+    options: { viaSource?: boolean } = {},
+  ): Promise<void> {
+    const viaSource = options.viaSource === true;
     check(
       "add user link",
-      await this.db
-        .from("user_links")
-        .upsert(
-          { user_id: userId, event_id: eventId, added_at: now.toISOString() },
-          { onConflict: "user_id,event_id", ignoreDuplicates: true },
-        ),
+      await this.db.from("user_links").upsert(
+        {
+          user_id: userId,
+          event_id: eventId,
+          added_at: now.toISOString(),
+          via_source: viaSource,
+        },
+        viaSource
+          ? { onConflict: "user_id,event_id", ignoreDuplicates: true }
+          : { onConflict: "user_id,event_id" },
+      ),
     );
   }
 
   linkEventIdsFor(userId: string): Promise<Set<number>> {
-    return readLinks(this.db, userId);
+    return readLinks(this.db, userId, false);
+  }
+
+  sourceEventIdsFor(userId: string): Promise<Set<number>> {
+    return readLinks(this.db, userId, true);
   }
 
   async userEmail(userId: string): Promise<string | null> {
@@ -789,12 +825,127 @@ export class SupabaseStore implements Store {
     check("count llm calls", result);
     return result.count ?? 0;
   }
+
+  async customSourceByUrl(canonicalUrl: string): Promise<CustomSource | null> {
+    const row = check(
+      "custom source by url",
+      await this.db
+        .from("custom_sources")
+        .select("*")
+        .eq("canonical_url", canonicalUrl)
+        .maybeSingle(),
+    );
+    return row === null ? null : toCustomSource(row);
+  }
+
+  async upsertCustomSource(input: CustomSourceInput, now: Date): Promise<CustomSource> {
+    const at = now.toISOString();
+    const row = checkData(
+      "upsert custom source",
+      await this.db
+        .from("custom_sources")
+        .upsert(
+          {
+            canonical_url: input.canonicalUrl,
+            fetch_url: input.fetchUrl,
+            kind: input.kind,
+            title: input.title,
+            content_hash: input.contentHash,
+            seen_urls: input.seenUrls,
+            last_checked_at: input.lastCheckedAt.toISOString(),
+            consecutive_failures: 0,
+            paused_at: null,
+            updated_at: at,
+          },
+          { onConflict: "canonical_url" },
+        )
+        .select("*")
+        .single(),
+    );
+    return toCustomSource(row);
+  }
+
+  async addUserSource(
+    userId: string,
+    sourceId: number,
+    now: Date,
+  ): Promise<"added" | "exists" | "limit_reached"> {
+    const result = await this.db
+      .from("user_sources")
+      .upsert(
+        { user_id: userId, source_id: sourceId, added_at: now.toISOString() },
+        { onConflict: "user_id,source_id", ignoreDuplicates: true },
+      )
+      .select("source_id");
+    if (result.error !== null) {
+      if (
+        result.error.code === "P0001" &&
+        result.error.message.includes("max_user_sources_reached")
+      ) {
+        return "limit_reached";
+      }
+      throw new Error(`add user source: ${result.error.message}`);
+    }
+    return result.data.length > 0 ? "added" : "exists";
+  }
+
+  async activeCustomSources(): Promise<CustomSource[]> {
+    const links = checkData(
+      "watched source ids",
+      await this.db.from("user_sources").select("source_id"),
+    );
+    const ids = [...new Set(links.map((row) => row.source_id))];
+    if (ids.length === 0) return [];
+    const rows = checkData(
+      "active custom sources",
+      await this.db
+        .from("custom_sources")
+        .select("*")
+        .in("id", ids)
+        .is("paused_at", null)
+        .order("id"),
+    );
+    return rows.map(toCustomSource);
+  }
+
+  async userIdsWatchingSource(sourceId: number): Promise<string[]> {
+    const rows = checkData(
+      "users watching source",
+      await this.db.from("user_sources").select("user_id").eq("source_id", sourceId),
+    );
+    return rows.map((row) => row.user_id);
+  }
+
+  async updateCustomSourceScan(
+    sourceId: number,
+    update: CustomSourceScanUpdate,
+    now: Date,
+  ): Promise<void> {
+    check(
+      "update custom source scan",
+      await this.db
+        .from("custom_sources")
+        .update({
+          content_hash: update.contentHash,
+          seen_urls: update.seenUrls,
+          last_checked_at: update.lastCheckedAt.toISOString(),
+          consecutive_failures: update.consecutiveFailures,
+          paused_at: update.pausedAt === null ? null : update.pausedAt.toISOString(),
+          updated_at: now.toISOString(),
+        })
+        .eq("id", sourceId),
+    );
+  }
 }
 
-async function readLinks(db: Client, userId: string): Promise<Set<number>> {
+async function readLinks(db: Client, userId: string, viaSource: boolean): Promise<Set<number>> {
   const rows = checkData(
     "user links",
-    await db.from("user_links").select("event_id").eq("user_id", userId),
+    await db
+      .from("user_links")
+      .select("event_id")
+      .eq("user_id", userId)
+      .eq("via_source", viaSource),
   );
   return new Set(rows.map((row) => row.event_id));
 }
@@ -958,6 +1109,56 @@ class SupabaseUserStore implements UserStore {
   }
 
   linkEventIds(): Promise<Set<number>> {
-    return readLinks(this.db, this.userId);
+    return readLinks(this.db, this.userId, false);
+  }
+
+  sourceEventIds(): Promise<Set<number>> {
+    return readLinks(this.db, this.userId, true);
+  }
+
+  async watchedSources(): Promise<WatchedSource[]> {
+    const links = checkData(
+      "read user sources",
+      await this.db
+        .from("user_sources")
+        .select("source_id, added_at")
+        .eq("user_id", this.userId)
+        .order("added_at", { ascending: false }),
+    );
+    if (links.length === 0) return [];
+    const ids = links.map((link) => link.source_id);
+    const sources = checkData(
+      "read watched custom sources",
+      await this.db.from("custom_sources").select("*").in("id", ids),
+    );
+    const byId = new Map(sources.map((row) => [row.id, toCustomSource(row)]));
+    const out: WatchedSource[] = [];
+    for (const link of links) {
+      const source = byId.get(link.source_id);
+      if (source === undefined) continue;
+      out.push({
+        id: source.id,
+        url: source.fetchUrl,
+        kind: source.kind,
+        title: source.title,
+        lastCheckedAt: source.lastCheckedAt,
+        pausedAt: source.pausedAt,
+        addedAt: new Date(link.added_at).toISOString(),
+      });
+    }
+    return out;
+  }
+
+  async removeUserSource(sourceId: number): Promise<boolean> {
+    const rows = checkData(
+      "remove user source",
+      await this.db
+        .from("user_sources")
+        .delete()
+        .eq("user_id", this.userId)
+        .eq("source_id", sourceId)
+        .select("source_id"),
+    );
+    return rows.length > 0;
   }
 }

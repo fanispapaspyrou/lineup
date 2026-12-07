@@ -1,0 +1,13 @@
+{
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 380,
+    "output_tokens": 58
+  },
+  "output": {
+    "is_source": false,
+    "kind": "single_event",
+    "title": "Robotics Summit Athens 2027",
+    "reason": "Describes one specific conference rather than a recurring feed or listing."
+  }
+}

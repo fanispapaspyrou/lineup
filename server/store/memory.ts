@@ -10,6 +10,9 @@ import type { DigestFrequency, Profile, ProfileInput } from "../../src/shared/pr
 import {
   MAX_CACHED_PROFILE_HASHES,
   type CachedExtraction,
+  type CustomSource,
+  type CustomSourceInput,
+  type CustomSourceScanUpdate,
   type DigestRecord,
   type Goer,
   type InsertOptions,
@@ -22,6 +25,7 @@ import {
   type UserEventStatus,
   type UserScore,
   type UserStore,
+  type WatchedSource,
 } from "./store.js";
 
 interface EventRow {
@@ -392,17 +396,36 @@ export class MemoryStore implements Store {
     return goers;
   }
 
-  private readonly links = new Map<string, Set<number>>();
+  /** userId -> Map<eventId, viaSource> (false = explicitly pasted, true = via watched source). */
+  private readonly links = new Map<string, Map<number, boolean>>();
 
-  addUserLink(userId: string, eventId: number): Promise<void> {
-    const mine = this.links.get(userId) ?? new Set<number>();
-    mine.add(eventId);
+  addUserLink(
+    userId: string,
+    eventId: number,
+    _now?: Date,
+    options: { viaSource?: boolean } = {},
+  ): Promise<void> {
+    const mine = this.links.get(userId) ?? new Map<number, boolean>();
+    const viaSource = options.viaSource === true;
+    if (!viaSource || !mine.has(eventId)) mine.set(eventId, viaSource);
     this.links.set(userId, mine);
     return Promise.resolve();
   }
 
   linkEventIdsFor(userId: string): Promise<Set<number>> {
-    return Promise.resolve(new Set(this.links.get(userId)));
+    const out = new Set<number>();
+    for (const [id, viaSource] of this.links.get(userId) ?? []) {
+      if (!viaSource) out.add(id);
+    }
+    return Promise.resolve(out);
+  }
+
+  sourceEventIdsFor(userId: string): Promise<Set<number>> {
+    const out = new Set<number>();
+    for (const [id, viaSource] of this.links.get(userId) ?? []) {
+      if (viaSource) out.add(id);
+    }
+    return Promise.resolve(out);
   }
 
   saveScores(userId: string, scores: readonly UserScore[]): Promise<void> {
@@ -438,6 +461,10 @@ export class MemoryStore implements Store {
 
   private readonly emails = new Map<string, string>();
   private readonly digests = new Map<string, DigestRecord[]>();
+  private readonly customSources: CustomSource[] = [];
+  /** userId -> Map<sourceId, addedAtIso> */
+  private readonly userSources = new Map<string, Map<number, string>>();
+  private nextCustomSourceId = 1;
 
   /** Replay auth registers each sign-up's email here (Supabase reads it from auth.users). */
   setUserEmail(userId: string, email: string): void {
@@ -487,6 +514,114 @@ export class MemoryStore implements Store {
           (options.interactiveOnly !== true || call.runId === null),
       ).length,
     );
+  }
+
+  customSourceByUrl(canonicalUrl: string): Promise<CustomSource | null> {
+    const found = this.customSources.find((source) => source.canonicalUrl === canonicalUrl);
+    return Promise.resolve(found === undefined ? null : structuredClone(found));
+  }
+
+  upsertCustomSource(input: CustomSourceInput): Promise<CustomSource> {
+    const existing = this.customSources.find(
+      (source) => source.canonicalUrl === input.canonicalUrl,
+    );
+    if (existing !== undefined) {
+      existing.fetchUrl = input.fetchUrl;
+      existing.kind = input.kind;
+      existing.title = input.title;
+      existing.contentHash = input.contentHash;
+      existing.seenUrls = [...input.seenUrls];
+      existing.lastCheckedAt = input.lastCheckedAt.toISOString();
+      existing.consecutiveFailures = 0;
+      existing.pausedAt = null;
+      return Promise.resolve(structuredClone(existing));
+    }
+    const created: CustomSource = {
+      id: this.nextCustomSourceId++,
+      canonicalUrl: input.canonicalUrl,
+      fetchUrl: input.fetchUrl,
+      kind: input.kind,
+      title: input.title,
+      contentHash: input.contentHash,
+      seenUrls: [...input.seenUrls],
+      lastCheckedAt: input.lastCheckedAt.toISOString(),
+      consecutiveFailures: 0,
+      pausedAt: null,
+    };
+    this.customSources.push(created);
+    return Promise.resolve(structuredClone(created));
+  }
+
+  addUserSource(
+    userId: string,
+    sourceId: number,
+    now: Date,
+    maxSources = 3,
+  ): Promise<"added" | "exists" | "limit_reached"> {
+    const mine = this.userSources.get(userId) ?? new Map<number, string>();
+    if (mine.has(sourceId)) return Promise.resolve("exists");
+    if (mine.size >= maxSources) return Promise.resolve("limit_reached");
+    mine.set(sourceId, now.toISOString());
+    this.userSources.set(userId, mine);
+    return Promise.resolve("added");
+  }
+
+  watchedSourcesFor(userId: string): WatchedSource[] {
+    const mine = this.userSources.get(userId);
+    if (mine === undefined) return [];
+    const out: WatchedSource[] = [];
+    for (const [sourceId, addedAt] of mine) {
+      const source = this.customSources.find((item) => item.id === sourceId);
+      if (source === undefined) continue;
+      out.push({
+        id: source.id,
+        url: source.fetchUrl,
+        kind: source.kind,
+        title: source.title,
+        lastCheckedAt: source.lastCheckedAt,
+        pausedAt: source.pausedAt,
+        addedAt,
+      });
+    }
+    return out.sort((a, b) =>
+      a.addedAt > b.addedAt ? -1 : a.addedAt < b.addedAt ? 1 : b.id - a.id,
+    );
+  }
+
+  removeUserSourceFor(userId: string, sourceId: number): boolean {
+    return this.userSources.get(userId)?.delete(sourceId) ?? false;
+  }
+
+  activeCustomSources(): Promise<CustomSource[]> {
+    const watched = new Set<number>();
+    for (const mine of this.userSources.values()) {
+      for (const id of mine.keys()) watched.add(id);
+    }
+    return Promise.resolve(
+      this.customSources
+        .filter((source) => watched.has(source.id) && source.pausedAt === null)
+        .map((source) => structuredClone(source)),
+    );
+  }
+
+  userIdsWatchingSource(sourceId: number): Promise<string[]> {
+    const ids: string[] = [];
+    for (const [userId, mine] of this.userSources) {
+      if (mine.has(sourceId)) ids.push(userId);
+    }
+    return Promise.resolve(ids);
+  }
+
+  updateCustomSourceScan(sourceId: number, update: CustomSourceScanUpdate): Promise<void> {
+    const source = this.customSources.find((item) => item.id === sourceId);
+    if (source !== undefined) {
+      source.contentHash = update.contentHash;
+      source.seenUrls = [...update.seenUrls];
+      source.lastCheckedAt = update.lastCheckedAt.toISOString();
+      source.consecutiveFailures = update.consecutiveFailures;
+      source.pausedAt = update.pausedAt === null ? null : update.pausedAt.toISOString();
+    }
+    return Promise.resolve();
   }
 }
 
@@ -549,5 +684,17 @@ class MemoryUserStore implements UserStore {
 
   linkEventIds(): Promise<Set<number>> {
     return this.store.linkEventIdsFor(this.userId);
+  }
+
+  sourceEventIds(): Promise<Set<number>> {
+    return this.store.sourceEventIdsFor(this.userId);
+  }
+
+  watchedSources(): Promise<WatchedSource[]> {
+    return Promise.resolve(this.store.watchedSourcesFor(this.userId));
+  }
+
+  removeUserSource(sourceId: number): Promise<boolean> {
+    return Promise.resolve(this.store.removeUserSourceFor(this.userId, sourceId));
   }
 }

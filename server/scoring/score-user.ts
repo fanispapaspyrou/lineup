@@ -105,17 +105,20 @@ export function candidatesFor(
   events: readonly PublicEvent[],
   statuses: ReadonlyMap<number, string>,
   now: Date,
-  /** Events the user added by link: the only link-origin events they see, shown even where the
-   * format and travel filters would hide them. */
+  /** Events the user explicitly pasted by link: bypass format/travel filters and show "Added by you". */
   addedByMe: ReadonlySet<number> = new Set(),
+  /** Private events discovered via the user's watched sources: visible only to watchers, filtered normally. */
+  fromWatchedSources: ReadonlySet<number> = new Set(),
 ): Candidate[] {
   const candidates: Candidate[] = [];
   for (const event of events) {
     const tier = tierFor(event, profile.cityId);
     const rawStatus = statuses.get(event.id);
     const status = rawStatus === "dismissed" || rawStatus === "hidden" ? rawStatus : undefined;
-    // A pasted page is the adder's alone: never shown to (or scored for) anyone else.
-    if (event.origin === "link" && !addedByMe.has(event.id)) continue;
+    // A private link/custom-source event is visible only to users linked to it.
+    if (event.origin === "link" && !addedByMe.has(event.id) && !fromWatchedSources.has(event.id)) {
+      continue;
+    }
     const visible = addedByMe.has(event.id)
       ? status === undefined && event.status === "ready" && inWindow(event, now)
       : isCandidate(event, profile, tier, status, now);
@@ -173,11 +176,12 @@ async function scoreUserOnce(
   const profile = await store.getProfile(userId);
   if (profile === null) return { status: "not_onboarded", llmScored: 0, heuristic: 0, notes: [] };
 
-  const [events, statuses, existing, links] = await Promise.all([
+  const [events, statuses, existing, links, sourceLinks] = await Promise.all([
     store.readyEvents(now),
     store.statusesFor(userId),
     store.scoresFor(userId),
     store.linkEventIdsFor(userId),
+    store.sourceEventIdsFor(userId),
   ]);
   const fresh = new Set(
     existing
@@ -185,7 +189,7 @@ async function scoreUserOnce(
       .map((score) => score.eventId),
   );
   // Only the top `limit`: a weak event the LLM keeps dropping must not pull in deeper ones.
-  const todo = candidatesFor(profile, events, statuses, now, links)
+  const todo = candidatesFor(profile, events, statuses, now, links, sourceLinks)
     .slice(0, limit)
     .filter((candidate) => !fresh.has(candidate.event.id));
   if (todo.length === 0) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };

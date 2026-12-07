@@ -5,9 +5,14 @@ import type {
   StoredEvent,
 } from "../pipeline/types.js";
 import type { DigestFrequency, Profile, ProfileInput } from "../../src/shared/profile.js";
-import type { ScoreParts, UserEventStatus } from "../../src/shared/api.js";
+import type {
+  CustomSourceKind,
+  ScoreParts,
+  UserEventStatus,
+  WatchedSource,
+} from "../../src/shared/api.js";
 
-export type { ScoreParts, UserEventStatus };
+export type { CustomSourceKind, ScoreParts, UserEventStatus, WatchedSource };
 
 /** A source adapter's failure streak after this run. */
 export interface SourceHealth {
@@ -35,7 +40,40 @@ export interface CachedExtraction {
   costUsd: number;
 }
 
-export type LlmPurpose = "extract" | "escalate" | "score";
+export type LlmPurpose = "extract" | "escalate" | "score" | "source_check";
+
+/** A globally deduplicated user-watched source (RSS, ICS, Luma calendar, or announcements page). */
+export interface CustomSource {
+  id: number;
+  canonicalUrl: string;
+  /** Exact URL to fetch and resolve relative links against (keeps www. and trailing slashes). */
+  fetchUrl: string;
+  kind: CustomSourceKind;
+  title: string;
+  contentHash: string | null;
+  seenUrls: string[];
+  lastCheckedAt: string | null;
+  consecutiveFailures: number;
+  pausedAt: string | null;
+}
+
+export interface CustomSourceInput {
+  canonicalUrl: string;
+  fetchUrl: string;
+  kind: CustomSourceKind;
+  title: string;
+  contentHash: string | null;
+  seenUrls: string[];
+  lastCheckedAt: Date;
+}
+
+export interface CustomSourceScanUpdate {
+  contentHash: string | null;
+  seenUrls: string[];
+  lastCheckedAt: Date;
+  consecutiveFailures: number;
+  pausedAt: Date | null;
+}
 
 export interface LlmCallRecord {
   /** Null for calls outside a scout run (scoring from the API, add-by-link). */
@@ -129,8 +167,14 @@ export interface UserStore {
   goingCounts(eventIds: readonly number[]): Promise<Map<number, number>>;
   /** Opted-in goers of a ready event, earliest first. */
   goers(eventId: number): Promise<Goer[]>;
-  /** Ids of events this user added by link ("Added by you"); only they see link-origin events. */
+  /** Ids of events this user explicitly pasted by link ("Added by you"). */
   linkEventIds(): Promise<Set<number>>;
+  /** Ids of private events surfaced via this user's watched sources (filtered normally, not "Added by you"). */
+  sourceEventIds(): Promise<Set<number>>;
+  /** Sources this user is watching on /sources (newest added first). */
+  watchedSources(): Promise<WatchedSource[]>;
+  /** Stops watching one custom source; true when the link existed and was removed. */
+  removeUserSource(sourceId: number): Promise<boolean>;
 }
 
 /**
@@ -223,10 +267,17 @@ export interface Store {
     since: Date,
     options?: { interactiveOnly?: boolean },
   ): Promise<number>;
-  /** Records that the user added this event by link (idempotent). */
-  addUserLink(userId: string, eventId: number, now: Date): Promise<void>;
-  /** Ids of events the user added by link (service role: scoring). */
+  /** Records that the user added this event by link (or via a watched source when `viaSource: true`). */
+  addUserLink(
+    userId: string,
+    eventId: number,
+    now: Date,
+    options?: { viaSource?: boolean },
+  ): Promise<void>;
+  /** Ids of events the user explicitly pasted by link (service role: scoring). */
   linkEventIdsFor(userId: string): Promise<Set<number>>;
+  /** Ids of private events linked via the user's watched sources (service role: scoring). */
+  sourceEventIdsFor(userId: string): Promise<Set<number>>;
 
   // Digests (service role: cron, Send now, unsubscribe).
   /** The user's sign-in email, or null for an unknown user or one without an email. */
@@ -236,4 +287,22 @@ export interface Store {
   recordDigest(userId: string, digest: Omit<DigestRecord, "sentAt">, now: Date): Promise<void>;
   /** Unsubscribe: sets digest frequency without touching anything else (no rescoring). */
   setDigestFrequency(userId: string, frequency: DigestFrequency): Promise<void>;
+
+  // Personal watched sources (globally deduplicated across watchers).
+  customSourceByUrl(canonicalUrl: string): Promise<CustomSource | null>;
+  upsertCustomSource(input: CustomSourceInput, now: Date): Promise<CustomSource>;
+  addUserSource(
+    userId: string,
+    sourceId: number,
+    now: Date,
+    maxSources?: number,
+  ): Promise<"added" | "exists" | "limit_reached">;
+  /** Active (unpaused) custom sources with at least one watching user. */
+  activeCustomSources(): Promise<CustomSource[]>;
+  userIdsWatchingSource(sourceId: number): Promise<string[]>;
+  updateCustomSourceScan(
+    sourceId: number,
+    update: CustomSourceScanUpdate,
+    now: Date,
+  ): Promise<void>;
 }

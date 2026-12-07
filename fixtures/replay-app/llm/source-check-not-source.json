@@ -1,0 +1,13 @@
+{
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 310,
+    "output_tokens": 55
+  },
+  "output": {
+    "is_source": false,
+    "kind": "other",
+    "title": null,
+    "reason": "Static informational article, not an events or announcements listing."
+  }
+}

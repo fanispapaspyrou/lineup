@@ -39,6 +39,52 @@ export type Database = {
   }
   public: {
     Tables: {
+      custom_sources: {
+        Row: {
+          canonical_url: string
+          consecutive_failures: number
+          content_hash: string | null
+          created_at: string
+          fetch_url: string
+          id: number
+          kind: string
+          last_checked_at: string | null
+          paused_at: string | null
+          seen_urls: string[]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          canonical_url: string
+          consecutive_failures?: number
+          content_hash?: string | null
+          created_at?: string
+          fetch_url: string
+          id?: never
+          kind: string
+          last_checked_at?: string | null
+          paused_at?: string | null
+          seen_urls?: string[]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          canonical_url?: string
+          consecutive_failures?: number
+          content_hash?: string | null
+          created_at?: string
+          fetch_url?: string
+          id?: never
+          kind?: string
+          last_checked_at?: string | null
+          paused_at?: string | null
+          seen_urls?: string[]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       digests: {
         Row: {
           event_ids: number[]
@@ -510,17 +556,20 @@ export type Database = {
           added_at: string
           event_id: number
           user_id: string
+          via_source: boolean
         }
         ComputedFields: never
         Insert: {
           added_at?: string
           event_id: number
           user_id: string
+          via_source?: boolean
         }
         Update: {
           added_at?: string
           event_id?: number
           user_id?: string
+          via_source?: boolean
         }
         Relationships: [
           {
@@ -528,6 +577,33 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_sources: {
+        Row: {
+          added_at: string
+          source_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          source_id: number
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          source_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_sources_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "custom_sources"
             referencedColumns: ["id"]
           },
         ]

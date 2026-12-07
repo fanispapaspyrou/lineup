@@ -1,7 +1,9 @@
 import {
+  deleteSource,
   getFeed,
   getEventGoers,
   getMe,
+  getSources,
   httpErrorResponse,
   json,
   postClearDismissed,
@@ -9,6 +11,7 @@ import {
   postDigestSendNow,
   postEventStatus,
   postScore,
+  postSource,
   putMe,
   replayAuth,
   replayLlmCalls,
@@ -94,6 +97,11 @@ route("POST", "/events/from-url", async (request, ctx) =>
 );
 route("GET", "/events/:id/goers", async (request, ctx, params) =>
   getEventGoers(request, await ctx.services(), params.id ?? ""),
+);
+route("GET", "/sources", async (request, ctx) => getSources(request, await ctx.services()));
+route("POST", "/sources", async (request, ctx) => postSource(request, await ctx.services()));
+route("DELETE", "/sources/:id", async (request, ctx, params) =>
+  deleteSource(request, await ctx.services(), params.id ?? ""),
 );
 route("POST", "/digest/send-now", async (request, ctx) =>
   postDigestSendNow(request, await ctx.services()),

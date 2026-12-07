@@ -5,6 +5,7 @@ import { AuthPage } from "./pages/AuthPage.tsx";
 import { Landing } from "./pages/Landing.tsx";
 import { Onboarding } from "./pages/Onboarding.tsx";
 import { Privacy } from "./pages/Privacy.tsx";
+import { Sources } from "./pages/Sources.tsx";
 
 /** A new page starts at its top (the long onboarding form would otherwise open the feed mid-way).
  * Keyed on the path only, so changing feed filters keeps the scroll position. */
@@ -26,6 +27,7 @@ export function App() {
         <Route path="/signin" element={<AuthPage mode="signin" />} />
         <Route path="/onboarding" element={<Onboarding />} />
         <Route path="/app" element={<AppHome />} />
+        <Route path="/sources" element={<Sources />} />
         <Route path="/privacy" element={<Privacy />} />
       </Routes>
     </>

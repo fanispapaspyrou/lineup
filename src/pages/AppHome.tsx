@@ -540,6 +540,9 @@ export function AppHome() {
     <div className="min-h-dvh">
       <Masthead to="/app">
         <InstallApp className={mastLinkClass} />
+        <Link to="/sources" className={mastLinkClass}>
+          Sources
+        </Link>
         <Link to="/onboarding" className={mastLinkClass}>
           Profile
         </Link>

@@ -183,6 +183,65 @@ describe("runPipeline (replay)", () => {
     // Restored to ready after the failed re-extraction fetch so it never disappears from feeds.
     expect((await deps.store.getEvent(uniqueId))?.status).toBe("ready");
   });
+
+  it("skips weekly sources in live mode until 6 days have passed", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    let fetchCount = 0;
+    const weeklyConfig = {
+      ...deps.config,
+      sources: [
+        {
+          kind: "rss" as const,
+          name: "Weekly Opps",
+          url: "https://opps.example.test/feed.xml",
+          cadence: "weekly" as const,
+        },
+      ],
+    };
+    const rssXml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Opps</title></channel></rss>`;
+    const countingHttp = {
+      getJson: () => Promise.reject(new Error("unused")),
+      getText: () => {
+        fetchCount++;
+        return Promise.resolve(rssXml);
+      },
+    };
+    const day0 = new Date("2026-12-01T08:00:00.000Z");
+    const day2 = new Date("2026-12-03T08:00:00.000Z");
+    const day7 = new Date("2026-12-08T08:00:00.000Z");
+
+    await runPipeline({
+      ...deps,
+      config: weeklyConfig,
+      sourceHttp: countingHttp,
+      http: countingHttp,
+      mode: "live",
+      now: () => day0,
+    });
+    expect(fetchCount).toBe(1);
+
+    // 2 days later -> skipped!
+    await runPipeline({
+      ...deps,
+      config: weeklyConfig,
+      sourceHttp: countingHttp,
+      http: countingHttp,
+      mode: "live",
+      now: () => day2,
+    });
+    expect(fetchCount).toBe(1);
+
+    // 7 days later -> fetched again!
+    await runPipeline({
+      ...deps,
+      config: weeklyConfig,
+      sourceHttp: countingHttp,
+      http: countingHttp,
+      mode: "live",
+      now: () => day7,
+    });
+    expect(fetchCount).toBe(2);
+  });
 });
 
 describe("monthlyBudgetFromEnv", () => {

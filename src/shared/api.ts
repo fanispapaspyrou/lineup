@@ -152,6 +152,39 @@ export type AddLinkLine =
 
 export interface ApiError {
   error: string;
+  message?: string;
   /** Field-level messages for form errors. */
   fields?: Record<string, string>;
+}
+
+export type CustomSourceKind = "rss" | "ics" | "luma" | "page";
+
+export interface WatchedSource {
+  id: number;
+  url: string;
+  kind: CustomSourceKind;
+  title: string;
+  lastCheckedAt: string | null;
+  pausedAt: string | null;
+  addedAt: string;
+}
+
+export interface GlobalSourceSummary {
+  name: string;
+  kind: string;
+  cadence: "daily" | "weekly";
+}
+
+export interface SourcesResponse {
+  watched: WatchedSource[];
+  limit: number;
+  globalSources: GlobalSourceSummary[];
+}
+
+export type AddSourceResponse =
+  | { ok: true; source: WatchedSource; already: boolean }
+  | { ok: false; error: string; message: string; retryable?: boolean };
+
+export interface RemoveSourceResponse {
+  removed: boolean;
 }

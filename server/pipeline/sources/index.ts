@@ -3,6 +3,7 @@ import type { ScoutConfig, SourceConfig } from "../config.js";
 import type { Renderer } from "../firecrawl.js";
 import type { Http } from "../http.js";
 import { DevpostSource } from "./devpost.js";
+import { GithubListSource } from "./github-list.js";
 import { HackTrackSource } from "./hacktrack.js";
 import { IcsSource } from "./ics.js";
 import { LumaNearbySource } from "./luma-nearby.js";
@@ -38,6 +39,16 @@ function defaultCity(): City {
   return city;
 }
 
+/** Attaches a configured cadence ("daily" | "weekly") to a source adapter. */
+function withCadence(inner: Source, cadence: "daily" | "weekly"): Source {
+  if (cadence === "daily") return inner;
+  return {
+    name: inner.name,
+    cadence,
+    fetch: () => inner.fetch(),
+  };
+}
+
 /**
  * Builds the adapters for one run. `luma-nearby` becomes one adapter per active city (cities with
  * ≥ 1 onboarded user, plus Athens always); feeds with a `city` are tied to it.
@@ -57,12 +68,15 @@ export function buildSources(
   return config.sources.flatMap((source: SourceConfig): Source[] => {
     const zone = "city" in source && source.city !== undefined ? cityById(source.city) : undefined;
     const scoped = (inner: Source): Source =>
-      zone === undefined ? inner : new CityScopedSource(inner, zone.id);
+      withCadence(
+        zone === undefined ? inner : new CityScopedSource(inner, zone.id),
+        source.cadence,
+      );
     switch (source.kind) {
       case "devpost":
-        return [new DevpostSource(http)];
+        return [withCadence(new DevpostSource(http), source.cadence)];
       case "mlh":
-        return [new MlhSource(http, now)];
+        return [withCadence(new MlhSource(http, now), source.cadence)];
       case "luma":
         return [scoped(new LumaSource(http, source, zone?.timezone ?? "UTC"))];
       case "rss":
@@ -70,8 +84,8 @@ export function buildSources(
       case "ics":
         return [scoped(new IcsSource(http, source, zone?.timezone ?? "UTC"))];
       case "luma-nearby":
-        return cities.map(
-          (city) =>
+        return cities.map((city) =>
+          withCadence(
             new CityScopedSource(
               new LumaNearbySource(
                 http,
@@ -80,11 +94,15 @@ export function buildSources(
               ),
               city.id,
             ),
+            source.cadence,
+          ),
         );
       case "hacktrack":
-        return [new HackTrackSource(http, home)];
+        return [withCadence(new HackTrackSource(http, home), source.cadence)];
       case "page":
         return [scoped(new PageSource(http, source, renderer))];
+      case "github-list":
+        return [scoped(new GithubListSource(http, source))];
     }
   });
 }

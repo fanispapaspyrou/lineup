@@ -33,6 +33,7 @@ export function InstallApp({ className }: { className: string }) {
     <>
       <button
         type="button"
+        aria-label="Install app"
         className={className}
         onClick={() => {
           if (mode === "native")
@@ -42,7 +43,7 @@ export function InstallApp({ className }: { className: string }) {
           else dialog.current?.showModal();
         }}
       >
-        Install app
+        Install<span className="max-sm:hidden"> app</span>
       </button>
       {mode === "ios" && (
         <dialog

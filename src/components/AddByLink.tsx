@@ -1,4 +1,5 @@
 import { useId, useState, type SyntheticEvent } from "react";
+import { Link } from "react-router";
 import { apiStream } from "../lib/api.ts";
 import type { AddLinkLine, AddLinkStage } from "../shared/api.ts";
 import { LinkIcon } from "./icons.tsx";
@@ -13,7 +14,7 @@ const STAGES: { stage: AddLinkStage; label: string }[] = [
 type State =
   | { kind: "idle" }
   | { kind: "working"; stage: AddLinkStage | null }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; errorCode?: string };
 
 export interface AddByLinkProps {
   /** The event is in Lineup and scored for this user; `already`: it was there before. */
@@ -57,7 +58,7 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
       setState({ kind: "idle" });
       onAdded(final.eventId, final.already);
     } else {
-      setState({ kind: "error", message: final.message });
+      setState({ kind: "error", message: final.message, errorCode: final.error });
     }
   };
 
@@ -137,9 +138,21 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
         </ol>
       )}
       {state.kind === "error" && (
-        <p id={errorId} role="alert" className="text-danger">
-          {state.message}
-        </p>
+        <div id={errorId} role="alert" className="flex flex-col gap-1">
+          <p className="text-danger">{state.message}</p>
+          {(state.errorCode === "not_tech" || state.errorCode === "not_html") &&
+            url.trim() !== "" && (
+              <p className="text-muted">
+                Trying to follow an announcements or calendar page?{" "}
+                <Link
+                  to={`/sources?url=${encodeURIComponent(url.trim())}`}
+                  className="font-semibold text-ink underline underline-offset-4 hover:text-accent"
+                >
+                  Watch it in Sources →
+                </Link>
+              </p>
+            )}
+        </div>
       )}
     </form>
   );

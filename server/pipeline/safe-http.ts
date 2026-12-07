@@ -160,7 +160,8 @@ export function nodeFetchOnce(lookup: LookupFunction = guardedLookup()): FetchOn
           lookup,
           signal,
           headers: {
-            accept: "text/html,application/xhtml+xml",
+            accept:
+              "text/html,application/xhtml+xml,application/rss+xml,application/atom+xml,application/xml,text/xml,text/calendar;q=0.9,text/plain;q=0.8",
             "accept-encoding": "identity",
             "user-agent": "Mozilla/5.0 (compatible; Lineup/1.0; +https://www.meetlineup.app)",
           },
@@ -224,7 +225,10 @@ export class SafeHttp implements Http {
         );
       }
       const type = response.headers["content-type"] ?? "";
-      if (type !== "" && !(READABLE_TYPE.test(type) && /html|text\/plain/i.test(type))) {
+      if (
+        type !== "" &&
+        !(READABLE_TYPE.test(type) && /html|text\/plain|xml|calendar/i.test(type))
+      ) {
         response.cancel();
         throw new UnsafeUrlError("not_html", "That link isn't a web page");
       }

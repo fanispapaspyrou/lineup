@@ -62,13 +62,15 @@ export function buildFeed(
   addedByMe: ReadonlySet<number> = new Set(),
   /** True when the user has already reached today's interactive AI scoring limit. */
   capped = false,
+  /** Private events discovered via watched sources: visible to watchers, filtered normally. */
+  fromWatchedSources: ReadonlySet<number> = new Set(),
 ): Feed {
   const fresh = new Map(
     scores
       .filter((score) => score.model === "haiku" && score.profileHash === profile.profileHash)
       .map((score) => [score.eventId, score]),
   );
-  const candidates = candidatesFor(profile, events, statuses, now, addedByMe);
+  const candidates = candidatesFor(profile, events, statuses, now, addedByMe, fromWatchedSources);
   // Pending: a top candidate was never scored for this profile, or only got a Quick match a while
   // ago (the quiet retry). A recent Quick match waits for the next visit or the cron.
   const tried = new Map(
@@ -102,7 +104,7 @@ export function buildFeed(
         (event) =>
           statuses.get(event.id) === "dismissed" &&
           inWindow(event, now) &&
-          (event.origin !== "link" || addedByMe.has(event.id)),
+          (event.origin !== "link" || addedByMe.has(event.id) || fromWatchedSources.has(event.id)),
       )
       .map((event) => {
         const tier = tierFor(event, profile.cityId);
