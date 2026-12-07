@@ -1,4 +1,5 @@
 import type { FeedEvent } from "../shared/api.ts";
+import { safeHttpUrl } from "./format.ts";
 
 /**
  * Client-side "Add to calendar" (SPEC "Personalized feed"): one VEVENT per file, times in UTC so
@@ -126,6 +127,7 @@ export function buildIcs(event: FeedEvent, now: Date = new Date()): string | nul
           `DTEND;VALUE=DATE:${compact(range.allDay[1])}`,
         ];
   const { link, description } = eventDescription(event);
+  const safeUrl = safeHttpUrl(link);
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -139,7 +141,7 @@ export function buildIcs(event: FeedEvent, now: Date = new Date()): string | nul
     `SUMMARY:${escapeText(event.title)}`,
     `LOCATION:${escapeText(where(event))}`,
     `DESCRIPTION:${escapeText(description)}`,
-    `URL:${link}`,
+    ...(safeUrl === null ? [] : [`URL:${safeUrl}`]),
     "END:VEVENT",
     "END:VCALENDAR",
   ];
@@ -204,6 +206,7 @@ export function buildDeadlineIcs(event: FeedEvent, now: Date = new Date()): stri
   const [day] = localParts(new Date(event.applyDeadline), event.timezone);
   const compact = (d: string) => d.replace(/-/g, "");
   const { link, description } = eventDescription(event);
+  const safeUrl = safeHttpUrl(link);
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -217,7 +220,7 @@ export function buildDeadlineIcs(event: FeedEvent, now: Date = new Date()): stri
     `DTEND;VALUE=DATE:${compact(nextDay(day))}`,
     `SUMMARY:${escapeText(`Deadline: ${event.title}`)}`,
     `DESCRIPTION:${escapeText(description)}`,
-    `URL:${link}`,
+    ...(safeUrl === null ? [] : [`URL:${safeUrl}`]),
     "END:VEVENT",
     "END:VCALENDAR",
   ];

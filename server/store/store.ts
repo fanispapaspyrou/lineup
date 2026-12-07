@@ -242,6 +242,13 @@ export interface Store {
   recordSourceRun(name: string, error: string | null, now: Date): Promise<SourceHealth>;
   getSetting(key: string): Promise<string | null>;
   saveSetting(key: string, value: string, now: Date): Promise<void>;
+  /** Atomically reserves one Firecrawl scrape against the monthly (and optional per-user daily) cap. */
+  takeFirecrawlQuota?(
+    monthKey: string,
+    monthLimit: number,
+    now: Date,
+    userQuota?: { key: string; limit: number },
+  ): Promise<{ allowed: boolean; cap: "month" | "user" | null; monthCount: number }>;
   /** Curated city ids with at least one onboarded user (luma-nearby scouts these). */
   activeCityIds(): Promise<string[]>;
 

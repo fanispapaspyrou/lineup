@@ -101,7 +101,16 @@ function attribute(element: string, name: string): string | null {
 function atomLink(entry: string): string | null {
   for (const link of children(entry, "link")) {
     const rel = attribute(link, "rel");
-    if (rel === null || rel === "alternate") return attribute(link, "href");
+    if (rel === null || rel === "alternate") {
+      const href = attribute(link, "href")?.trim() ?? null;
+      if (href === null) continue;
+      try {
+        const parsed = new URL(href);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.toString();
+      } catch {
+        continue;
+      }
+    }
   }
   return null;
 }

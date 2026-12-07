@@ -205,6 +205,7 @@ describe("addByLink", () => {
       message: "Lineup is at its AI budget today; try later.",
     });
     expect(poor.llm.requests).toHaveLength(0);
+    expect(poor.http.requested).toEqual([]);
 
     const busy = await setup();
     for (let index = 0; index < DAILY_LINK_EXTRACTIONS; index++) {
@@ -222,6 +223,7 @@ describe("addByLink", () => {
       });
     }
     expect(await addByLink(busy.deps, busy.mine, URL_A)).toMatchObject({ error: "daily_cap" });
+    expect(busy.http.requested).toEqual([]);
   });
 
   it("fetches the address as pasted and caches under the canonical URL", async () => {

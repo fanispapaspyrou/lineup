@@ -214,7 +214,11 @@ export class SafeHttp implements Http {
         response.cancel();
         if (hop >= MAX_REDIRECTS)
           throw new UnsafeUrlError("too_many_redirects", "That link redirects too many times");
-        url = new URL(location, url);
+        try {
+          url = new URL(location, url);
+        } catch {
+          throw new UnsafeUrlError("bad_url", "That link redirects to an invalid address");
+        }
         continue;
       }
       if (response.status < 200 || response.status > 299) {

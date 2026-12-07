@@ -19,7 +19,7 @@ const hackathonSchema = z.object({
   date_start: z.iso.datetime({ offset: true }),
   date_end: z.iso.datetime({ offset: true }).nullish(),
   topics: z.array(z.string()).nullish(),
-  url: z.url(),
+  url: z.url({ protocol: /^https?$/ }),
 });
 
 const responseSchema = z.object({ data: z.array(z.unknown()) });

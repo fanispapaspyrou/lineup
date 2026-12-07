@@ -37,7 +37,11 @@ import type { Services } from "./services.js";
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
   });
 }
 
@@ -323,7 +327,7 @@ export async function postEventFromUrl(request: Request, services: Services): Pr
   const parsed = fromUrlSchema.safeParse(await readJson(request));
   if (!parsed.success) return json({ error: "invalid_url" }, 400);
   const mine = services.store.forUser(user.id, token);
-  const deps = { ...services, linkHttp: services.linkHttp() };
+  const deps = { ...services, linkHttp: services.linkHttp(user.id) };
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -353,6 +357,7 @@ export async function postEventFromUrl(request: Request, services: Services): Pr
       "content-type": "application/x-ndjson; charset=utf-8",
       "cache-control": "no-store",
       "x-accel-buffering": "no",
+      "x-content-type-options": "nosniff",
     },
   });
 }
@@ -443,8 +448,9 @@ export async function postDigestSendNow(request: Request, services: Services): P
   if (deps === null) return json({ error: "mail_unavailable" }, 503);
   const outcome = await sendDigestNow(deps, user.id, {
     email: user.email,
-    // Links point back at the site the user pressed the button on.
-    appUrl: new URL(request.url).origin,
+    // Live uses the configured APP_URL so an untrusted Host header cannot spoof email links;
+    // replay uses the test request's origin so offline tests can follow the returned link.
+    appUrl: services.replay === undefined ? deps.mail.appUrl : new URL(request.url).origin,
   });
   if (outcome.status === "busy" || outcome.status === "rate_limited")
     return json({ error: outcome.status }, 429);
@@ -464,7 +470,15 @@ function page(title: string, message: string, status: number, action = ""): Resp
 <a href="/onboarding" style="color:#15130f;font-weight:600">Digest settings</a></main></body></html>`;
   return new Response(html, {
     status,
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+      "referrer-policy": "no-referrer",
+      "content-security-policy":
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    },
   });
 }
 

@@ -22,8 +22,8 @@ export interface Services {
   store: Store;
   auth: Auth;
   llm: LlmClient;
-  /** Fetches pages for add-by-link; a new one per request (per-request Firecrawl budget). */
-  linkHttp: () => Http;
+  /** Fetches pages for add-by-link; a new one per request (per-request + per-user Firecrawl budget). */
+  linkHttp: (userId?: string) => Http;
   /** Raw SSRF-guarded fetcher (NO Firecrawl): for watched sources so private feed URLs never leak. */
   safeHttp: () => Http;
   now: () => Date;
@@ -62,8 +62,9 @@ const REPLAY_UNSUBSCRIBE_SECRET = "replay-unsubscribe-secret-not-for-live";
 /** Recorded scoring responses and a frozen clock for E2E (SPEC "End-to-end acceptance test"). */
 export const REPLAY_APP_DIR = "fixtures/replay-app";
 
-/** Firecrawl for add-by-link: one page per request, inside the scout's monthly cap. */
+/** Firecrawl for add-by-link: one page per request, max 5/day per user, inside the monthly cap. */
 const LINK_FIRECRAWL_LIMITS = { perRun: 1, perMonth: 500 };
+const DAILY_LINK_FIRECRAWL = 5;
 
 /**
  * Longest single LLM call from the API (60 s function). Callers pass tighter deadlines from their
@@ -123,11 +124,15 @@ export function createLiveServices(env: NodeJS.ProcessEnv): Services {
   const apiKey = required(env, "ANTHROPIC_API_KEY");
   const store = SupabaseStore.fromEnv(env);
   const firecrawlKey = env.FIRECRAWL_API_KEY ?? "";
-  const linkHttp = (): Http => {
+  const linkHttp = (userId?: string): Http => {
     const safe = new SafeHttp();
     if (firecrawlKey === "") return safe;
-    // A page that refuses us (401/403/429) is read once through Firecrawl, within the monthly cap.
-    const budget = new ScrapeBudget(store, LINK_FIRECRAWL_LIMITS, () => new Date());
+    // A page that refuses us (401/403/429) is read once through Firecrawl, within per-user and monthly caps.
+    const limits =
+      userId === undefined
+        ? LINK_FIRECRAWL_LIMITS
+        : { ...LINK_FIRECRAWL_LIMITS, perUserDay: { userId, limit: DAILY_LINK_FIRECRAWL } };
+    const budget = new ScrapeBudget(store, limits, () => new Date());
     return new FirecrawlFallbackHttp(safe, new FirecrawlScraper(firecrawlKey), budget, {
       rememberFailures: false,
     });

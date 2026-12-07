@@ -37,3 +37,20 @@ export function formatPlace(event: {
   const cityCountry = [event.city, event.country].filter((part) => part !== null).join(", ");
   return cityCountry === "" ? event.locationText : cityCountry;
 }
+
+/** Returns an http(s) URL safe for href / .ics fields, or null for unsafe schemes or control chars. */
+export function safeHttpUrl(raw: string | null | undefined): string | null {
+  if (raw === null || raw === undefined) return null;
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  for (let i = 0; i < trimmed.length; i++) {
+    const code = trimmed.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}

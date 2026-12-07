@@ -10,7 +10,7 @@ export const DEVPOST_API = "https://devpost.com/api/hackathons";
 const hackathonSchema = z.object({
   id: z.number(),
   title: z.string().min(1),
-  url: z.url(),
+  url: z.url({ protocol: /^https?$/ }),
   displayed_location: z.object({ location: z.string() }),
   open_state: z.string(),
   submission_period_dates: z.string(),
