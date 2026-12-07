@@ -200,6 +200,17 @@ describe("validateExtraction", () => {
     expect(wrongYear.weak).toContain("dates");
   });
 
+  it("accepts Greek ordinal day forms like 1η Νοεμβρίου and dates followed by a clock time", () => {
+    expect(
+      evidenceMatchesDate("Tech and the City AUEB 2022, Τρίτη 1η Νοεμβρίου, 17:30", "2022-11-01"),
+    ).toBe(true);
+    expect(evidenceMatchesDate("Έναρξη 1ης Ιουνίου 2027", "2027-06-01")).toBe(true);
+    expect(evidenceMatchesDate("12 December, 18:00", "2026-12-12")).toBe(true);
+    expect(evidenceMatchesDate("12 December, 18:00:00", "2026-12-12")).toBe(true);
+    expect(evidenceMatchesDate("15 Μαρτίου, 2ος όροφος", "2026-03-15")).toBe(true);
+    expect(evidenceMatchesDate("15 Μαρτίου, 2ος όροφος", "2026-03-02")).toBe(false);
+  });
+
   it("treats low confidence as unverified, even with a good quote", () => {
     const { update, weak } = validateExtraction(
       extraction({

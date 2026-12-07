@@ -153,6 +153,25 @@ describe("parseEligibility and free pre-filtering", () => {
     expect(guessType("Erasmus+ Youth Exchange Athens")).toBe("erasmus");
   });
 
+  it("hides undated archive events whose title names only a past year, while keeping dated future ones", () => {
+    const staleArchive = event({
+      id: 99,
+      title: "Tech and the City AUEB 2022",
+      startsAt: null,
+      endsAt: null,
+      applyDeadline: null,
+    });
+    expect(isCandidate(staleArchive, profile, "local", undefined, now)).toBe(false);
+    const futureDated = event({
+      id: 100,
+      title: "Annual Series 2025 Recap & 2027 Kickoff",
+      startsAt: null,
+      endsAt: null,
+      applyDeadline: null,
+    });
+    expect(isCandidate(futureDated, profile, "local", undefined, now)).toBe(true);
+  });
+
   it("filters out unchecked opportunity types, age mismatches, and stage mismatches for free", () => {
     const scholarship = event({
       id: 10,

@@ -177,7 +177,7 @@ const MONTH_STEMS: readonly (readonly string[])[] = [
   ["dec", "δεκ"],
 ];
 
-const DAY_WORD = /^(\d{1,2})(st|nd|rd|th)?$/;
+const DAY_WORD = /^(\d{1,2})(st|nd|rd|th|η|ης)?$/;
 
 function monthOf(word: string): number | null {
   const index = MONTH_STEMS.findIndex((stems) => stems.some((stem) => word.startsWith(stem)));
@@ -239,7 +239,12 @@ function namedDays(words: string[], month: number): number[] {
  */
 export function evidenceMatchesDate(evidence: string, date: string): boolean {
   const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
-  const words = foldText(evidence).split(" ");
+  // Strip clock times (e.g. "17:30", "18:00:00") before folding so "1η Νοεμβρίου, 17:30" doesn't read "17" as a day.
+  const withoutClockTimes = evidence.replace(
+    /\b\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?\b/gi,
+    " ",
+  );
+  const words = foldText(withoutClockTimes).split(" ");
   const numericMatch = numericDayMonths(evidence).some(([d, m]) => d === day && m === month);
   const namedMatch = namedDays(words, month).includes(day);
   if (!numericMatch && !namedMatch) return false;
