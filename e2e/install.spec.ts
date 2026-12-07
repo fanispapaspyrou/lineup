@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { onboardAlex } from "./helpers.js";
 
 // "Install app": Chrome's own prompt where the browser offers one, Add to Home Screen steps on iOS,
 // and nothing where the app can't be installed (test Chromium never fires beforeinstallprompt).
@@ -62,5 +63,25 @@ test.describe("in an iPhone in-app browser", () => {
     await page.goto("/");
     await expect(page.getByRole("link", { name: "Get started" })).toBeVisible();
     await expect(install(page)).toHaveCount(0);
+  });
+});
+
+test.describe("in the app masthead", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("reads 'Install app' with a space", async ({ page }) => {
+    await onboardAlex(page, `alex+install${String(Date.now())}@example.test`);
+    await page.evaluate(() => {
+      const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+        prompt: () => Promise.resolve(),
+        userChoice: Promise.resolve({ outcome: "dismissed" }),
+      });
+      window.dispatchEvent(event);
+    });
+    // The accessible name is a fixed aria-label, so check the text people actually see.
+    await expect(install(page)).toHaveText("Install app");
+    expect(await install(page).evaluate((button) => (button as HTMLElement).innerText)).toBe(
+      "Install app",
+    );
   });
 });
