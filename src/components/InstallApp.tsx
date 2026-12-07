@@ -43,7 +43,11 @@ export function InstallApp({ className }: { className: string }) {
           else dialog.current?.showModal();
         }}
       >
-        Install<span className="max-sm:hidden"> app</span>
+        {/* One flex item: in an inline-flex button with no gap, a bare text node and the span
+            become separate items and the span's leading space collapses ("Installapp"). */}
+        <span>
+          Install<span className="max-sm:hidden"> app</span>
+        </span>
       </button>
       {mode === "ios" && (
         <dialog
