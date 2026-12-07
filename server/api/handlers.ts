@@ -360,11 +360,14 @@ export async function postEventFromUrl(request: Request, services: Services): Pr
 /** Watched sources for the signed-in user plus read-only summary of global curated feeds. */
 export async function getSources(request: Request, services: Services): Promise<Response> {
   const { user, token } = await requireSession(request, services);
-  const watched = await services.store.forUser(user.id, token).watchedSources();
+  const mine = services.store.forUser(user.id, token);
+  const [watched, profile] = await Promise.all([mine.watchedSources(), mine.getProfile()]);
   const body: SourcesResponse = {
     watched,
     limit: MAX_WATCHED_SOURCES,
-    globalSources: [...services.globalSources],
+    globalSources: services.globalSources.filter(
+      (source) => source.cityId === undefined || profile?.cityId === source.cityId,
+    ),
   };
   return json(body);
 }

@@ -162,5 +162,6 @@ export function summarizeGlobalSources(config: ScoutConfig): GlobalSourceSummary
     name: "name" in source ? source.name : (BUILTIN_LABELS[source.kind] ?? source.kind),
     kind: source.kind,
     cadence: source.cadence,
+    ...("city" in source && source.city !== undefined ? { cityId: source.city } : {}),
   }));
 }
