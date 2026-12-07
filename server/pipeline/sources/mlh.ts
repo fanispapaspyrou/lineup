@@ -25,7 +25,7 @@ const eventSchema = z.object({
   startsAt: z.iso.datetime({ offset: true }),
   endsAt: z.iso.datetime({ offset: true }),
   url: z.string().nullish(),
-  websiteUrl: z.url().nullish(),
+  websiteUrl: z.url({ protocol: /^https?$/ }).nullish(),
   location: z.string().nullish(),
   formatType: z.string().nullish(),
   venueAddress: z
@@ -80,9 +80,18 @@ function locationText(event: MlhEvent): string {
 }
 
 export function toSourceItem(event: MlhEvent): SourceItem | null {
-  const url =
-    event.websiteUrl ??
-    (event.url === null || event.url === undefined ? null : new URL(event.url, MLH_BASE).href);
+  let fallbackUrl: string | null = null;
+  if (event.websiteUrl === null || event.websiteUrl === undefined) {
+    if (event.url !== null && event.url !== undefined) {
+      try {
+        const parsed = new URL(event.url, MLH_BASE);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") fallbackUrl = parsed.href;
+      } catch {
+        fallbackUrl = null;
+      }
+    }
+  }
+  const url = event.websiteUrl ?? fallbackUrl;
   if (url === null) return null;
   const location = locationText(event);
   const unverified = ["access"];

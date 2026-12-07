@@ -283,6 +283,16 @@ async function addByLinkUnbounded(
   if (known !== null && known.status !== "pending_extraction")
     return settle(deps, mine, known, onStage);
 
+  // Enforce daily extraction and monthly budget caps before fetching (and before any Firecrawl fallback).
+  const cachedExtraction = await store.getExtraction(url);
+  if (cachedExtraction === null || parseExtraction(cachedExtraction.rawJson) === null) {
+    const now = deps.now();
+    const used = await store.llmCallsSince(userId, "extract", startOfUtcDay(now));
+    if (used >= DAILY_LINK_EXTRACTIONS) return fail("daily_cap");
+    if ((await store.llmSpendSince(monthStart(now))) >= deps.monthlyBudgetUsd)
+      return fail("budget");
+  }
+
   onStage("fetching");
   let html: string;
   try {

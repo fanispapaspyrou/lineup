@@ -649,6 +649,20 @@ export type Database = {
           failing_since: string
         }[]
       }
+      take_firecrawl_quota: {
+        Args: {
+          p_month_key: string
+          p_month_limit: number
+          p_now: string
+          p_user_key?: string
+          p_user_limit?: number
+        }
+        Returns: {
+          allowed: boolean
+          cap: string | null
+          month_count: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

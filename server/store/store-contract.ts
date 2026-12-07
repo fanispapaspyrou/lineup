@@ -665,5 +665,35 @@ export function storeContract(
       ).toBe(true);
       expect((await store.activeCustomSources()).map((s) => s.id)).not.toContain(created.id);
     });
+
+    it("reserves Firecrawl quota atomically under per-user and monthly caps", async () => {
+      const store = await open();
+      if (store.takeFirecrawlQuota === undefined) throw new Error("missing takeFirecrawlQuota");
+      const mKey = `${tag}-fc-month`;
+      const u1Key = `${tag}-fc-u1`;
+      const u2Key = `${tag}-fc-u2`;
+      expect(await store.takeFirecrawlQuota(mKey, 2, now, { key: u1Key, limit: 1 })).toEqual({
+        allowed: true,
+        cap: null,
+        monthCount: 1,
+      });
+      // Same user hits per-user cap; monthly count does not advance.
+      expect(await store.takeFirecrawlQuota(mKey, 2, now, { key: u1Key, limit: 1 })).toEqual({
+        allowed: false,
+        cap: "user",
+        monthCount: 1,
+      });
+      // Another user takes the remaining monthly slot; next call hits monthly cap.
+      expect(await store.takeFirecrawlQuota(mKey, 2, now, { key: u2Key, limit: 2 })).toEqual({
+        allowed: true,
+        cap: null,
+        monthCount: 2,
+      });
+      expect(await store.takeFirecrawlQuota(mKey, 2, now, { key: u2Key, limit: 2 })).toEqual({
+        allowed: false,
+        cap: "month",
+        monthCount: 2,
+      });
+    });
   });
 }

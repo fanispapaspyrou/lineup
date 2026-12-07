@@ -31,4 +31,23 @@ describe("vercel.json", () => {
       expect(rule?.headers).toContainEqual({ key: "Cache-Control", value: "no-cache" });
     }
   });
+
+  it("sets clickjacking, MIME-sniffing, referrer and CSP security headers", () => {
+    const global = config.headers.find((entry) => entry.source === "/(.*)");
+    expect(global?.headers).toContainEqual({ key: "X-Content-Type-Options", value: "nosniff" });
+    expect(global?.headers).toContainEqual({ key: "X-Frame-Options", value: "DENY" });
+    expect(global?.headers).toContainEqual({
+      key: "Referrer-Policy",
+      value: "strict-origin-when-cross-origin",
+    });
+
+    const spa = config.headers.find((entry) => entry.source === "/((?!api/).*)");
+    const csp = spa?.headers.find((header) => header.key === "Content-Security-Policy")?.value;
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+
+    const unsub = config.headers.find((entry) => entry.source === "/api/unsubscribe");
+    expect(unsub?.headers).toContainEqual({ key: "Referrer-Policy", value: "no-referrer" });
+  });
 });

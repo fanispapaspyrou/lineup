@@ -291,6 +291,10 @@ describe("digests in replay mode (SPEC E2E step 9)", () => {
     // GET only asks: mail scanners prefetch links, and that must not unsubscribe anyone.
     const confirm = await handleApi(new Request(link), ctx);
     expect(confirm.status).toBe(200);
+    expect(confirm.headers.get("x-frame-options")).toBe("DENY");
+    expect(confirm.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(confirm.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(confirm.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(await confirm.text()).toContain('<form method="post"');
     const stillOn = (await call(ctx, "GET", "/me", { token })).body as MeResponse;
     expect(stillOn.profile?.digestFrequency).toBe("weekly");

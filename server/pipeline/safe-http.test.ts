@@ -162,11 +162,15 @@ describe("SafeHttp", () => {
     expect(fetchOnce.seen).toEqual(["https://example.com/a"]);
   });
 
-  it("refuses a redirect to another scheme", async () => {
+  it("refuses a redirect to another scheme or a malformed Location header", async () => {
     const fetchOnce = fakeFetch({
       "https://example.com/a": () => response(302, { location: "file:///etc/passwd" }),
+      "https://example.com/bad": () => response(302, { location: "http://[::1" }),
     });
     await expect(new SafeHttp(fetchOnce).getText("https://example.com/a")).rejects.toMatchObject({
+      reason: "bad_url",
+    });
+    await expect(new SafeHttp(fetchOnce).getText("https://example.com/bad")).rejects.toMatchObject({
       reason: "bad_url",
     });
   });

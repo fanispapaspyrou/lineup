@@ -4,6 +4,7 @@ import { ChevronIcon, LinkIcon } from "../components/icons.tsx";
 import { buttonBase, FieldLabel, inputClass, Masthead, mastLinkClass } from "../components/ui.tsx";
 import { api, ApiFailure } from "../lib/api.ts";
 import { auth } from "../lib/auth.ts";
+import { safeHttpUrl } from "../lib/format.ts";
 import { useSession } from "../lib/session-context.ts";
 import type {
   AddSourceResponse,
@@ -346,14 +347,20 @@ export function Sources() {
                         {KIND_LABELS[source.kind]}
                       </span>
                     </div>
-                    <a
-                      href={source.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-1 block truncate text-muted underline-offset-4 hover:text-ink hover:underline"
-                    >
-                      {displayUrl(source.url)}
-                    </a>
+                    {safeHttpUrl(source.url) !== null ? (
+                      <a
+                        href={safeHttpUrl(source.url) ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 block truncate text-muted underline-offset-4 hover:text-ink hover:underline"
+                      >
+                        {displayUrl(source.url)}
+                      </a>
+                    ) : (
+                      <span className="mt-1 block truncate text-muted">
+                        {displayUrl(source.url)}
+                      </span>
+                    )}
                     <p
                       className={`mt-1 ${source.pausedAt !== null ? "font-medium text-danger" : "text-muted"}`}
                     >

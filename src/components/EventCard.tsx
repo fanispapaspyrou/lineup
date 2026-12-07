@@ -10,7 +10,7 @@ import {
 import { api } from "../lib/api.ts";
 import { buildAskAiPrompt, chatGptUrl, claudeUrl, type AskAiProfile } from "../lib/ask-ai.ts";
 import { TYPE_LABEL } from "../lib/feed-query.ts";
-import { formatDay, formatEventDates, formatPlace } from "../lib/format.ts";
+import { formatDay, formatEventDates, formatPlace, safeHttpUrl } from "../lib/format.ts";
 import { googleCalendarUrl, googleDeadlineCalendarUrl } from "../lib/ics.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import {
@@ -287,22 +287,25 @@ function WhosGoing({
             <p className="text-muted">No one has shared that they're going yet.</p>
           ) : (
             <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Who's going">
-              {goers.map((goer, index) => (
-                <li key={`${goer.displayName}-${String(index)}`}>
-                  {goer.socialUrl === null ? (
-                    <span>{goer.displayName}</span>
-                  ) : (
-                    <a
-                      href={goer.socialUrl}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="font-medium underline underline-offset-4 hover:text-accent-ink"
-                    >
-                      {goer.displayName}
-                    </a>
-                  )}
-                </li>
-              ))}
+              {goers.map((goer, index) => {
+                const socialHref = safeHttpUrl(goer.socialUrl);
+                return (
+                  <li key={`${goer.displayName}-${String(index)}`}>
+                    {socialHref === null ? (
+                      <span>{goer.displayName}</span>
+                    ) : (
+                      <a
+                        href={socialHref}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className="font-medium underline underline-offset-4 hover:text-accent-ink"
+                      >
+                        {goer.displayName}
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -466,14 +469,18 @@ export function EventCard({
                   : "text-bill-md sm:text-bill-lg"
               }`}
             >
-              <a
-                href={event.url}
-                target="_blank"
-                rel="noreferrer"
-                className="decoration-2 hover:underline"
-              >
-                {event.title}
-              </a>
+              {safeHttpUrl(event.url) !== null ? (
+                <a
+                  href={safeHttpUrl(event.url) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="decoration-2 hover:underline"
+                >
+                  {event.title}
+                </a>
+              ) : (
+                <span>{event.title}</span>
+              )}
             </h2>
             <p className="text-muted">
               {formatEventDates(event.startsAt, event.endsAt, event.timezone)}

@@ -69,11 +69,18 @@ export class FirecrawlScraper implements Scraper {
 export interface ScrapeLimits {
   perMonth: number;
   perRun: number;
+  /** Optional per-user daily cap (add-by-link) so one account cannot drain the monthly pool. */
+  perUserDay?: { userId: string; limit: number };
 }
 
 /** Settings key holding the month's page count, e.g. `firecrawl-pages:2026-12`. */
 export function monthKey(now: Date): string {
   return `firecrawl-pages:${now.toISOString().slice(0, 7)}`;
+}
+
+/** Settings key holding one user's daily add-by-link Firecrawl count. */
+export function userDayKey(userId: string, now: Date): string {
+  return `firecrawl-user:${userId}:${now.toISOString().slice(0, 10)}`;
 }
 
 /**
@@ -86,15 +93,15 @@ export class ScrapeBudget {
   private rescued = 0;
   private failed = 0;
   /** Why a page was refused, if one was. */
-  capReached: "month" | "run" | null = null;
+  capReached: "month" | "run" | "user" | null = null;
   monthCount: number | null = null;
 
-  private readonly store: Pick<Store, "getSetting" | "saveSetting">;
+  private readonly store: Pick<Store, "getSetting" | "saveSetting" | "takeFirecrawlQuota">;
   private readonly limits: ScrapeLimits;
   private readonly now: () => Date;
 
   constructor(
-    store: Pick<Store, "getSetting" | "saveSetting">,
+    store: Pick<Store, "getSetting" | "saveSetting" | "takeFirecrawlQuota">,
     limits: ScrapeLimits,
     now: () => Date,
   ) {
@@ -108,7 +115,37 @@ export class ScrapeBudget {
       this.capReached ??= "run";
       return false;
     }
-    const key = monthKey(this.now());
+    const now = this.now();
+    const key = monthKey(now);
+    const perUser = this.limits.perUserDay;
+    if (this.store.takeFirecrawlQuota !== undefined) {
+      const result = await this.store.takeFirecrawlQuota(
+        key,
+        this.limits.perMonth,
+        now,
+        perUser === undefined
+          ? undefined
+          : { key: userDayKey(perUser.userId, now), limit: perUser.limit },
+      );
+      this.monthCount = result.monthCount;
+      if (!result.allowed) {
+        this.capReached = result.cap;
+        return false;
+      }
+      this.usedThisRun++;
+      return true;
+    }
+    let uKey: string | null = null;
+    let userCount = 0;
+    if (perUser !== undefined) {
+      uKey = userDayKey(perUser.userId, now);
+      const storedUser = Number(await this.store.getSetting(uKey));
+      userCount = Number.isFinite(storedUser) ? storedUser : 0;
+      if (userCount >= perUser.limit) {
+        this.capReached = "user";
+        return false;
+      }
+    }
     const stored = Number(await this.store.getSetting(key));
     const count = Number.isFinite(stored) ? stored : 0;
     if (count >= this.limits.perMonth) {
@@ -116,7 +153,8 @@ export class ScrapeBudget {
       this.monthCount = count;
       return false;
     }
-    await this.store.saveSetting(key, String(count + 1), this.now());
+    if (uKey !== null) await this.store.saveSetting(uKey, String(userCount + 1), now);
+    await this.store.saveSetting(key, String(count + 1), now);
     this.monthCount = count + 1;
     this.usedThisRun++;
     return true;

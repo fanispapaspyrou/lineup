@@ -6,6 +6,7 @@ import {
   FirecrawlScraper,
   monthKey,
   ScrapeBudget,
+  userDayKey,
 } from "./firecrawl.js";
 import { HttpError, type Http } from "./http.js";
 import { createReplayDeps, runPipeline } from "./scout.js";
@@ -116,6 +117,42 @@ describe("FirecrawlFallbackHttp", () => {
     await http.getText("https://blocked.example/");
     await expect(http.getText("https://blocked.example/")).rejects.toMatchObject({ status: 403 });
     expect(budget.capReached).toBe("run");
+  });
+
+  it("stops at the per-user daily cap without draining the monthly pool", async () => {
+    const settings = new MemorySettings();
+    const scraper = new FakeScraper({
+      "https://blocked-1.example/": "<p>1</p>",
+      "https://blocked-2.example/": "<p>2</p>",
+      "https://blocked-3.example/": "<p>3</p>",
+    });
+    const statuses = {
+      "https://blocked-1.example/": 403,
+      "https://blocked-2.example/": 403,
+      "https://blocked-3.example/": 403,
+    };
+    const makeHttp = () =>
+      new FirecrawlFallbackHttp(
+        new StatusHttp(statuses),
+        scraper,
+        new ScrapeBudget(
+          settings,
+          { perMonth: 500, perRun: 1, perUserDay: { userId: "alex", limit: 2 } },
+          () => NOW,
+        ),
+        { rememberFailures: false },
+      );
+    expect(await makeHttp().getText("https://blocked-1.example/")).toBe("<p>1</p>");
+    expect(await makeHttp().getText("https://blocked-2.example/")).toBe("<p>2</p>");
+    await expect(makeHttp().getText("https://blocked-3.example/")).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(scraper.requested).toEqual([
+      "https://blocked-1.example/",
+      "https://blocked-2.example/",
+    ]);
+    expect(settings.values.get(userDayKey("alex", NOW))).toBe("2");
+    expect(settings.values.get(monthKey(NOW))).toBe("2");
   });
 
   it("renders listing pages on request, within the budget", async () => {

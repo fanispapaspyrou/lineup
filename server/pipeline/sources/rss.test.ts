@@ -111,6 +111,22 @@ describe("RssSource", () => {
       "not an RSS or Atom feed",
     );
   });
+
+  it("drops non-http(s) Atom links and falls through to a valid alternate link", () => {
+    const atom = `<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><title>XSS Attempt</title><link href="javascript:alert(1)"/></entry>
+      <entry><title>Calendar plus Web</title>
+        <link rel="alternate" type="text/calendar" href="webcal://example.org/e.ics"/>
+        <link rel="alternate" type="text/html" href="https://example.org/events/1"/>
+      </entry>
+      <entry><title>Safe</title><link href="https://example.org/ok"/></entry>
+    </feed>`;
+    expect(parseFeed(atom).map((entry) => entry.link)).toEqual([
+      null,
+      "https://example.org/events/1",
+      "https://example.org/ok",
+    ]);
+  });
 });
 
 describe("guessType", () => {

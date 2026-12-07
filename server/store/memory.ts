@@ -294,6 +294,36 @@ export class MemoryStore implements Store {
     return Promise.resolve();
   }
 
+  takeFirecrawlQuota(
+    monthKey: string,
+    monthLimit: number,
+    _now: Date,
+    userQuota?: { key: string; limit: number },
+  ): Promise<{ allowed: boolean; cap: "month" | "user" | null; monthCount: number }> {
+    const parse = (raw: string | undefined): number => {
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : 0;
+    };
+    const monthCount = parse(this.settings.get(monthKey));
+    if (userQuota !== undefined) {
+      const userCount = parse(this.settings.get(userQuota.key));
+      if (userCount >= userQuota.limit) {
+        return Promise.resolve({ allowed: false, cap: "user", monthCount });
+      }
+      if (monthCount >= monthLimit) {
+        return Promise.resolve({ allowed: false, cap: "month", monthCount });
+      }
+      this.settings.set(userQuota.key, String(userCount + 1));
+      this.settings.set(monthKey, String(monthCount + 1));
+      return Promise.resolve({ allowed: true, cap: null, monthCount: monthCount + 1 });
+    }
+    if (monthCount >= monthLimit) {
+      return Promise.resolve({ allowed: false, cap: "month", monthCount });
+    }
+    this.settings.set(monthKey, String(monthCount + 1));
+    return Promise.resolve({ allowed: true, cap: null, monthCount: monthCount + 1 });
+  }
+
   activeCityIds(): Promise<string[]> {
     const ids = [...this.profiles.values()].flatMap((profile) =>
       profile.cityId === null ? [] : [profile.cityId],

@@ -627,6 +627,37 @@ export class SupabaseStore implements Store {
     );
   }
 
+  async takeFirecrawlQuota(
+    monthKey: string,
+    monthLimit: number,
+    now: Date,
+    userQuota?: { key: string; limit: number },
+  ): Promise<{ allowed: boolean; cap: "month" | "user" | null; monthCount: number }> {
+    const rows = check(
+      "take firecrawl quota",
+      await this.db.rpc("take_firecrawl_quota", {
+        p_month_key: monthKey,
+        p_month_limit: monthLimit,
+        p_now: now.toISOString(),
+        ...(userQuota === undefined
+          ? {}
+          : { p_user_key: userQuota.key, p_user_limit: userQuota.limit }),
+      }),
+    );
+    const row = z
+      .array(
+        z.object({
+          allowed: z.boolean(),
+          cap: z.enum(["month", "user"]).nullable(),
+          month_count: z.number(),
+        }),
+      )
+      .length(1)
+      .parse(rows)[0];
+    if (row === undefined) throw new Error("take firecrawl quota: no row");
+    return { allowed: row.allowed, cap: row.cap, monthCount: row.month_count };
+  }
+
   async activeCityIds(): Promise<string[]> {
     const data = check("active cities", await this.db.rpc("active_city_ids"));
     return z.array(z.string()).parse(data);
