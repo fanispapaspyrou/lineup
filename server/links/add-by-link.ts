@@ -7,6 +7,7 @@ import {
   validateExtraction,
   type Extraction,
 } from "../pipeline/extract.js";
+import { hasOnlyPastYear } from "../pipeline/filter.js";
 import { HttpError, MAX_PAGE_BYTES, type Http } from "../pipeline/http.js";
 import { costUsd, HAIKU, LlmError, worstCaseCostUsd, type LlmClient } from "../pipeline/llm.js";
 import { canonicalUrl } from "../pipeline/normalize.js";
@@ -124,7 +125,9 @@ async function settle(
     const deadlinePassed = event.applyDeadline !== null && Date.parse(event.applyDeadline) < nowMs;
     const end = event.endsAt ?? event.startsAt;
     const ended = end !== null && Date.parse(end) < nowMs;
-    return fail(deadlinePassed || ended ? "ended" : "too_far");
+    const pastYear =
+      event.applyDeadline === null && end === null && hasOnlyPastYear(event.title, now);
+    return fail(deadlinePassed || ended || pastYear ? "ended" : "too_far");
   }
   // "Already in your lineup" only if it was there: added by them before, or a scouted event their
   // filters show. Linking first also makes a private link event visible to them (RLS).

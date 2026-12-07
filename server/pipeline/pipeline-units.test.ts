@@ -226,4 +226,33 @@ describe("applyRules", () => {
   it("keeps an open hackathon that started before today but ends later", () => {
     expect(rule({ startDate: "2026-11-01", endDate: "2026-12-20" })).toEqual({ keep: true });
   });
+
+  it("drops undated archive items whose title names only a past year, but keeps ranges and prizes", () => {
+    expect(
+      rule({
+        title: "Tech and the City AUEB 2022, το μεγάλο φοιτητικό event AI",
+        startDate: null,
+        endDate: null,
+      }),
+    ).toEqual({ keep: false, reason: "past year in title" });
+    expect(rule({ title: "AI Summit 2022.", startDate: null, endDate: null })).toEqual({
+      keep: false,
+      reason: "past year in title",
+    });
+    expect(rule({ title: "AUEB AI Seminars 2025-2026", startDate: null, endDate: null })).toEqual({
+      keep: true,
+    });
+    expect(rule({ title: "AUEB AI Seminars 2025-26", startDate: null, endDate: null })).toEqual({
+      keep: true,
+    });
+    expect(
+      rule({ title: "AI Hackathon with €2024 prizes", startDate: null, endDate: null }),
+    ).toEqual({ keep: true });
+    expect(rule({ title: "AI Hackathon — 2000€ prize", startDate: null, endDate: null })).toEqual({
+      keep: true,
+    });
+    expect(
+      rule({ title: "AI Hackathon — 2000 EUR grant", startDate: null, endDate: null }),
+    ).toEqual({ keep: true });
+  });
 });

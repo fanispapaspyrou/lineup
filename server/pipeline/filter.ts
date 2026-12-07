@@ -3,6 +3,32 @@ import { containsPhrase } from "./normalize.js";
 import type { ScoutedEvent } from "./types.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Standalone 4-digit calendar years (2000–2099), with optional abbreviated range ("2025-26" / "2025/26").
+ * Allows normal punctuation like "2022," or "2022.", while ignoring numbers/currencies ("€2024", "2000€", "2000 EUR", "2000k", "2024.50").
+ */
+const TITLE_YEAR =
+  /(?<![\d$€£¥,.])(20\d{2})(?:\s*[-–/]\s*(\d{2})(?![\d]))?(?!(?:\d|[,.]\d|\s?(?:k\b|[€$£¥]|(?:eur|usd|gbp)\b)))/gi;
+
+/**
+ * True when an event title names one or more 4-digit years and every named year is strictly before
+ * the current calendar year (e.g. "Tech and the City AUEB 2022, ..." in 2026). Returns false when
+ * no year is named or any named year is current/future (e.g. "2025-2026" or "2025-26").
+ */
+export function hasOnlyPastYear(title: string, now: Date): boolean {
+  const years: number[] = [];
+  for (const match of title.matchAll(TITLE_YEAR)) {
+    const startYear = Number(match[1]);
+    years.push(startYear);
+    if (match[2] !== undefined) {
+      const endYear = Math.floor(startYear / 100) * 100 + Number(match[2]);
+      if (endYear >= startYear) years.push(endYear);
+    }
+  }
+  if (years.length === 0) return false;
+  const currentYear = now.getUTCFullYear();
+  return years.every((year) => year < currentYear);
+}
 
 export type FilterResult = { keep: true } | { keep: false; reason: string };
 
@@ -34,6 +60,10 @@ export function applyRules(event: ScoutedEvent, config: ScoutConfig, now: Date):
 
   if (event.endsAt !== null && Date.parse(event.endsAt) < now.getTime()) {
     return { keep: false, reason: "already ended" };
+  }
+
+  if (event.startsAt === null && event.endsAt === null && hasOnlyPastYear(event.title, now)) {
+    return { keep: false, reason: "past year in title" };
   }
 
   const windowEnd = now.getTime() + config.dateWindowDays * DAY_MS;

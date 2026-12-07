@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { cityById } from "../../src/shared/cities.js";
 import { OPPORTUNITY_TYPES, type Profile, type ProfileInput } from "../../src/shared/profile.js";
 import { parseEligibility } from "../pipeline/eligibility.js";
+import { hasOnlyPastYear } from "../pipeline/filter.js";
 import { locationTier } from "../pipeline/normalize.js";
 import type { LocationTier } from "../pipeline/types.js";
 import { HORIZON_DAYS, type PublicEvent, type UserEventStatus } from "../store/store.js";
@@ -75,7 +76,10 @@ export function tierFor(event: TierEvent, cityId: string | null): LocationTier {
  *   or when `startsAt` is null / within HORIZON_DAYS.
  */
 export function inWindow(
-  event: Pick<PublicEvent, "startsAt" | "endsAt"> & { applyDeadline?: string | null },
+  event: Pick<PublicEvent, "startsAt" | "endsAt"> & {
+    applyDeadline?: string | null;
+    title?: string;
+  },
   now: Date,
 ): boolean {
   const nowMs = now.getTime();
@@ -86,6 +90,14 @@ export function inWindow(
   if (deadlineMs !== null && deadlineMs < nowMs) return false;
   const end = event.endsAt ?? event.startsAt;
   if (end !== null && Date.parse(end) < nowMs) return false;
+  if (
+    deadlineMs === null &&
+    end === null &&
+    event.title !== undefined &&
+    hasOnlyPastYear(event.title, now)
+  ) {
+    return false;
+  }
   const hasFutureDeadline = deadlineMs !== null && deadlineMs >= nowMs;
   if (
     !hasFutureDeadline &&
