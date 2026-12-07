@@ -83,6 +83,14 @@ sources:
   - kind: hacktrack
   # One per active city (≥ 1 onboarded user), Athens always.
   - kind: luma-nearby
+  # Default Athens university events source (city-scoped to Athens).
+  - kind: page
+    name: AUEB Events (Athens)
+    url: https://www.aueb.gr/el/news_archive/8
+    linkPattern: ^https://www\.aueb\.gr/el/content/
+    type: conference
+    city: athens
+    cadence: daily
   # Global student opportunity feeds (weekly cadence to keep daily extraction lean).
   - kind: rss
     name: Opportunities for Youth

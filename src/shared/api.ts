@@ -173,6 +173,8 @@ export interface GlobalSourceSummary {
   name: string;
   kind: string;
   cadence: "daily" | "weekly";
+  /** Curated city id when this source is a city-specific default (e.g. "athens"). */
+  cityId?: string;
 }
 
 export interface SourcesResponse {

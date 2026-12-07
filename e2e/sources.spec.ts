@@ -86,6 +86,7 @@ test("watches announcements & RSS sources, rejects invalid pages, removes with u
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const globalList = page.getByTestId("global-sources-list");
   await expect(globalList).toContainText("Devpost Hackathons");
+  await expect(globalList).toContainText("AUEB Events (Athens)");
   await expect(globalList).toContainText("Opportunities for Youth");
   await expect(globalList).toContainText("Opportunity Desk");
   await expect(globalList).toContainText("International SWE Internships");
