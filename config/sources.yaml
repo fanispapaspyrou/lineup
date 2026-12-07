@@ -83,3 +83,19 @@ sources:
   - kind: hacktrack
   # One per active city (≥ 1 onboarded user), Athens always.
   - kind: luma-nearby
+  # Global student opportunity feeds (weekly cadence to keep daily extraction lean).
+  - kind: rss
+    name: Opportunities for Youth
+    url: https://opportunitiesforyouth.org/feed/
+    cadence: weekly
+  - kind: rss
+    name: Opportunity Desk
+    url: https://opportunitydesk.org/feed/
+    cadence: weekly
+  - kind: github-list
+    name: International SWE Internships
+    url: https://raw.githubusercontent.com/SpeedyApply/2026-SWE-College-Jobs/main/INTERN_INTL.md
+    type: internship
+    locationPattern: (europe|remote|greece|athens|germany|berlin|munich|uk|united kingdom|london|cambridge|france|paris|netherlands|amsterdam|switzerland|zurich|ireland|dublin|spain|madrid|barcelona|poland|warsaw|sweden|stockholm|denmark|copenhagen|czech|prague|austria|vienna|italy|milan|portugal|lisbon)
+    maxItems: 25
+    cadence: weekly

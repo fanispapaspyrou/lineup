@@ -1,0 +1,13 @@
+{
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 420,
+    "output_tokens": 65
+  },
+  "output": {
+    "is_source": true,
+    "kind": "listing",
+    "title": "AUEB Informatics Announcements",
+    "reason": "University department announcements page listing recurring student calls and events."
+  }
+}

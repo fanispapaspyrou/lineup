@@ -25,9 +25,11 @@ export function Wordmark({
 export function Masthead({ to = "/", children }: { to?: string; children?: ReactNode }) {
   return (
     <header className="bg-ink text-paper">
-      <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:px-6">
+      <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-4 sm:px-6">
         <Wordmark to={to} onInk />
-        {children !== undefined && <nav className="flex items-center gap-1">{children}</nav>}
+        {children !== undefined && (
+          <nav className="flex items-center gap-0.5 sm:gap-1">{children}</nav>
+        )}
       </div>
     </header>
   );
@@ -35,7 +37,7 @@ export function Masthead({ to = "/", children }: { to?: string; children?: React
 
 /** A link or button in the masthead. */
 export const mastLinkClass =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2.5 font-medium text-paper transition-colors duration-150 hover:bg-ink-soft sm:px-3";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 font-medium text-paper transition-colors duration-150 hover:bg-ink-soft sm:px-3";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost" | "accent";

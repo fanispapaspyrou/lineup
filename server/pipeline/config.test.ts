@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { ConfigError, parseScoutConfig } from "./config.js";
+import { DEFAULT_GLOBAL_SOURCES } from "../api/services.js";
+import { ConfigError, parseScoutConfig, summarizeGlobalSources } from "./config.js";
 
 const base = `eventTypes: [hackathon]\nkeywords: {include: [AI]}\n`;
 
@@ -12,7 +13,11 @@ describe("parseScoutConfig", () => {
       "mlh",
       "hacktrack",
       "luma-nearby",
+      "rss",
+      "rss",
+      "github-list",
     ]);
+    expect(summarizeGlobalSources(config)).toEqual(DEFAULT_GLOBAL_SOURCES);
     expect(config.limits).toEqual({
       maxLlmCallsPerRun: 150,
       maxEscalationsPerRun: 10,
@@ -62,8 +67,15 @@ describe("parseScoutConfig", () => {
         url: "https://api.lu.ma/ics/get?entity=calendar&id=cal-1",
         name: "AI Athens",
         city: "athens",
+        cadence: "daily",
       },
-      { kind: "rss", url: "https://example.org/feed", name: "Feed", type: "fellowship" },
+      {
+        kind: "rss",
+        url: "https://example.org/feed",
+        name: "Feed",
+        type: "fellowship",
+        cadence: "daily",
+      },
     ]);
     // A feed URL may hold a token, so a name is required and errors never quote the URL.
     expect(() =>

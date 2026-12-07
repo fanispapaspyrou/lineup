@@ -180,6 +180,29 @@ describe("SafeHttp", () => {
     );
   });
 
+  it("allows RSS XML and ICS calendars while refusing binaries and JSON", async () => {
+    const rss = response(200, { "content-type": "application/rss+xml; charset=utf-8" }, "<rss/>");
+    const ics = response(
+      200,
+      { "content-type": "text/calendar; charset=utf-8" },
+      "BEGIN:VCALENDAR",
+    );
+    const jsonResp = response(200, { "content-type": "application/json" }, "{}");
+    const http = new SafeHttp(
+      fakeFetch({
+        "https://example.com/feed.xml": () => rss,
+        "https://example.com/events.ics": () => ics,
+        "https://example.com/api.json": () => jsonResp,
+      }),
+    );
+    await expect(http.getText("https://example.com/feed.xml")).resolves.toBe("<rss/>");
+    await expect(http.getText("https://example.com/events.ics")).resolves.toBe("BEGIN:VCALENDAR");
+    await expect(http.getText("https://example.com/api.json")).rejects.toMatchObject({
+      reason: "not_html",
+    });
+    expect(jsonResp.cancelled).toBe(true);
+  });
+
   it("refuses non-HTML responses", async () => {
     const pdf = response(200, { "content-type": "application/pdf" }, "%PDF");
     const http = new SafeHttp(fakeFetch({ "https://example.com/f.pdf": () => pdf }));

@@ -126,6 +126,7 @@ export function digestPicks(
   seen: ReadonlySet<number>,
   now: Date,
   addedByMe: ReadonlySet<number> = new Set(),
+  fromWatchedSources: ReadonlySet<number> = new Set(),
 ): DigestPick[] {
   const fresh = new Map(
     scores
@@ -138,7 +139,14 @@ export function digestPicks(
       .map((score) => [score.eventId, score]),
   );
   const picks: DigestPick[] = [];
-  for (const candidate of candidatesFor(profile, events, statuses, now, addedByMe)) {
+  for (const candidate of candidatesFor(
+    profile,
+    events,
+    statuses,
+    now,
+    addedByMe,
+    fromWatchedSources,
+  )) {
     const score = fresh.get(candidate.event.id);
     if (score === undefined || seen.has(candidate.event.id)) continue;
     picks.push({ event: candidate.event, score: score.score, reason: score.reason });
@@ -372,14 +380,24 @@ export async function sendDigest(
   const now = deps.now();
   const profile = await store.getProfile(userId);
   if (profile === null) return { status: "not_onboarded" };
-  const [events, statuses, scores, links, history] = await Promise.all([
+  const [events, statuses, scores, links, sourceLinks, history] = await Promise.all([
     store.readyEvents(now),
     store.statusesFor(userId),
     store.scoresFor(userId),
     store.linkEventIdsFor(userId),
+    store.sourceEventIdsFor(userId),
     store.digestsSince(userId, new Date(0)),
   ]);
-  const picks = digestPicks(profile, events, statuses, scores, seenEventIds(history), now, links);
+  const picks = digestPicks(
+    profile,
+    events,
+    statuses,
+    scores,
+    seenEventIds(history),
+    now,
+    links,
+    sourceLinks,
+  );
   const recentCutoff = now.getTime() - SAVED_DEADLINE_DAYS * DAY_MS;
   const recentlyReminded = seenEventIds(
     history.filter((digest) => Date.parse(digest.sentAt) >= recentCutoff),

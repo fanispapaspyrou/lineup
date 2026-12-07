@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type {
   AddLinkLine,
+  AddSourceResponse,
   ClearDismissedResponse,
   DigestResponse,
   EventStatusResponse,
@@ -8,7 +9,9 @@ import type {
   FeedEvent,
   FeedResponse,
   MeResponse,
+  RemoveSourceResponse,
   ScoreResponse,
+  SourcesResponse,
 } from "../../src/shared/api.js";
 import { cityById } from "../../src/shared/cities.js";
 import { profileInputSchema } from "../../src/shared/profile.js";
@@ -24,6 +27,11 @@ import {
   startOfUtcDay,
   TOP_CANDIDATES,
 } from "../scoring/score-user.js";
+import {
+  addWatchedSource,
+  MAX_WATCHED_SOURCES,
+  type AddSourceError,
+} from "../sources/watched-sources.js";
 import type { Services } from "./services.js";
 
 export function json(body: unknown, status = 200): Response {
@@ -229,17 +237,18 @@ export async function getFeed(request: Request, services: Services): Promise<Res
   });
   const mine = services.store.forUser(user.id, token);
   const now = services.now();
-  const [profile, events, statuses, scores, linkIds, callsToday] = await Promise.all([
+  const [profile, events, statuses, scores, linkIds, sourceIds, callsToday] = await Promise.all([
     mine.getProfile(),
     mine.readyEvents(now),
     mine.statuses(),
     mine.scores(),
     mine.linkEventIds(),
+    mine.sourceEventIds(),
     services.store.llmCallsSince(user.id, "score", startOfUtcDay(now), { interactiveOnly: true }),
   ]);
   if (profile === null) return json({ error: "not_onboarded" }, 409);
   const capped = callsToday >= DAILY_SCORE_CALLS;
-  const feed = buildFeed(profile, events, statuses, scores, now, query, linkIds, capped);
+  const feed = buildFeed(profile, events, statuses, scores, now, query, linkIds, capped, sourceIds);
   const going = await mine.goingCounts(feed.items.map((item) => item.event.id));
   const body: FeedResponse = {
     events: feed.items.map((item) =>
@@ -346,6 +355,73 @@ export async function postEventFromUrl(request: Request, services: Services): Pr
       "x-accel-buffering": "no",
     },
   });
+}
+
+/** Watched sources for the signed-in user plus read-only summary of global curated feeds. */
+export async function getSources(request: Request, services: Services): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const watched = await services.store.forUser(user.id, token).watchedSources();
+  const body: SourcesResponse = {
+    watched,
+    limit: MAX_WATCHED_SOURCES,
+    globalSources: [...services.globalSources],
+  };
+  return json(body);
+}
+
+const SOURCE_ERROR_STATUS: Record<AddSourceError, number> = {
+  bad_url: 400,
+  blocked_address: 400,
+  too_many_redirects: 400,
+  not_html: 400,
+  too_large: 400,
+  not_found: 400,
+  single_event: 400,
+  not_source: 400,
+  not_onboarded: 409,
+  limit_reached: 409,
+  daily_cap: 429,
+  budget: 429,
+  fetch_failed: 502,
+  llm_failed: 502,
+  timeout: 504,
+};
+
+/** Adds a watched source for the signed-in user (SSRF-guarded, globally deduplicated). */
+export async function postSource(request: Request, services: Services): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const parsed = fromUrlSchema.safeParse(await readJson(request));
+  if (!parsed.success) {
+    const body: AddSourceResponse = {
+      ok: false,
+      error: "bad_url",
+      message: "That doesn't look like a web link.",
+    };
+    return json(body, 400);
+  }
+  const mine = services.store.forUser(user.id, token);
+  const result = await addWatchedSource(
+    { ...services, safeHttp: services.safeHttp() },
+    mine,
+    parsed.data.url,
+  );
+  const body: AddSourceResponse = result;
+  return json(body, result.ok ? 200 : SOURCE_ERROR_STATUS[result.error]);
+}
+
+/** Removes one of the signed-in user's watched sources (leaves other watchers untouched). */
+export async function deleteSource(
+  request: Request,
+  services: Services,
+  rawId: string,
+): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const sourceId = eventIdFrom(rawId);
+  if (sourceId === null) return json({ error: "not_found" }, 404);
+  const removed = await services.store.forUser(user.id, token).removeUserSource(sourceId);
+  if (!removed) return json({ error: "not_found" }, 404);
+  const body: RemoveSourceResponse = { removed: true };
+  return json(body);
 }
 
 function digestDeps(services: Services): DigestDeps | null {

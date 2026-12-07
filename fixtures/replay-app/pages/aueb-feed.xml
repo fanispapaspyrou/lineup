@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>AUEB CS RSS Feed</title>
+    <link>https://aueb.example.test/</link>
+    <description>Department announcements and calls</description>
+    <item>
+      <title>Erasmus+ Summer School Call 2027</title>
+      <link>https://example.test/events/robotics-summit</link>
+      <description>Applications open for summer school grants.</description>
+    </item>
+  </channel>
+</rss>

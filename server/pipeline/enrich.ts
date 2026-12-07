@@ -74,6 +74,8 @@ export interface EnrichDeps {
   http: Http;
   /** SSRF-guarded fetcher for link-origin events during --reextract; never falls back to `http`. */
   linkHttp?: Http;
+  /** Raw SSRF-guarded fetcher without Firecrawl: for watched sources and their links. */
+  safeHttp?: Http;
   llm: LlmClient;
   now: () => Date;
   /** Global monthly LLM cap (LLM_MONTHLY_BUDGET_USD), summed from llm_calls. */
@@ -105,7 +107,7 @@ const BLOCKED_STATUSES = new Set([401, 403]);
  * Sources that list a post once and soon drop it (RSS feeds, `page` listings): a blocked post with
  * no text to read fails after MAX_EXTRACT_ATTEMPTS instead of waiting forever.
  */
-const NOT_RELISTED = new Set(["rss", "page"]);
+const NOT_RELISTED = new Set(["rss", "page", "custom"]);
 
 /** Blocked pages (with no listing to fall back on) of one source in one run before a warning. */
 export const PAGES_BLOCKED_NOTICE_AFTER = 3;
@@ -144,6 +146,11 @@ export interface EnrichOptions {
    * reusing the cached answer, so a prompt-only change takes effect.
    */
   reextractIds?: readonly number[];
+  /**
+   * Scoped extraction (e.g. newly discovered custom-source links): work only these pending events,
+   * still reusing cached extractions when available.
+   */
+  onlyIds?: readonly number[];
   /** Real-time deadline (epoch ms) for starting another event; defaults to the run's budget. */
   deadlineAt?: number;
 }
@@ -282,10 +289,11 @@ export async function enrichPending(
 
   // Bounded so a large backlog is worked through over several runs.
   const reextract = options.reextractIds;
+  const scopedIds = reextract ?? options.onlyIds;
   const pending =
-    reextract === undefined
+    scopedIds === undefined
       ? await store.eventsPendingExtraction(startedAt, config.limits.maxLlmCallsPerRun * 2)
-      : (await Promise.all(reextract.map((id) => store.getEvent(id)))).filter(
+      : (await Promise.all(scopedIds.map((id) => store.getEvent(id)))).filter(
           (event): event is StoredEvent => event?.status === "pending_extraction",
         );
   // Pages that refused us (401/403): read from listing text, or (no listing) stuck, per source.
@@ -302,11 +310,13 @@ export async function enrichPending(
     let page: Page;
     try {
       if (event.origin === "link") {
-        if (deps.linkHttp === undefined) {
+        const fetcher =
+          event.source === "custom" ? (deps.safeHttp ?? deps.linkHttp) : deps.linkHttp;
+        if (fetcher === undefined) {
           errors.push(`${label}: skipped link event (no SSRF-guarded fetcher configured)`);
           continue;
         }
-        const html = await deps.linkHttp.getText(event.canonicalUrl);
+        const html = await fetcher.getText(event.canonicalUrl);
         if (html.length > MAX_PAGE_BYTES) throw new Error("page too large");
         page = readPage(event.canonicalUrl, html);
       } else {
@@ -315,7 +325,13 @@ export async function enrichPending(
     } catch (error) {
       if (error instanceof UnsafeUrlError) {
         errors.push(`${label}: refused unsafe link URL (${error.reason})`);
-        await store.deferExtraction(event.id, now());
+        if (event.source === "custom") {
+          // Non-HTML (e.g. PDF download) or blocked link on a watched page won't become extractable:
+          // mark failed right away so it doesn't starve future watched-source announcements.
+          await store.failExtraction(event.id, 1, now());
+        } else {
+          await store.deferExtraction(event.id, now());
+        }
         continue;
       }
       const blocked = error instanceof HttpError && BLOCKED_STATUSES.has(error.status);

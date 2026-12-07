@@ -2,9 +2,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import type { GlobalSourceSummary } from "../../src/shared/api.js";
 import { ReplayAuth, SupabaseAuth, type Auth } from "../auth/auth.js";
 import { mailFromEnv, type DigestDeps } from "../digest/digest.js";
 import { OutboxMailer, ResendMailer } from "../digest/mailer.js";
+import { loadScoutConfig, summarizeGlobalSources } from "../pipeline/config.js";
 import { FirecrawlFallbackHttp, FirecrawlScraper, ScrapeBudget } from "../pipeline/firecrawl.js";
 import { ReplayHttp, type Http } from "../pipeline/http.js";
 import { AnthropicLlm, ReplayLlm, type LlmClient } from "../pipeline/llm.js";
@@ -20,14 +22,37 @@ export interface Services {
   store: Store;
   auth: Auth;
   llm: LlmClient;
-  /** Fetches pages for add-by-link; a new one per request (its Firecrawl budget is per request). */
+  /** Fetches pages for add-by-link; a new one per request (per-request Firecrawl budget). */
   linkHttp: () => Http;
+  /** Raw SSRF-guarded fetcher (NO Firecrawl): for watched sources so private feed URLs never leak. */
+  safeHttp: () => Http;
   now: () => Date;
   monthlyBudgetUsd: number;
+  /** Read-only summary of curated global sources shown on /sources. */
+  globalSources: readonly GlobalSourceSummary[];
   /** Digests (Send now, unsubscribe), or why mail isn't configured: the rest of the app still runs. */
   digest: DigestDeps | { error: string };
   /** Replay only: test endpoints under /api/__test/ use these. */
   replay?: { auth: ReplayAuth; llm: ReplayLlm; store: MemoryStore; outbox: OutboxMailer };
+}
+
+/** Fallback list when config/sources.yaml isn't bundled (e.g. serverless); tested against config/sources.yaml. */
+export const DEFAULT_GLOBAL_SOURCES: readonly GlobalSourceSummary[] = [
+  { name: "Devpost Hackathons", kind: "devpost", cadence: "daily" },
+  { name: "Major League Hacking (MLH)", kind: "mlh", cadence: "daily" },
+  { name: "HackTrack Europe", kind: "hacktrack", cadence: "daily" },
+  { name: "Luma Athens Events", kind: "luma-nearby", cadence: "daily" },
+  { name: "Opportunities for Youth", kind: "rss", cadence: "weekly" },
+  { name: "Opportunity Desk", kind: "rss", cadence: "weekly" },
+  { name: "International SWE Internships", kind: "github-list", cadence: "weekly" },
+];
+
+async function loadGlobalSources(): Promise<readonly GlobalSourceSummary[]> {
+  try {
+    return summarizeGlobalSources(await loadScoutConfig("config/sources.yaml"));
+  } catch {
+    return DEFAULT_GLOBAL_SOURCES;
+  }
 }
 
 /** Replay digests sign unsubscribe links with a fixed secret (never used live). */
@@ -58,13 +83,16 @@ export async function createReplayServices(dir = REPLAY_APP_DIR): Promise<Servic
   const llm = new ReplayLlm(dir);
   const http = new ReplayHttp(dir);
   const outbox = new OutboxMailer();
+  const globalSources = await loadGlobalSources();
   return {
     store,
     auth,
     llm,
     linkHttp: () => http,
+    safeHttp: () => http,
     now: () => now,
     monthlyBudgetUsd: 10,
+    globalSources,
     digest: {
       store,
       mailer: outbox,
@@ -107,6 +135,8 @@ export function createLiveServices(env: NodeJS.ProcessEnv): Services {
   return {
     store,
     linkHttp,
+    safeHttp: () => new SafeHttp(),
+    globalSources: DEFAULT_GLOBAL_SOURCES,
     digest:
       "error" in mail
         ? mail

@@ -14,6 +14,7 @@ import { FetchHttp, ReplayHttp, type Http } from "./http.js";
 import { AnthropicLlm, ReplayLlm, type LlmClient } from "./llm.js";
 import { normalizeItem } from "./normalize.js";
 import { SafeHttp } from "./safe-http.js";
+import { pollCustomSources } from "../sources/watched-sources.js";
 import { buildSources } from "./sources/index.js";
 import type { ScoutedEvent } from "./types.js";
 
@@ -41,6 +42,8 @@ export interface PipelineDeps {
   http: Http;
   /** SSRF-guarded fetcher for re-extracting user-added link events safely. */
   linkHttp?: Http;
+  /** Raw SSRF-guarded fetcher without Firecrawl: for polling watched sources safely. */
+  safeHttp?: Http;
   llm: LlmClient;
   now: () => Date;
   mode: RunSummary["mode"];
@@ -51,6 +54,12 @@ export interface PipelineDeps {
 
 /** Consecutive failed runs of one source before the run reports it as broken. */
 export const SOURCE_BROKEN_AFTER = 3;
+/** Weekly sources skip live runs when they succeeded less than 6 days ago. */
+export const WEEKLY_SOURCE_INTERVAL_MS = 6 * 86_400_000;
+
+function sourceLastRunKey(name: string): string {
+  return `source-last-run:${name}`;
+}
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -185,9 +194,23 @@ export async function runPipeline(
     const survivors: ScoutedEvent[] = [];
     const fetchErrors = new Map<string, string | null>();
     for (const source of sources) {
+      if (source.cadence === "weekly" && deps.mode === "live") {
+        const lastRaw = await store.getSetting(sourceLastRunKey(source.name));
+        const lastMs = lastRaw === null ? Number.NaN : Date.parse(lastRaw);
+        if (Number.isFinite(lastMs) && startedAt.getTime() - lastMs < WEEKLY_SOURCE_INTERVAL_MS) {
+          continue;
+        }
+      }
       try {
         const result = await source.fetch();
         fetchErrors.set(source.name, null);
+        if (source.cadence === "weekly" && deps.mode === "live") {
+          await store.saveSetting(
+            sourceLastRunKey(source.name),
+            startedAt.toISOString(),
+            startedAt,
+          );
+        }
         errors.push(...result.warnings);
         itemsFetched += result.items.length;
         for (const item of result.items) {
@@ -222,6 +245,7 @@ export async function runPipeline(
 
     const deadlineAt = Date.now() + EXTRACTION_TIME_BUDGET_MS;
     await enrichPending(deps, runId, errors, llm, { deadlineAt });
+    itemsNew += await pollCustomSources(deps, runId, errors, llm, startedAt, deadlineAt);
     if (options.reextract !== undefined && options.reextract > 0) {
       await reextractReady(deps, runId, errors, llm, options.reextract, startedAt, deadlineAt);
     }
@@ -339,6 +363,7 @@ export async function createLiveDeps(
     sourceHttp,
     http,
     linkHttp,
+    safeHttp,
     llm: new AnthropicLlm(
       new Anthropic({ apiKey, timeout: EXTRACTION_TIMEOUT_MS, maxRetries: 2 }),
       EXTRACTION_TIMEOUT_MS,

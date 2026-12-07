@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { parse, YAMLError } from "yaml";
 import { z } from "zod";
+import type { GlobalSourceSummary } from "../../src/shared/api.js";
 import { cityById } from "../../src/shared/cities.js";
 import { eventTypeSchema } from "./event-type.js";
 import { feedName } from "./sources/feed.js";
@@ -19,6 +20,9 @@ export { eventTypeSchema, type EventType } from "./event-type.js";
 /** A curated city id (src/shared/cities.ts). */
 const cityId = z.string().refine((id) => cityById(id) !== undefined, "unknown city id");
 
+export const cadenceSchema = z.enum(["daily", "weekly"]).default("daily");
+export type SourceCadence = z.infer<typeof cadenceSchema>;
+
 /**
  * Feed sources (Luma, RSS, ICS): their URL, a name (logs use it, never the URL, which may hold a
  * secret token), the type for items whose title names none, and optionally the curated city the
@@ -29,6 +33,7 @@ const feedOptions = {
   name: z.string().trim().min(1),
   type: eventTypeSchema.optional(),
   city: cityId.optional(),
+  cadence: cadenceSchema,
 };
 
 /**
@@ -55,14 +60,14 @@ export const scoutConfigSchema = z.strictObject({
   sources: z
     .array(
       z.discriminatedUnion("kind", [
-        z.strictObject({ kind: z.literal("devpost") }),
-        z.strictObject({ kind: z.literal("mlh") }),
+        z.strictObject({ kind: z.literal("devpost"), cadence: cadenceSchema }),
+        z.strictObject({ kind: z.literal("mlh"), cadence: cadenceSchema }),
         z.strictObject({ kind: z.literal("luma"), ...feedOptions }),
         z.strictObject({ kind: z.literal("rss"), ...feedOptions }),
         z.strictObject({ kind: z.literal("ics"), ...feedOptions }),
         // Every public Luma event near each active city (cities with ≥ 1 user; Athens always).
-        z.strictObject({ kind: z.literal("luma-nearby") }),
-        z.strictObject({ kind: z.literal("hacktrack") }),
+        z.strictObject({ kind: z.literal("luma-nearby"), cadence: cadenceSchema }),
+        z.strictObject({ kind: z.literal("hacktrack"), cadence: cadenceSchema }),
         // A site with no feed: the links on a listing page that match `linkPattern`.
         z.strictObject({
           kind: z.literal("page"),
@@ -73,6 +78,17 @@ export const scoutConfigSchema = z.strictObject({
             .refine(isValidRegExp, "must be a valid regular expression"),
           /** Fetch through Firecrawl (needs FIRECRAWL_API_KEY): for listings built by JavaScript. */
           render: z.boolean().optional(),
+        }),
+        // Curated Markdown table on GitHub (e.g. international SWE internship lists); 0 Firecrawl calls.
+        z.strictObject({
+          kind: z.literal("github-list"),
+          ...feedOptions,
+          locationPattern: z
+            .string()
+            .min(1)
+            .refine(isValidRegExp, "must be a valid regular expression")
+            .optional(),
+          maxItems: z.number().int().positive().max(200).optional(),
         }),
       ]),
     )
@@ -131,4 +147,20 @@ export function parseScoutConfig(text: string): ScoutConfig {
 
 export async function loadScoutConfig(path: string): Promise<ScoutConfig> {
   return parseScoutConfig(await readFile(path, "utf8"));
+}
+
+const BUILTIN_LABELS: Record<string, string> = {
+  devpost: "Devpost Hackathons",
+  mlh: "Major League Hacking (MLH)",
+  hacktrack: "HackTrack Europe",
+  "luma-nearby": "Luma Athens Events",
+};
+
+/** Public summary of globally tracked sources for the /sources page accordion. */
+export function summarizeGlobalSources(config: ScoutConfig): GlobalSourceSummary[] {
+  return config.sources.map((source) => ({
+    name: "name" in source ? source.name : (BUILTIN_LABELS[source.kind] ?? source.kind),
+    kind: source.kind,
+    cadence: source.cadence,
+  }));
 }

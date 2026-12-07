@@ -1,3 +1,6 @@
 {
-  "https://example.test/events/robotics-summit": "pages/robotics-summit.html"
+  "https://example.test/events/robotics-summit": "pages/robotics-summit.html",
+  "https://aueb.example.test/announcements": "pages/aueb-announcements.html",
+  "https://aueb.example.test/feed.xml": "pages/aueb-feed.xml",
+  "https://example.test/not-a-source": "pages/not-a-source.html"
 }
