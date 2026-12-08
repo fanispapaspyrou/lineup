@@ -182,6 +182,10 @@ npm run e2e
 - **E2E** follows the full journey in replay mode on a 390×844 viewport: landing, sign-up, onboarding, the scored feed, filters, calendar export, add-by-link, Who's Going, dismiss/restore, and the digest.
 - Stop any running `npm run dev` before `npm run e2e`. Vite allows one dev server per project.
 
+## Origins
+
+Lineup started as [Hackscout](https://github.com/fanispapaspyrou/hackscout), a Telegram agent I built for myself: it scouted hackathons daily, extracted dates and deadlines with Claude under a $1/month cost cap, and tracked my applications through buttons and deadline reminders. Once it worked for me, I rebuilt it for everyone: one shared scout, a score per person, and a web app instead of a bot. Hackscout is now archived; its pipeline lives on here.
+
 ## License
 
 No license has been granted yet. The source is public to read, but all rights are reserved.
