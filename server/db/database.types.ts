@@ -481,6 +481,7 @@ export type Database = {
       }
       user_event_scores: {
         Row: {
+          event_hash: string | null
           event_id: number
           model: string
           parts: Json | null
@@ -492,6 +493,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          event_hash?: string | null
           event_id: number
           model: string
           parts?: Json | null
@@ -502,6 +504,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          event_hash?: string | null
           event_id?: number
           model?: string
           parts?: Json | null

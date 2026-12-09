@@ -412,6 +412,7 @@ export function storeContract(
         reason: "Robotics in Athens",
         parts: { fit: 3, payoff: 2, handsOn: 2, logistics: 2, eligible: true },
         model: "haiku" as const,
+        eventHash: "event-hash-1",
       };
       await store.saveScores(userId, [{ ...llm, scoredAt: later.toISOString() }]);
       const expected = [{ ...llm, scoredAt: later.toISOString() }];

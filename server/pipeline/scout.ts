@@ -309,7 +309,8 @@ export async function createReplayDeps(
   };
 }
 
-export const DEFAULT_MONTHLY_BUDGET_USD = 10;
+/** €25 a month (at ~1.12 USD per euro): AI scoring for ~100 users plus the shared extraction. */
+export const DEFAULT_MONTHLY_BUDGET_USD = 28;
 
 export function monthlyBudgetFromEnv(env: NodeJS.ProcessEnv): number {
   const raw = env.LLM_MONTHLY_BUDGET_USD;

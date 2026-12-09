@@ -3,6 +3,7 @@ import type { ScoreParts, ScoringState } from "../../src/shared/api.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, UserEventStatus, UserScore } from "../store/store.js";
 import { heuristicScore, inWindow, isClosingSoon, tierFor } from "./match.js";
+import { eventHash } from "./prompt.js";
 import { byHeuristic, candidatesFor, TOP_CANDIDATES, type Candidate } from "./score-user.js";
 
 /** How long a Quick match (LLM down or over budget) waits before the client retries scoring. */
@@ -27,7 +28,7 @@ export interface FeedItem {
   score: number;
   /** "Why it fits you"; null for a Quick match. */
   reason: string | null;
-  /** The five 0–2 rubric parts; null for a Quick match or legacy score. */
+  /** The four rubric parts and eligibility; null for a Quick match or legacy score. */
   parts: ScoreParts | null;
   /** llm: scored for the current profile. quick: heuristic (not scored yet, or the LLM fell back). */
   source: "llm" | "quick";
@@ -72,7 +73,8 @@ export function buildFeed(
   );
   const candidates = candidatesFor(profile, events, statuses, now, addedByMe, fromWatchedSources);
   // Pending: a top candidate was never scored for this profile, or only got a Quick match a while
-  // ago (the quiet retry). A recent Quick match waits for the next visit or the cron.
+  // ago (the quiet retry), or its AI score was made from facts that changed since (it stays shown
+  // until the new one lands). A recent attempt waits for the next visit or the cron.
   const tried = new Map(
     scores
       .filter((score) => score.profileHash === profile.profileHash)
@@ -82,10 +84,9 @@ export function buildFeed(
   const retryBefore = now.getTime() - QUICK_MATCH_RETRY_MS;
   const needsRetry = topCandidates.some((candidate) => {
     const score = tried.get(candidate.event.id);
-    return (
-      score === undefined ||
-      (score.model === "heuristic" && Date.parse(score.scoredAt) < retryBefore)
-    );
+    if (score === undefined) return true;
+    if (Date.parse(score.scoredAt) >= retryBefore) return false;
+    return score.model === "heuristic" || score.eventHash !== eventHash(candidate.event);
   });
   const hasQuickTop = topCandidates.some((candidate) => !fresh.has(candidate.event.id));
   const scoringPending = needsRetry && !capped;
@@ -134,7 +135,14 @@ export function buildFeed(
       // In "For you", never display fake heuristic numbers: wait for real AI scores (keep newly
       // added links visible as pending so users never lose a link they just pasted).
       if (query.view === "all" && !isLink) continue;
-    } else if (query.view === "all" && score.parts?.eligible === false && !isLink) {
+    } else if (
+      query.view === "all" &&
+      score.parts?.eligible === false &&
+      !isLink &&
+      // Only a requirement the event states (verified) hides it: an "ineligible" judged from
+      // anything else stays visible as a 0 with its reason, so a model mistake can't hide it.
+      candidate.event.eligibility !== null
+    ) {
       // Ineligible scouted events (e.g. outside user's age range) stay out of "For you".
       continue;
     }

@@ -237,6 +237,7 @@ function toUserScore(row: ScoreRow): UserScore {
     parts: parseParts(row.parts),
     model: scoreModelSchema.parse(row.model),
     profileHash: row.profile_hash,
+    ...(row.event_hash === null ? {} : { eventHash: row.event_hash }),
     scoredAt: new Date(row.scored_at).toISOString(),
   };
 }
@@ -790,6 +791,7 @@ export class SupabaseStore implements Store {
                 },
           model: score.model,
           profile_hash: score.profileHash,
+          event_hash: score.eventHash ?? null,
           scored_at: score.scoredAt,
         })),
         { onConflict: "user_id,event_id,profile_hash" },

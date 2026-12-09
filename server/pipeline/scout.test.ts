@@ -246,7 +246,7 @@ describe("runPipeline (replay)", () => {
 
 describe("monthlyBudgetFromEnv", () => {
   it("defaults to $10 and refuses nonsense", () => {
-    expect(monthlyBudgetFromEnv({})).toBe(10);
+    expect(monthlyBudgetFromEnv({})).toBe(28);
     expect(monthlyBudgetFromEnv({ LLM_MONTHLY_BUDGET_USD: "2.5" })).toBe(2.5);
     expect(() => monthlyBudgetFromEnv({ LLM_MONTHLY_BUDGET_USD: "lots" })).toThrow();
   });
