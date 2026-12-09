@@ -192,7 +192,6 @@
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
     "additional_redirect_urls": [
       "http://localhost:5173/**",
-      "https://*-fanispapaspyrou.vercel.app/**",
       "https://meetlineup.app/**",
       "https://www.meetlineup.app/**"
     ],
