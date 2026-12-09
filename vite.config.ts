@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => {
           name: "Lineup",
           short_name: "Lineup",
           description:
-            "Your personal lineup of high-signal hackathons, conferences, meetups and competitions.",
+            "Your personal lineup of tech opportunities: hackathons, fellowships, conferences and meetups, scored 0 to 10 for you.",
           start_url: "/app",
           scope: "/",
           display: "standalone",

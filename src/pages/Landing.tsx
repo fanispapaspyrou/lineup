@@ -74,11 +74,11 @@ export function Landing() {
             <div className="grid gap-10 pt-4 sm:pt-8 lg:grid-cols-[1fr_minmax(0,34rem)] lg:items-start lg:gap-16 lg:pt-10">
               <div className="flex flex-col items-start gap-5 sm:gap-7 lg:pt-4">
                 <h1 data-hero-title className="font-bill text-bill-2xl sm:text-bill-4xl">
-                  Never miss the opportunities that matter.
+                  Never miss the tech opportunities that matter.
                 </h1>
                 <p data-hero-rise className="max-w-md text-lg sm:text-xl">
-                  Conferences, fellowships, competitions and meetups, scouted every morning and
-                  scored 0 to 10 for you, with the reason why.
+                  Hackathons, fellowships, conferences and meetups in tech, scouted every morning
+                  and scored 0 to 10 for you, with the reason why.
                 </p>
                 <div data-hero-rise className="flex flex-wrap items-center gap-3">
                   <Link
