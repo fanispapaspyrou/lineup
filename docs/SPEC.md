@@ -118,6 +118,7 @@ Telegram/Discord bots; in-app chat; AI chatbot for adding events (URL input only
 - `digests`: id, user_id, kind (scheduled / manual), event_ids (bigint[]), resend_id, status (sent / logged / failed), sent_at.
 - `llm_calls`: id, run_id, user_id, purpose (extract / escalate / score / source_check), url, model, outcome, input_tokens, output_tokens, cost_usd, at.
 - `runs`, `source_health`, `settings` (Firecrawl counters): as in `events_agent`.
+- `user_activity`: (user_id, day) pk, cascades with the user. One row per user per UTC day with at least one signed-in API request (recorded in `requireSession`, at most one write per user per day per process; a failed write is logged and never fails the request). Service role only (no policies). `npm run stats` reports DAU, WAU (last 7 days), MAU (last 30 days) and 8 rolling weekly windows with week-over-week change; "active" means signed in and used the app that day.
 - **RLS:**
   - `profiles`: a user selects and updates only their own row.
   - `events`: authenticated users may select `status = 'ready'` events that are scouted or in their own `user_links` (`can_see_event()`), through column grants that exclude `added_by`, `listing_text`, `extract_attempts` and `dedupe_hash`. The API derives "Added by you" server-side.

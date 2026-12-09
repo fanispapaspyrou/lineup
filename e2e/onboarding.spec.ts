@@ -65,7 +65,7 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   ]);
 });
 
-test("a returning user signs in straight to their lineup", async ({ page }) => {
+test("a returning user signs in straight to their lineup", async ({ page, request }) => {
   const email = `alex+back${String(Date.now())}@example.test`;
   await onboardAlex(page, email);
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -75,6 +75,16 @@ test("a returning user signs in straight to their lineup", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { name: "Your lineup" })).toBeVisible();
+
+  // Active users: two sessions on the same (frozen replay) day count as one active day.
+  const userId = await page.evaluate(() => {
+    const raw = localStorage.getItem("lineup.replay.session");
+    return raw === null ? null : (JSON.parse(raw) as { user: { id: string } }).user.id;
+  });
+  const { activity } = (await (await request.get("/api/__test/activity")).json()) as {
+    activity: { userId: string; day: string }[];
+  };
+  expect(activity.filter((row) => row.userId === userId)).toEqual([{ userId, day: "2026-12-05" }]);
 });
 
 test("edits the profile from the feed and saves without changes", async ({ page }) => {

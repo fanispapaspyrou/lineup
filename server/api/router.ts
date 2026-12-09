@@ -13,6 +13,7 @@ import {
   postScore,
   postSource,
   putMe,
+  replayActivity,
   replayAuth,
   replayAuthMail,
   replayLlmCalls,
@@ -126,6 +127,11 @@ route(
   "GET",
   "/__test/auth/mail",
   replayOnly(async (_request, ctx) => replayAuthMail(await ctx.services())),
+);
+route(
+  "GET",
+  "/__test/activity",
+  replayOnly(async (_request, ctx) => replayActivity(await ctx.services())),
 );
 route(
   "GET",

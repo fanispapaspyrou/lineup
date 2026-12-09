@@ -24,6 +24,7 @@ import {
 import {
   HORIZON_DAYS,
   MAX_CACHED_PROFILE_HASHES,
+  type ActivityDay,
   type CachedExtraction,
   type CustomSource,
   type CustomSourceInput,
@@ -845,6 +846,35 @@ export class SupabaseStore implements Store {
       throw new Error(`user email: ${error.message}`);
     }
     return data.user.email ?? null;
+  }
+
+  async recordActivity(userId: string, day: string): Promise<void> {
+    check(
+      "record activity",
+      await this.db
+        .from("user_activity")
+        .upsert({ user_id: userId, day }, { onConflict: "user_id,day", ignoreDuplicates: true }),
+    );
+  }
+
+  async activitySince(sinceDay: string): Promise<ActivityDay[]> {
+    // PostgREST caps a response at 1,000 rows: page through in a stable order.
+    const PAGE = 1000;
+    const rows: ActivityDay[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const page = checkData(
+        "read activity",
+        await this.db
+          .from("user_activity")
+          .select("user_id, day")
+          .gte("day", sinceDay)
+          .order("day", { ascending: true })
+          .order("user_id", { ascending: true })
+          .range(from, from + PAGE - 1),
+      );
+      rows.push(...page.map((row) => ({ userId: row.user_id, day: row.day })));
+      if (page.length < PAGE) return rows;
+    }
   }
 
   async digestsSince(userId: string, since: Date): Promise<DigestRecord[]> {
