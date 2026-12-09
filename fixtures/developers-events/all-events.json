@@ -1,0 +1,170 @@
+[
+  {
+    "name": "DevFest Athens 2026",
+    "date": [
+      1797033600000
+    ],
+    "hyperlink": "https://gdg.community.dev/events/details/google-gdg-athens-presents-devfest-athens-2026-1/",
+    "location": "Moschato (Greece)",
+    "city": "Moschato",
+    "country": "Greece",
+    "misc": "",
+    "cfp": {},
+    "closedCaptions": false,
+    "scholarship": false,
+    "sponsoringBadge": false,
+    "status": "open",
+    "tags": [
+      {
+        "key": "language",
+        "value": "greek"
+      },
+      {
+        "key": "tech",
+        "value": "android"
+      },
+      {
+        "key": "topic",
+        "value": "ai"
+      },
+      {
+        "key": "topic",
+        "value": "cloud"
+      }
+    ]
+  },
+  {
+    "name": "Devoxx Greece",
+    "date": [
+      1807747200000,
+      1807920000000
+    ],
+    "hyperlink": "https://devoxx.gr/",
+    "location": "Athens (Greece)",
+    "city": "Athens",
+    "country": "Greece",
+    "misc": "<a href=\"https://dvgr27.cfp.dev/\"><img alt=\"CFP Devoxx Greece\" src=\"https://img.shields.io/static/v1?label=CFP&message=until%2030-November-2026&color=red\"></a>",
+    "cfp": {
+      "link": "https://dvgr27.cfp.dev/",
+      "until": "30-November-2026",
+      "untilDate": 1795996800000
+    },
+    "sponsoring": "https://devoxx.gr/#sponsors",
+    "closedCaptions": false,
+    "scholarship": false,
+    "sponsoringBadge": true,
+    "status": "open",
+    "tags": [
+      {
+        "key": "language",
+        "value": "greek"
+      },
+      {
+        "key": "tech",
+        "value": "java"
+      },
+      {
+        "key": "topic",
+        "value": "jvm"
+      },
+      {
+        "key": "topic",
+        "value": "developers"
+      }
+    ]
+  },
+  {
+    "name": "eBPF Security Summit Online 2027",
+    "date": [
+      1801008000000
+    ],
+    "hyperlink": "https://ebpf.io/summit-2027/",
+    "location": "Online",
+    "city": "Online",
+    "country": "Online",
+    "misc": "<a href=\"https://sessionize.com/ebpf-security-summit-2027/\"><img alt=\"CFP eBPF Security Summit Online 2027\" src=\"https://img.shields.io/static/v1?label=CFP&message=until%2024-November-2026&color=red\"></a>",
+    "cfp": {
+      "link": "https://sessionize.com/ebpf-security-summit-2027/",
+      "until": "24-November-2026",
+      "untilDate": 1795478400000,
+      "durations": [
+        "talk:5",
+        "talk:20"
+      ]
+    },
+    "closedCaptions": false,
+    "scholarship": false,
+    "sponsoringBadge": false,
+    "status": "open",
+    "tags": [
+      {
+        "key": "language",
+        "value": "english"
+      },
+      {
+        "key": "tech",
+        "value": "ebpf"
+      },
+      {
+        "key": "topic",
+        "value": "security"
+      },
+      {
+        "key": "topic",
+        "value": "open-source"
+      }
+    ]
+  },
+  {
+    "name": "BSides RDU 2026",
+    "date": [
+      1797552000000
+    ],
+    "hyperlink": "https://bsidesrdu.org",
+    "location": "Raleigh, NC (USA)",
+    "city": "Raleigh, NC",
+    "country": "USA",
+    "misc": "<a href=\"https://sessionize.com/bsides-rdu-2026\"><img alt=\"CFP BSides RDU 2026\" src=\"https://img.shields.io/static/v1?label=CFP&message=until%2031-July-2026&color=red\"></a>",
+    "cfp": {
+      "link": "https://sessionize.com/bsides-rdu-2026",
+      "until": "31-July-2026",
+      "untilDate": 1785456000000
+    },
+    "closedCaptions": false,
+    "scholarship": false,
+    "sponsoringBadge": false,
+    "status": "open",
+    "tags": [
+      {
+        "key": "tech",
+        "value": "cybersecurity"
+      },
+      {
+        "key": "topic",
+        "value": "information-security"
+      },
+      {
+        "key": "language",
+        "value": "english"
+      }
+    ]
+  },
+  {
+    "name": "Craft Conf",
+    "date": [
+      1493078400000,
+      1493337600000
+    ],
+    "hyperlink": "https://craft-conf.com/",
+    "location": "Budapest (Hungary)",
+    "city": "Budapest",
+    "country": "Hungary",
+    "misc": "",
+    "cfp": {},
+    "closedCaptions": false,
+    "scholarship": false,
+    "sponsoringBadge": false,
+    "status": "open",
+    "tags": []
+  }
+]

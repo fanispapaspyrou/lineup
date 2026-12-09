@@ -2,6 +2,8 @@ import { cityById, DEFAULT_CITY_ID, type City } from "../../../src/shared/cities
 import type { ScoutConfig, SourceConfig } from "../config.js";
 import type { Renderer } from "../firecrawl.js";
 import type { Http } from "../http.js";
+import { AwesomeMlssSource } from "./awesome-mlss.js";
+import { DevelopersEventsSource } from "./developers-events.js";
 import { DevpostSource } from "./devpost.js";
 import { GithubListSource } from "./github-list.js";
 import { HackTrackSource } from "./hacktrack.js";
@@ -106,6 +108,10 @@ export function buildSources(
         return [scoped(new PageSource(http, source, renderer))];
       case "github-list":
         return [scoped(new GithubListSource(http, source))];
+      case "developers-events":
+        return [scoped(new DevelopersEventsSource(http, source, now))];
+      case "awesome-mlss":
+        return [scoped(new AwesomeMlssSource(http, source, now))];
     }
   });
 }

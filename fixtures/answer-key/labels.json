@@ -176,6 +176,37 @@
       "access": ["application"],
       "online": false,
       "city": ["Berlin"]
+    },
+    {
+      "page": "ellis-winter-school-trento",
+      "note": "ELLIS AI winter school in Brunico, Italy; page states dates and place but no application deadline",
+      "status": ["ready"],
+      "start": ["2027-01-25"],
+      "end": ["2027-01-29"],
+      "deadline": [null],
+      "online": false,
+      "city": ["Brunico", "Bruneck", "Brunico/Bruneck"]
+    },
+    {
+      "page": "salto-ai-youth-workers",
+      "note": "Erasmus+ SALTO-YOUTH AI & IT training course in Slovakia with explicit application deadline and funded travel/stay",
+      "status": ["ready"],
+      "start": ["2027-03-02"],
+      "end": ["2027-03-06"],
+      "deadline": ["2026-12-17"],
+      "access": ["application"],
+      "online": false,
+      "city": ["Čadca", "Cadca"]
+    },
+    {
+      "page": "meetup-k8s-athens-vol29",
+      "note": "Athens Kubernetes Meetup ICS event; Meetup page has JSON-LD start/end times in EET and venue in Athens",
+      "status": ["ready"],
+      "start": ["2026-12-18"],
+      "end": ["2026-12-18"],
+      "deadline": [null],
+      "online": false,
+      "city": ["Athens", "Athina"]
     }
   ],
   "profiles": {

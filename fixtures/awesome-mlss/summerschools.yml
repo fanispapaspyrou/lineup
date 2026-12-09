@@ -1,0 +1,105 @@
+- title: Bumblekite Machine Learning Spring School in Health, Care and Biosciences
+  year: 2027
+  id: bumblekite27
+  full_name: Bumblekite 2027 – Machine Learning Spring School in Health, Care and
+    Biosciences
+  link: https://www.bumblekite.com/bumblekite-27
+  deadline: TBA
+  timezone: Europe/London
+  place: Cambridge, United Kingdom
+  date: April 11 - April 18, 2027
+  start: 2027-04-11
+  end: 2027-04-18
+  sub:
+    - Health
+    - Bio
+    - ML
+  note: Application deadline not yet published; applying is free and a
+    registration fee applies for accepted participants. Subscribe to the
+    Bumblekite newsletter for updates.
+  email: team@bumblekite.com
+  description: Bumblekite 2027 is a machine learning spring school on health, care
+    and biosciences held at the Ray Dolby Centre, Cavendish Laboratory,
+    University of Cambridge, with lectures, tutorials and a social programme for
+    participants interested in real-world ML applications in these sectors.
+  image: https://images.squarespace-cdn.com/content/v1/5e176b36a659cc3920d4038c/1598711702923-U9G274MDT9BPOXBH2Q2L/Bumblekite_logomark_.png
+  location:
+    latitude: 52.2053
+    longitude: 0.1218
+  series: Bumblekite Machine Learning Summer School in Health
+- title: Generative Modeling Spring School (GeMSS)
+  year: 2027
+  id: gemss27
+  full_name: Generative Modeling Spring School (GeMSS) 2027
+  link: https://gemss.ai/2027/
+  deadline: TBA
+  timezone: Europe/Madrid
+  place: Madrid, Spain
+  date: March 15 - March 19, 2027
+  start: 2027-03-15
+  end: 2027-03-19
+  sub:
+    - GenAI
+    - ML
+  note: Application deadline and fees to be announced (separate PhD student,
+    academic and industry fee categories).
+  description: GeMSS 2027, hosted by Universidad Carlos III de Madrid with Inria
+    and DTU, covers deep generative models including latent variable models,
+    diffusion and flow-based models and autoregressive models, with three days
+    of foundational lectures followed by invited talks on state-of-the-art
+    research.
+  location:
+    latitude: 40.4168
+    longitude: -3.7038
+  series: Generative Modeling Summer School
+- title: Winter School on Social Robotics, AI and Multimedia (SoRAIM)
+  year: 2027
+  id: soraim27
+  full_name: ACM Europe Winter School on Social Robotics, Artificial Intelligence
+    and Multimedia (SoRAIM'27)
+  link: https://project.inria.fr/soraim/
+  deadline: TBA
+  timezone: Europe/Paris
+  place: Autrans, France
+  date: February 1 - February 5, 2027
+  start: 2027-02-01
+  end: 2027-02-05
+  sub:
+    - RO
+    - HCI
+    - CV
+  note: "Rolling admissions: applications open 1 September 2026 and are processed
+    in batches; selected applicants pay within 10 days of notification. Fee: 700
+    EUR (shared room) or 850 EUR (single room) including accommodation, most
+    meals and transport from Grenoble."
+  description: The ACM Europe Winter School on Social Robotics, AI and Multimedia
+    brings together researchers from computer vision, speech processing and
+    human-robot interaction with a shared interest in socially intelligent
+    systems, through expert-led courses, hands-on sessions and networking in a
+    mountain retreat near Grenoble.
+  image: https://project.inria.fr/soraim/files/2026/05/cropped-header_whitebackground_2027.png
+  location:
+    latitude: 45.1756
+    longitude: 5.545
+  series: Winter School on Social Robotics, AI and Multimedia (SoRAIM)
+- title: Summer School on AI and Big Data
+  year: 2026
+  id: ssaibd2026
+  full_name: 12th International Summer School on AI and Big Data
+  link: https://scads.ai/event/summer-schools/summer-school-2026/
+  deadline: 2026-06-14
+  timezone: Europe/Berlin
+  place: Leipzig, Germany
+  date: June 22 - June 26, 2026
+  start: 2026-06-22
+  end: 2026-06-26
+  sub:
+    - ML
+    - GenAI
+  series: International Summer School on AI and Big Data
+  description: The theme is Neuro+Symbolic AI, focusing on an emerging paradigm
+    that combines the strengths of neural learning and symbolic reasoning,
+    augmented with foundations in each of these.
+  location:
+    latitude: 51.34
+    longitude: 12.375
