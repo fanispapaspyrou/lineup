@@ -251,15 +251,11 @@ async function scoreCandidates(
   const note = (text: string): void => {
     if (!notes.includes(text)) notes.push(text);
   };
-  // Budget: reserve each call's worst case up front, so parallel calls can't overshoot the caps.
+  // Budget: reserve each call's worst case atomically in the database before it starts, so
+  // parallel batches and concurrent serverless invocations can't pass the same cap check.
   // Cron runs (runId != null) are bounded by CRON_CANDIDATES and the monthly budget, not the user's
   // interactive daily cap, so scheduled or version-bump re-scores never lock a user out of editing.
   const isCron = run.runId !== undefined && run.runId !== null;
-  let reservedUsd = await store.llmSpendSince(monthStart(now));
-  let callsLeft = isCron
-    ? Infinity
-    : DAILY_SCORE_CALLS -
-      (await store.llmCallsSince(userId, "score", startOfUtcDay(now), { interactiveOnly: true }));
 
   const scoreBatch = async (batch: readonly Candidate[]): Promise<Map<number, ValidScore>> => {
     const cards = batch.map((candidate) =>
@@ -267,18 +263,39 @@ async function scoreCandidates(
     );
     const prompt = scoringPrompt(profile, cards, taste);
     const worst = worstCaseCostUsd(HAIKU, SCORING_SYSTEM.length + prompt.length, MAX_TOKENS);
-    if (callsLeft <= 0) {
-      note("daily scoring cap reached");
-      return new Map();
-    }
-    if (reservedUsd + worst > deps.monthlyBudgetUsd) {
-      note("LLM monthly budget reached");
-      return new Map();
-    }
-    callsLeft--;
-    reservedUsd += worst;
     const ids = batch.map((candidate) => candidate.event.id);
     const url = scoringUrl(profile.profileHash, ids);
+    const reservation = await store.reserveLlmCall(
+      {
+        runId: run.runId ?? null,
+        userId,
+        purpose: "score",
+        url,
+        model: HAIKU,
+        costUsd: worst,
+        at: deps.now(),
+      },
+      {
+        ...(isCron
+          ? {}
+          : {
+              daily: {
+                since: startOfUtcDay(now),
+                limit: DAILY_SCORE_CALLS,
+                interactiveOnly: true,
+              },
+            }),
+        monthly: { since: monthStart(now), budgetUsd: deps.monthlyBudgetUsd },
+      },
+    );
+    if (!reservation.ok) {
+      note(
+        reservation.reason === "daily_cap"
+          ? "daily scoring cap reached"
+          : "LLM monthly budget reached",
+      );
+      return new Map();
+    }
     let outcome = "ok";
     let usage: LlmUsage = { inputTokens: 0, outputTokens: 0 };
     let cost: number | null = null;
@@ -314,18 +331,12 @@ async function scoreCandidates(
       console.error("scoring:", error instanceof Error ? error.message : String(error));
     }
     try {
-      await store.recordLlmCall({
-        runId: run.runId ?? null,
-        userId,
-        purpose: "score",
-        url,
-        model: HAIKU,
+      await store.settleLlmCall(
+        reservation.id,
         outcome,
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        costUsd: cost ?? costUsd(HAIKU, usage),
-        at: deps.now(),
-      });
+        { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
+        cost ?? costUsd(HAIKU, usage),
+      );
     } catch (error) {
       console.error("scoring: cost log failed:", error instanceof Error ? error.message : error);
     }

@@ -649,6 +649,26 @@ export type Database = {
           failing_since: string
         }[]
       }
+      reserve_llm_call: {
+        Args: {
+          p_run_id: number | null
+          p_user_id: string | null
+          p_purpose: string
+          p_url: string
+          p_model: string
+          p_cost_usd: number
+          p_at: string
+          p_daily_since: string | null
+          p_daily_limit: number | null
+          p_interactive_only: boolean
+          p_month_since: string | null
+          p_month_budget: number | null
+        }
+        Returns: {
+          id: number | null
+          blocked: string | null
+        }[]
+      }
       take_firecrawl_quota: {
         Args: {
           p_month_key: string

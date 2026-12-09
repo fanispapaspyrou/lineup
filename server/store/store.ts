@@ -90,6 +90,16 @@ export interface LlmCallRecord {
   at: Date;
 }
 
+export type LlmReservation =
+  { ok: true; id: number } | { ok: false; reason: "daily_cap" | "budget" };
+
+export interface LlmReservationLimits {
+  /** Per-user daily cap; interactiveOnly excludes cron rows (`run_id is not null`). */
+  daily?: { since: Date; limit: number; interactiveOnly?: boolean };
+  /** Global monthly budget, checked against the reservation's worst-case cost. */
+  monthly?: { since: Date; budgetUsd: number };
+}
+
 export interface InsertOptions {
   /** Defaults to "scout". */
   origin?: StoredEvent["origin"];
@@ -231,6 +241,22 @@ export interface Store {
   /** Puts requeued events that are still pending back to ready, keeping their earlier fields. */
   restoreReady(eventIds: readonly number[], now: Date): Promise<void>;
   recordLlmCall(call: LlmCallRecord): Promise<void>;
+  /**
+   * Atomically reserves one paid LLM call at its worst-case cost before it starts. The inserted
+   * row counts immediately toward daily and monthly caps, so concurrent serverless invocations
+   * cannot pass the same read-then-write check; settleLlmCall replaces the reservation afterwards.
+   */
+  reserveLlmCall(
+    call: Omit<LlmCallRecord, "outcome" | "inputTokens" | "outputTokens">,
+    limits: LlmReservationLimits,
+  ): Promise<LlmReservation>;
+  /** Fills a reservation in with the call's real outcome and usage (never lowers it below zero). */
+  settleLlmCall(
+    reservationId: number,
+    outcome: string,
+    usage: { inputTokens: number; outputTokens: number },
+    costUsd: number,
+  ): Promise<void>;
   /**
    * LLM spend (USD) since `since`: the larger of the per-call log and the per-run totals, so a
    * failed cost-log write can't hide spend from the monthly cap.

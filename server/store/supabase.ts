@@ -33,6 +33,8 @@ import {
   type InsertOptions,
   type LlmCallRecord,
   type LlmPurpose,
+  type LlmReservation,
+  type LlmReservationLimits,
   type PublicEvent,
   type RunStats,
   type ScoreParts,
@@ -556,6 +558,62 @@ export class SupabaseStore implements Store {
         cost_usd: call.costUsd,
         at: call.at.toISOString(),
       }),
+    );
+  }
+
+  async reserveLlmCall(
+    call: Omit<LlmCallRecord, "outcome" | "inputTokens" | "outputTokens">,
+    limits: LlmReservationLimits,
+  ): Promise<LlmReservation> {
+    const rows = checkData(
+      "reserve llm call",
+      await this.db.rpc("reserve_llm_call", {
+        p_run_id: call.runId,
+        p_user_id: call.userId,
+        p_purpose: call.purpose,
+        p_url: call.url,
+        p_model: call.model,
+        p_cost_usd: call.costUsd,
+        p_at: call.at.toISOString(),
+        p_daily_since: limits.daily?.since.toISOString() ?? null,
+        p_daily_limit: limits.daily?.limit ?? null,
+        p_interactive_only: limits.daily?.interactiveOnly === true,
+        p_month_since: limits.monthly?.since.toISOString() ?? null,
+        p_month_budget: limits.monthly?.budgetUsd ?? null,
+      }),
+    );
+    const row = z
+      .object({
+        id: z.number().nullable(),
+        blocked: z.enum(["daily_cap", "budget"]).nullable(),
+      })
+      .array()
+      .length(1)
+      .parse(rows)[0];
+    if (row === undefined) throw new Error("reserve llm call: no row");
+    return row.id === null
+      ? { ok: false, reason: row.blocked ?? "budget" }
+      : { ok: true, id: row.id };
+  }
+
+  async settleLlmCall(
+    reservationId: number,
+    outcome: string,
+    usage: { inputTokens: number; outputTokens: number },
+    costUsd: number,
+  ): Promise<void> {
+    check(
+      "settle llm call",
+      await this.db
+        .from("llm_calls")
+        .update({
+          outcome,
+          input_tokens: usage.inputTokens,
+          output_tokens: usage.outputTokens,
+          cost_usd: costUsd,
+        })
+        .eq("id", reservationId)
+        .eq("outcome", "reserved"),
     );
   }
 
