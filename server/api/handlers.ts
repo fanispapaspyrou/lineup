@@ -62,10 +62,29 @@ export function httpErrorResponse(error: unknown): Response | null {
   return error instanceof HttpError ? json(error.body, error.status) : null;
 }
 
+async function readTextCapped(request: Request): Promise<string> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > MAX_BODY_BYTES) throw new HttpError(413, { error: "too_large" });
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new HttpError(413, { error: "too_large" });
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 async function readJson(request: Request): Promise<unknown> {
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES)
-    throw new HttpError(413, { error: "too_large" });
+  const text = await readTextCapped(request);
   try {
     return JSON.parse(text) as unknown;
   } catch {
