@@ -55,6 +55,17 @@ describe("API in replay mode", () => {
     expect((await call(ctx, "POST", "/score", { token: "forged" })).status).toBe(401);
   });
 
+  it("rejects oversized JSON bodies", async () => {
+    const ctx = replayContext();
+    const token = await signUp(ctx, "large@example.test");
+    const response = await call(ctx, "PUT", "/me", {
+      token,
+      body: { ...alex, goals: "x".repeat(20_000) },
+    });
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ error: "too_large" });
+  });
+
   it("signs up, onboards and scores the acceptance profile (SPEC E2E steps 2–3)", async () => {
     const ctx = replayContext();
     const token = await signUp(ctx, "alex@example.test");
