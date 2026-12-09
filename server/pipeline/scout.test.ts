@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { enrichPending } from "./enrich.js";
+import type { ScoutConfig } from "./config.js";
+import { EXTRACTION_TIME_BUDGET_MS, enrichPending } from "./enrich.js";
 import { LlmError } from "./llm.js";
 import {
   createReplayDeps,
   monthlyBudgetFromEnv,
   pickForReextraction,
+  REEXTRACT_TIME_BUDGET_MS,
+  runLimits,
   runPipeline,
   type PipelineDeps,
 } from "./scout.js";
@@ -79,8 +82,9 @@ describe("runPipeline (replay)", () => {
     await runPipeline(deps);
     const ready = await deps.store.eventsByStatus("ready", 10);
     const capped = { ...deps.config, limits: { ...deps.config.limits, maxLlmCallsPerRun: 1 } };
-    const run = await runPipeline({ ...deps, config: capped }, { reextract: 10 });
-    expect(run.llmCalls).toBeLessThanOrEqual(1);
+    // A re-extract run gets N extra calls (here 1 + 1), shared by both passes, never a fresh set.
+    const run = await runPipeline({ ...deps, config: capped }, { reextract: 1 });
+    expect(run.llmCalls).toBeLessThanOrEqual(2);
     expect(await deps.store.eventsByStatus("ready", 10)).toHaveLength(ready.length);
   });
 
@@ -274,5 +278,18 @@ describe("pickForReextraction", () => {
       4, 2, 3, 5, 1,
     ]);
     expect(await pickForReextraction(store, new Date(), 2)).toEqual([4, 2]);
+  });
+});
+
+describe("runLimits", () => {
+  const limits = { maxLlmCallsPerRun: 150, maxEscalationsPerRun: 10 } as ScoutConfig["limits"];
+  it("keeps the normal limits for a scheduled run", () => {
+    expect(runLimits(limits, undefined)).toEqual({ limits, timeBudgetMs: EXTRACTION_TIME_BUDGET_MS });
+  });
+  it("gives a re-extract run more time and N more calls, but the same escalation cap", () => {
+    const { limits: raised, timeBudgetMs } = runLimits(limits, 100);
+    expect(timeBudgetMs).toBe(REEXTRACT_TIME_BUDGET_MS);
+    expect(raised.maxLlmCallsPerRun).toBe(250);
+    expect(raised.maxEscalationsPerRun).toBe(10);
   });
 });
