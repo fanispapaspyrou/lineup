@@ -145,7 +145,7 @@ The app and API run together at http://localhost:5173.
 LINEUP_MODE=replay npm run dev
 ```
 
-In replay mode, sign up with any valid email and a password of 6+ characters (accounts live in memory and reset when the dev server restarts). Replay-only test endpoints live under `/api/__test/` and return 404 in live mode.
+In replay mode, sign up with any valid email and a password of 8+ characters, then open the confirmation link listed at `/api/__test/auth/mail` (accounts live in memory and reset when the dev server restarts). Replay-only test endpoints live under `/api/__test/` and return 404 in live mode.
 
 ### Commands
 

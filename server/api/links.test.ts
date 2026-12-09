@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AddLinkLine, FeedResponse, GoersResponse } from "../../src/shared/api.js";
 import { handleApi, type ApiContext } from "./router.js";
 import { createReplayServices, lazyServices } from "./services.js";
+import { signUpConfirmed } from "./test-auth.js";
 
 const SUMMIT = "https://example.test/events/robotics-summit";
 
@@ -54,9 +55,7 @@ async function onboard(
   email: string,
   overrides: Record<string, unknown> = {},
 ): Promise<string> {
-  const { accessToken } = await call<{ accessToken: string }>(ctx, "POST", "/__test/auth/signup", {
-    body: { email, password: "correct-horse" },
-  });
+  const accessToken = await signUpConfirmed(ctx, email);
   await call(ctx, "PUT", "/me", { token: accessToken, body: { ...profile, ...overrides } });
   return accessToken;
 }

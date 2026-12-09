@@ -522,28 +522,72 @@ export function replayOutbox(services: Services): Response {
   return json({ messages: replay.outbox.sent });
 }
 
-const credentialsSchema = z.object({ email: z.string().max(200), password: z.string().max(200) });
+const replayAuthSchemas = {
+  signup: z.object({
+    email: z.string().max(200),
+    password: z.string().max(200),
+    redirectTo: z.string().max(500),
+  }),
+  signin: z.object({ email: z.string().max(200), password: z.string().max(200) }),
+  resend: z.object({ email: z.string().max(200), redirectTo: z.string().max(500) }),
+  recover: z.object({ email: z.string().max(200), redirectTo: z.string().max(500) }),
+  verify: z.object({ token: z.string().max(200) }),
+  password: z.object({ password: z.string().max(200) }),
+};
 
+export type ReplayAuthAction = keyof typeof replayAuthSchemas;
+
+/** Replay stand-in for Supabase Auth's endpoints (sign-up, sign-in, email links, password). */
 export async function replayAuth(
   request: Request,
   services: Services,
-  action: "signup" | "signin",
+  action: ReplayAuthAction,
 ): Promise<Response> {
   const replay = services.replay;
   if (replay === undefined) return json({ error: "not_found" }, 404);
-  const parsed = credentialsSchema.safeParse(await readJson(request));
-  if (!parsed.success) return json({ error: "invalid_credentials" }, 400);
+  const body = await readJson(request);
+  const fake = replay.auth;
   try {
-    const { email, password } = parsed.data;
-    const session =
-      action === "signup"
-        ? replay.auth.signUp(email, password)
-        : replay.auth.signIn(email, password);
-    return json(session);
+    switch (action) {
+      case "signup": {
+        const input = replayAuthSchemas.signup.parse(body);
+        fake.signUp(input.email, input.password, input.redirectTo);
+        return json({ status: "check-email" });
+      }
+      case "signin": {
+        const input = replayAuthSchemas.signin.parse(body);
+        return json(fake.signIn(input.email, input.password));
+      }
+      case "resend": {
+        const input = replayAuthSchemas.resend.parse(body);
+        fake.resendConfirmation(input.email, input.redirectTo);
+        return json({ ok: true });
+      }
+      case "recover": {
+        const input = replayAuthSchemas.recover.parse(body);
+        fake.requestPasswordReset(input.email, input.redirectTo);
+        return json({ ok: true });
+      }
+      case "verify":
+        return json(fake.verifyLink(replayAuthSchemas.verify.parse(body).token));
+      case "password": {
+        const token = bearerToken(request);
+        if (token === null) return json({ error: "unauthorized" }, 401);
+        fake.updatePassword(token, replayAuthSchemas.password.parse(body).password);
+        return json({ ok: true });
+      }
+    }
   } catch (error) {
     if (error instanceof AuthError) return json({ error: error.code }, 400);
+    if (error instanceof z.ZodError) return json({ error: "invalid_request" }, 400);
     throw error;
   }
+}
+
+export function replayAuthMail(services: Services): Response {
+  const replay = services.replay;
+  if (replay === undefined) return json({ error: "not_found" }, 404);
+  return json({ messages: replay.auth.mail });
 }
 
 export function replayLlmCalls(services: Services): Response {

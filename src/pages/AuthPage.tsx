@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from "react";
+import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import {
   Button,
@@ -8,8 +8,9 @@ import {
   inputClass,
   Masthead,
 } from "../components/ui.tsx";
-import { auth, AuthFailure } from "../lib/auth.ts";
+import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
 import { useSession } from "../lib/session-context.ts";
+import { useEmailCooldown } from "../lib/use-cooldown.ts";
 
 const COPY = {
   signup: {
@@ -32,6 +33,105 @@ const COPY = {
   },
 } as const;
 
+export const textLinkClass = "font-semibold text-ink underline decoration-accent decoration-2";
+
+/** The frame every auth screen shares: masthead, a narrow centred column, title and lede. */
+export function AuthShell({
+  title,
+  lede,
+  children,
+  footer,
+}: {
+  title: string;
+  lede: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <Masthead />
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10 sm:px-6">
+        <div className="flex flex-1 flex-col justify-center gap-8 py-10">
+          <header className="flex flex-col gap-2">
+            <h1 className="font-bill text-bill-2xl">{title}</h1>
+            <p className="text-lg text-muted">{lede}</p>
+          </header>
+          {children}
+        </div>
+        {footer}
+      </main>
+    </div>
+  );
+}
+
+/** After sign-up (or an unconfirmed sign-in): the account waits for the emailed link. */
+function CheckInbox({ email, onBack }: { email: string; onBack: () => void }) {
+  const [remaining, startCooldown] = useEmailCooldown(true);
+  const [sending, setSending] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const resend = async () => {
+    setSending(true);
+    setError(null);
+    setNote(null);
+    try {
+      await auth.resendConfirmation(email);
+      setNote("Sent again. It can take a minute to arrive.");
+      startCooldown();
+    } catch (caught) {
+      setError(caught instanceof AuthFailure ? caught.message : "Something went wrong. Try again.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Check your inbox"
+      lede={
+        <>
+          We sent a link to <strong className="font-semibold text-ink">{email}</strong>. Open it on
+          any device to finish creating your account.
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Button
+          variant="ghost"
+          type="button"
+          onClick={() => void resend()}
+          disabled={sending || remaining > 0}
+        >
+          {sending
+            ? "Sending…"
+            : remaining > 0
+              ? `Resend email in ${String(remaining)}s`
+              : "Resend email"}
+        </Button>
+        <p role="status" className="min-h-6 text-muted">
+          {note}
+        </p>
+        {error !== null && <ErrorText>{error}</ErrorText>}
+      </div>
+      <p className="text-muted">
+        Nothing arrived? Check spam. Already have an account?{" "}
+        <Link to="/signin" className={textLinkClass}>
+          Sign in
+        </Link>{" "}
+        or{" "}
+        <Link to="/forgot-password" state={{ email }} className={textLinkClass}>
+          reset your password
+        </Link>
+        .
+      </p>
+      <button type="button" onClick={onBack} className={`self-start ${textLinkClass}`}>
+        Use a different email
+      </button>
+    </AuthShell>
+  );
+}
+
 export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
   const copy = COPY[mode];
   const session = useSession();
@@ -40,12 +140,40 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"email" | "google" | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  // An expired or reused confirmation link lands here with its error (read once loaded).
+  const linkError = session.status === "signed-out" ? auth.linkError() : null;
 
   if (session.status === "signed-in") return <Navigate to="/app" replace />;
+  if (sentTo !== null)
+    return (
+      <CheckInbox
+        email={sentTo}
+        onBack={() => {
+          setSentTo(null);
+          setPassword("");
+        }}
+      />
+    );
 
   const fail = (caught: unknown) => {
     setError(caught instanceof AuthFailure ? caught.message : "Something went wrong. Try again.");
+    setUnconfirmed(caught instanceof AuthFailure && isNotConfirmed(caught.code));
     setBusy(null);
+  };
+
+  const resendFromSignIn = async () => {
+    setBusy("email");
+    try {
+      await auth.resendConfirmation(email.trim());
+      setUnconfirmed(false);
+      setError(null);
+      setBusy(null);
+      setSentTo(email.trim());
+    } catch (caught) {
+      fail(caught);
+    }
   };
 
   const submit = async (event: SyntheticEvent) => {
@@ -57,10 +185,16 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
       return;
     }
     setError(null);
+    setUnconfirmed(false);
     setBusy("email");
     try {
-      if (mode === "signup") await auth.signUp(email.trim(), password);
-      else await auth.signIn(email.trim(), password);
+      if (mode === "signup") {
+        if ((await auth.signUp(email.trim(), password)) === "check-email") {
+          setBusy(null);
+          setSentTo(email.trim());
+          return;
+        }
+      } else await auth.signIn(email.trim(), password);
       void navigate("/app", { replace: true });
     } catch (caught) {
       fail(caught);
@@ -78,80 +212,10 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <Masthead />
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10 sm:px-6">
-        <div className="flex flex-1 flex-col justify-center gap-8 py-10">
-          <header className="flex flex-col gap-2">
-            <h1 className="font-bill text-bill-2xl">{copy.title}</h1>
-            <p className="text-lg text-muted">{copy.lede}</p>
-          </header>
-
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={() => void google()}
-            disabled={busy !== null}
-          >
-            <GoogleMark />
-            {busy === "google" ? "Opening Google…" : "Continue with Google"}
-          </Button>
-
-          <div className="flex items-center gap-4 text-muted" aria-hidden="true">
-            <span className="h-px flex-1 bg-ink/20" />
-            or with email
-            <span className="h-px flex-1 bg-ink/20" />
-          </div>
-
-          <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)} noValidate>
-            <div className="flex flex-col gap-2">
-              <FieldLabel htmlFor="email">Email</FieldLabel>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                required
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                }}
-                className={inputClass}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <FieldLabel htmlFor="password" hint={mode === "signup" ? "6+ characters" : undefined}>
-                Password
-              </FieldLabel>
-              <input
-                id="password"
-                type="password"
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                required
-                minLength={6}
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                }}
-                className={inputClass}
-              />
-            </div>
-            {error !== null && <ErrorText>{error}</ErrorText>}
-            <Button type="submit" disabled={busy !== null}>
-              {busy === "email" ? copy.busy : copy.submit}
-            </Button>
-          </form>
-
-          <p className="text-muted">
-            {copy.switchText}{" "}
-            <Link
-              to={copy.switchTo}
-              className="font-semibold text-ink underline decoration-accent decoration-2"
-            >
-              {copy.switchLink}
-            </Link>
-          </p>
-        </div>
+    <AuthShell
+      title={copy.title}
+      lede={copy.lede}
+      footer={
         <p className="text-muted">
           By continuing you agree to our{" "}
           <Link to="/privacy" className="underline hover:text-ink">
@@ -159,7 +223,90 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
           </Link>
           .
         </p>
-      </main>
-    </div>
+      }
+    >
+      {linkError !== null && <ErrorText>{linkError}</ErrorText>}
+      <Button variant="ghost" type="button" onClick={() => void google()} disabled={busy !== null}>
+        <GoogleMark />
+        {busy === "google" ? "Opening Google…" : "Continue with Google"}
+      </Button>
+
+      <div className="flex items-center gap-4 text-muted" aria-hidden="true">
+        <span className="h-px flex-1 bg-ink/20" />
+        or with email
+        <span className="h-px flex-1 bg-ink/20" />
+      </div>
+
+      <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)} noValidate>
+        <div className="flex flex-col gap-2">
+          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            required
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+            }}
+            className={inputClass}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <FieldLabel
+            htmlFor="password"
+            hint={
+              mode === "signup" ? (
+                `${String(MIN_PASSWORD_LENGTH)}+ characters`
+              ) : (
+                <Link
+                  to="/forgot-password"
+                  state={{ email: email.trim() }}
+                  className="underline hover:text-ink"
+                >
+                  Forgot password?
+                </Link>
+              )
+            }
+          >
+            Password
+          </FieldLabel>
+          <input
+            id="password"
+            type="password"
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            required
+            minLength={mode === "signup" ? MIN_PASSWORD_LENGTH : undefined}
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+            }}
+            className={inputClass}
+          />
+        </div>
+        {error !== null && <ErrorText>{error}</ErrorText>}
+        {unconfirmed && (
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={() => void resendFromSignIn()}
+            disabled={busy !== null}
+          >
+            Resend confirmation email
+          </Button>
+        )}
+        <Button type="submit" disabled={busy !== null}>
+          {busy === "email" ? copy.busy : copy.submit}
+        </Button>
+      </form>
+
+      <p className="text-muted">
+        {copy.switchText}{" "}
+        <Link to={copy.switchTo} className={textLinkClass}>
+          {copy.switchLink}
+        </Link>
+      </p>
+    </AuthShell>
   );
 }
