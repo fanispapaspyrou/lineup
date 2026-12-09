@@ -18,7 +18,7 @@ async function goingCount(page: Page, title: string): Promise<number> {
 
 test("adds an event by link, then answers a repeat from the cache", async ({ page, request }) => {
   await onboardAlex(page, `alex+link${String(Date.now())}@example.test`);
-  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6"]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "9", "6"]);
 
   const input = page.getByLabel("Add an event by link");
   await input.fill(SUMMIT_URL);
@@ -58,7 +58,7 @@ test("explains a refused link and lets the user fix it", async ({ page }) => {
 
 test("Going shows in Who's Going for another signed-in user", async ({ browser, page }) => {
   await onboardAlex(page, `alex+going${String(Date.now())}@example.test`);
-  await expect(card(page, ROBOTICS).getByTestId("score")).toHaveText("8");
+  await expect(card(page, ROBOTICS).getByTestId("score")).toHaveText("9");
   // Other tests share the replay server, so count relative to what is there now.
   const before = await goingCount(page, ROBOTICS);
   await card(page, ROBOTICS).getByRole("button", { name: "Going", exact: true }).click();

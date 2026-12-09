@@ -1,4 +1,4 @@
-import type { ActivityDay } from "../store/store.js";
+import type { ActivityDay, ScoreQualityRow } from "../store/store.js";
 
 /** The UTC calendar day of a time, as YYYY-MM-DD (the user_activity.day format). */
 export function utcDay(date: Date): string {
@@ -71,8 +71,67 @@ function change(previous: number, current: number): string {
   return `  (${percent >= 0 ? "+" : ""}${String(percent)}%)`;
 }
 
+export interface ScoreQualityWeek extends WeekCount {
+  /** First haiku >= 8 score for the user/event, shown in this window. */
+  shown: number;
+  /** Share saved or marked going (0–100), null when nothing was shown. */
+  positiveShare: number | null;
+  /** Share dismissed or hidden (0–100), null when nothing was shown. */
+  dismissedShare: number | null;
+}
+
+export interface ScoreQualityStats {
+  weekly: ScoreQualityWeek[];
+}
+
+function share(count: number, total: number): number | null {
+  return total === 0 ? null : Math.round((count / total) * 100);
+}
+
+/**
+ * Weekly quality of high AI scores. Denominator is the first haiku score >= 8 per user/event scored in
+ * the window, including ones the user ignored; reactions are the users' current statuses.
+ */
+export function scoreQualityStats(
+  rows: readonly ScoreQualityRow[],
+  now: Date,
+  weeks = 8,
+): ScoreQualityStats {
+  const today = utcDay(now);
+  const weekly: ScoreQualityWeek[] = [];
+  for (let index = weeks - 1; index >= 0; index--) {
+    const to = addDays(today, -7 * index);
+    const from = addDays(to, -6);
+    let shown = 0;
+    let positive = 0;
+    let dismissed = 0;
+    for (const row of rows) {
+      const day = row.scoredAt.slice(0, 10);
+      if (day < from || day > to) continue;
+      shown++;
+      if (row.status === "saved" || row.status === "going") positive++;
+      if (row.status === "dismissed" || row.status === "hidden") dismissed++;
+    }
+    weekly.push({
+      from,
+      to,
+      active: 0,
+      shown,
+      positiveShare: share(positive, shown),
+      dismissedShare: share(dismissed, shown),
+    });
+  }
+  return { weekly };
+}
+
+function qualityChange(previous: number | null, current: number | null): string {
+  if (previous === null || current === null) return "";
+  const delta = current - previous;
+  return `  (${delta >= 0 ? "+" : ""}${String(delta)}pt)`;
+}
+
 /** Plain-text report for npm run stats. */
-export function formatStats(stats: ActiveUserStats): string {
+export function formatStats(stats: ActiveUserStats, quality?: ScoreQualityStats): string {
   const lines = [
     `Active users (UTC, up to ${stats.today}; active = signed in and used the app that day)`,
     "",
@@ -88,6 +147,30 @@ export function formatStats(stats: ActiveUserStats): string {
     const trend = previous === null ? "" : change(previous, week.active);
     lines.push(`  ${week.from} → ${week.to}   ${String(week.active).padStart(5)}${trend}`);
     previous = week.active;
+  }
+  if (quality !== undefined) {
+    lines.push(
+      "",
+      "High-score quality (haiku score >= 8; first high score per user/event; ignored events count in the denominator):",
+      "",
+    );
+    let previousShare: number | null = null;
+    let sawPrevious = false;
+    for (const week of quality.weekly) {
+      const positive = week.positiveShare === null ? "—" : `${String(week.positiveShare)}%`;
+      const dismissed = week.dismissedShare === null ? "—" : `${String(week.dismissedShare)}%`;
+      const trend =
+        sawPrevious && week.positiveShare !== null
+          ? qualityChange(previousShare, week.positiveShare)
+          : "";
+      lines.push(
+        `  ${week.from} → ${week.to}   ${String(week.shown).padStart(3)} scored 8+   ${positive} saved/going   ${dismissed} dismissed${trend}`,
+      );
+      if (week.positiveShare !== null) {
+        previousShare = week.positiveShare;
+        sawPrevious = true;
+      }
+    }
   }
   return lines.join("\n");
 }

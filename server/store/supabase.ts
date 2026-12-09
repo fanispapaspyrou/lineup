@@ -11,7 +11,7 @@ import {
   type ScoutedEvent,
   type StoredEvent,
 } from "../pipeline/types.js";
-import { cityById } from "../../src/shared/cities.js";
+import { homeById } from "../../src/shared/cities.js";
 import {
   DIGEST_FREQUENCIES,
   FORMATS,
@@ -40,6 +40,7 @@ import {
   type PublicEvent,
   type RunStats,
   type ScoreParts,
+  type ScoreQualityRow,
   type SourceHealth,
   type Store,
   type UserEventStatus,
@@ -60,10 +61,16 @@ const PUBLIC_EVENT_COLUMNS =
   "location_text, city, country, is_online, scouted_city_id, access_type, register_url, " +
   "register_steps, apply_deadline, results_date, cost, travel_support, prizes, eligibility, " +
   "summary, tags, unverified_fields, status, origin, participation, skill_level, selectivity, " +
-  "expected_size, perks, min_age, max_age, audience";
+  "expected_size, perks, payoff, hands_on, min_age, max_age, audience";
 type PublicEventRow = Omit<
   EventRow,
-  "added_by" | "listing_text" | "dedupe_hash" | "extract_attempts" | "first_seen_at" | "updated_at"
+  | "added_by"
+  | "listing_text"
+  | "dedupe_hash"
+  | "extract_attempts"
+  | "first_seen_at"
+  | "updated_at"
+  | "rated_at"
 >;
 
 const statusSchema = z.enum([
@@ -91,6 +98,7 @@ function toStoredEvent(row: EventRow): StoredEvent {
     addedBy: row.added_by,
     dedupeHash: row.dedupe_hash,
     ...(row.listing_text === null ? {} : { listingText: row.listing_text }),
+    ...(row.rated_at === null ? {} : { ratedAt: new Date(row.rated_at).toISOString() }),
   };
 }
 
@@ -130,6 +138,8 @@ function toPublicEvent(row: PublicEventRow): PublicEvent {
     selectivity: row.selectivity,
     expectedSize: row.expected_size,
     perks: row.perks,
+    payoff: row.payoff,
+    handsOn: row.hands_on,
     minAge: row.min_age,
     maxAge: row.max_age,
     audience: audienceSchema.parse(row.audience),
@@ -168,7 +178,7 @@ function toProfile(row: ProfileRow): Profile | null {
   const opportunityTypes =
     parsed.opportunity_types.length > 0 ? parsed.opportunity_types : [...OPPORTUNITY_TYPES];
   // Normalize unknown/removed city ids to null ("Other / anywhere") so scoring & Settings never break.
-  const cityId = row.city_id !== null && cityById(row.city_id) !== undefined ? row.city_id : null;
+  const cityId = row.city_id !== null && homeById(row.city_id) !== undefined ? row.city_id : null;
   const fields = {
     age: row.age,
     cityId,
@@ -494,6 +504,9 @@ export class SupabaseStore implements Store {
           selectivity: update.selectivity,
           expected_size: update.expectedSize,
           perks: update.perks,
+          payoff: update.payoff,
+          hands_on: update.handsOn,
+          rated_at: now.toISOString(),
           min_age: update.minAge,
           max_age: update.maxAge,
           audience: update.audience,
@@ -964,6 +977,20 @@ export class SupabaseStore implements Store {
       rows.push(...page.map((row) => ({ userId: row.user_id, day: row.day })));
       if (page.length < PAGE) return rows;
     }
+  }
+
+  async scoreQualitySince(since: Date): Promise<ScoreQualityRow[]> {
+    const rows = checkData(
+      "score quality stats",
+      await this.db.rpc("score_quality_since", { p_since: since.toISOString() }),
+    );
+    return rows.map((row) => ({
+      userId: row.user_id,
+      eventId: row.event_id,
+      score: row.score,
+      scoredAt: new Date(row.scored_at).toISOString(),
+      status: row.status === null ? null : userStatusSchema.parse(row.status),
+    }));
   }
 
   async digestsSince(userId: string, since: Date): Promise<DigestRecord[]> {

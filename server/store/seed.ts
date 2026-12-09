@@ -53,6 +53,8 @@ const seedSchema = z.array(
       selectivity: nullableText.default(null),
       expectedSize: z.number().int().positive().nullable().default(null),
       perks: nullableText.default(null),
+      payoff: z.number().int().min(0).max(3).nullable().default(null),
+      handsOn: z.number().int().min(0).max(2).nullable().default(null),
     }),
   }),
 );

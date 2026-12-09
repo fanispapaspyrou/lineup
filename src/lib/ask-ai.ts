@@ -1,5 +1,5 @@
 import type { FeedEvent } from "../shared/api.ts";
-import { cityById } from "../shared/cities.ts";
+import { homeById, homeLabel } from "../shared/cities.ts";
 import type { Format, Profile, Stage } from "../shared/profile.ts";
 
 /**
@@ -107,8 +107,8 @@ export function buildAskAiPrompt(event: FeedEvent, profile: AskAiProfile | null)
     const about: string[] = [];
     if (profile.age !== null) about.push(`Age: ${String(profile.age)}`);
     if (profile.stage !== null) about.push(`Stage: ${STAGE_LABELS[profile.stage]}`);
-    const home = profile.cityId === null ? undefined : cityById(profile.cityId);
-    about.push(home !== undefined ? `City: ${home.name}, ${home.country}` : "City: Anywhere");
+    const home = profile.cityId === null ? undefined : homeById(profile.cityId);
+    about.push(home !== undefined ? `City: ${homeLabel(home)}` : "City: Anywhere");
     if (profile.formats.length > 0) {
       about.push(`Formats: ${profile.formats.map((format) => FORMAT_LABELS[format]).join(", ")}`);
     }

@@ -188,8 +188,17 @@ export interface ScorecardData {
   health: SourceHealthRow[];
 }
 
+/** The first haiku score >= 8 for one user/event, joined with that user's current status. */
+export interface ScoreQualityRow {
+  userId: string;
+  eventId: number;
+  score: number;
+  scoredAt: string;
+  status: UserEventStatus | null;
+}
+
 /** An event as signed-in users may read it: column grants hide who added it and pipeline internals. */
-export type PublicEvent = Omit<StoredEvent, "addedBy" | "listingText" | "dedupeHash">;
+export type PublicEvent = Omit<StoredEvent, "addedBy" | "listingText" | "dedupeHash" | "ratedAt">;
 
 /**
  * One signed-in user's view of the data. SupabaseStore runs it with the user's JWT, so RLS decides
@@ -356,6 +365,8 @@ export interface Store {
   recordActivity(userId: string, day: string): Promise<void>;
   /** Every (user, day) of activity on or after `sinceDay` (YYYY-MM-DD), oldest day first. */
   activitySince(sinceDay: string): Promise<ActivityDay[]>;
+  /** First haiku scores >= 8 since `since`, joined with current user status (stats only). */
+  scoreQualitySince(since: Date): Promise<ScoreQualityRow[]>;
 
   // Source scorecard (service role: npm run sources).
   /** Scout events first seen since `since`, their users' statuses, extraction costs and source health. */

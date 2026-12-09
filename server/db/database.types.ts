@@ -132,6 +132,8 @@ export type Database = {
           expected_size: number | null
           extract_attempts: number
           first_seen_at: string
+          hands_on: number | null
+          rated_at: string | null
           id: number
           is_online: boolean
           listing_text: string | null
@@ -141,6 +143,7 @@ export type Database = {
           organiser: string | null
           origin: string
           participation: string | null
+          payoff: number | null
           perks: string | null
           prizes: string | null
           register_steps: string | null
@@ -178,6 +181,8 @@ export type Database = {
           expected_size?: number | null
           extract_attempts?: number
           first_seen_at?: string
+          hands_on?: number | null
+          rated_at?: string | null
           id?: never
           is_online?: boolean
           listing_text?: string | null
@@ -187,6 +192,7 @@ export type Database = {
           organiser?: string | null
           origin?: string
           participation?: string | null
+          payoff?: number | null
           perks?: string | null
           prizes?: string | null
           register_steps?: string | null
@@ -223,6 +229,8 @@ export type Database = {
           expected_size?: number | null
           extract_attempts?: number
           first_seen_at?: string
+          hands_on?: number | null
+          rated_at?: string | null
           id?: never
           is_online?: boolean
           listing_text?: string | null
@@ -232,6 +240,7 @@ export type Database = {
           organiser?: string | null
           origin?: string
           participation?: string | null
+          payoff?: number | null
           perks?: string | null
           prizes?: string | null
           register_steps?: string | null
@@ -499,6 +508,7 @@ export type Database = {
         Row: {
           event_hash: string | null
           event_id: number
+          first_scored_at: string
           model: string
           parts: Json | null
           profile_hash: string
@@ -511,6 +521,7 @@ export type Database = {
         Insert: {
           event_hash?: string | null
           event_id: number
+          first_scored_at?: string
           model: string
           parts?: Json | null
           profile_hash: string
@@ -522,6 +533,7 @@ export type Database = {
         Update: {
           event_hash?: string | null
           event_id?: number
+          first_scored_at?: string
           model?: string
           parts?: Json | null
           profile_hash?: string
@@ -666,6 +678,16 @@ export type Database = {
         Returns: {
           consecutive_failures: number
           failing_since: string
+        }[]
+      }
+      score_quality_since: {
+        Args: { p_since: string }
+        Returns: {
+          user_id: string
+          event_id: number
+          score: number
+          scored_at: string
+          status: string | null
         }[]
       }
       reserve_llm_call: {

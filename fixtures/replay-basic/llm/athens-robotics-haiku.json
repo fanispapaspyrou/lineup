@@ -96,7 +96,11 @@
       "confidence": "medium"
     },
     "summary": "A selective in-person robotics competition in Athens where teams build and race autonomous robots.",
-    "tags": ["robotics", "hardware", "ai"],
+    "tags": [
+      "robotics",
+      "hardware",
+      "ai"
+    ],
     "participation": {
       "value": null,
       "evidence": null,
@@ -120,6 +124,16 @@
     "perks": {
       "value": null,
       "evidence": null,
+      "confidence": "high"
+    },
+    "payoff": {
+      "value": 2,
+      "evidence": "Travel grants: up to €300 for teams from outside Attica.",
+      "confidence": "high"
+    },
+    "hands_on": {
+      "value": 2,
+      "evidence": "Athens Robotics Challenge 2027",
       "confidence": "high"
     }
   }

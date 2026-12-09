@@ -94,19 +94,25 @@ function namesOtherCountry(text: string, home: string): boolean {
     .some((part) => part !== homeFolded && COUNTRY_NAMES.has(part));
 }
 
-/** The city a tier is measured from: a curated city, or any place with a name and country. */
-export type Home = Pick<City, "name" | "country" | "aliases">;
+/** The home a tier is measured from: a curated city, or a country-level home. */
+export type Home = Pick<City, "name" | "country" | "aliases" | "countryAliases" | "countrywide">;
 
 export function locationTier(
   item: Pick<SourceItem, "isOnline" | "locationText">,
   home: Home,
 ): { tier: LocationTier; certain: boolean } {
   if (item.isOnline) return { tier: "online", certain: true };
+  const countryNames = [home.country, ...(home.countryAliases ?? [])];
+  const hasCountry = countryNames.some((name) => containsPhrase(item.locationText, name));
+  // A country-level home ("Elsewhere in Greece") has no city to be local in: inside its country
+  // is country tier, outside it is abroad.
+  if (home.countrywide === true) {
+    return hasCountry ? { tier: "country", certain: true } : { tier: "abroad", certain: true };
+  }
   // Aliases cover other spellings and the metro area ("Athina", "Glyfada"); the city alone is ambiguous.
   const hasCity = [home.name, ...home.aliases].some((name) =>
     containsPhrase(item.locationText, name),
   );
-  const hasCountry = containsPhrase(item.locationText, home.country);
   if (hasCity && hasCountry) return { tier: "local", certain: true };
   if (hasCountry) return { tier: "country", certain: true };
   if (hasCity) {

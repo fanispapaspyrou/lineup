@@ -15,6 +15,11 @@ export default defineConfig({
       name: "mobile-chromium",
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
+    {
+      name: "desktop-chromium",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+      grep: /signs up, onboards and shows the feed scored/,
+    },
   ],
   webServer: {
     // Replay mode: every external service is faked, so E2E is offline and deterministic.

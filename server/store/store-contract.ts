@@ -76,6 +76,8 @@ export function storeContract(
       selectivity: "30 teams selected",
       expectedSize: 120,
       perks: "Mentoring from industry engineers",
+      payoff: 2,
+      handsOn: 2,
       ...overrides,
     };
   }
@@ -487,6 +489,54 @@ export function storeContract(
         "hash-3",
         "hash-4",
       ]);
+    });
+
+    it("rolls up the first high score per user/event with the current reaction for stats", async () => {
+      const store = await open();
+      const { userId, accessToken } = await newUser();
+      const id = await store.insertIfNew(scouted(), now);
+      if (id === null) throw new Error("insert failed");
+      expect((await store.getEvent(id))?.ratedAt).toBeUndefined();
+      await store.applyExtraction(id, update(), "ready", now);
+      // Marks the event as rated, so --reextract doesn't pick it first again.
+      expect((await store.getEvent(id))?.ratedAt).toBe(now.toISOString());
+      const high = {
+        eventId: id,
+        score: 9,
+        reason: "Robotics in Athens",
+        parts: { fit: 3, payoff: 2, handsOn: 2, logistics: 2, eligible: true },
+        model: "haiku" as const,
+        profileHash: "quality-1",
+        scoredAt: now.toISOString(),
+      };
+      await store.saveScores(userId, [
+        high,
+        { ...high, profileHash: "quality-2", scoredAt: later.toISOString() },
+        { ...high, score: 7, profileHash: "quality-low", scoredAt: later.toISOString() },
+      ]);
+      await store.forUser(userId, accessToken).setStatus(id, "going", later);
+      const rows = (await store.scoreQualitySince(now)).filter(
+        (row) => row.userId === userId && row.eventId === id,
+      );
+      expect(rows).toEqual([
+        {
+          userId,
+          eventId: id,
+          score: 9,
+          scoredAt: now.toISOString(),
+          status: "going",
+        },
+      ]);
+      // A re-score overwrites scored_at but keeps the first time: it is not a new high score.
+      await store.saveScores(userId, [{ ...high, scoredAt: later.toISOString() }]);
+      const again = (await store.scoreQualitySince(now)).filter(
+        (row) => row.userId === userId && row.eventId === id,
+      );
+      expect(again.map((row) => row.scoredAt)).toEqual([now.toISOString()]);
+      const sinceLater = (await store.scoreQualitySince(later)).filter(
+        (row) => row.userId === userId && row.eventId === id,
+      );
+      expect(sinceLater).toEqual([]);
     });
 
     it("sets, changes, clears and bulk-hides dismissed statuses on ready events only", async () => {

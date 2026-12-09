@@ -14,11 +14,11 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   // the lower-scored toggle; (d) abroad and (f) ended are absent.
   await expect(cards(page).first().getByTestId("score")).toHaveText("9");
   await expect(cards(page).locator("h2")).toHaveText([
-    "Global Online AI Hackathon",
     "Athens Autonomous Robotics Competition",
+    "Global Online AI Hackathon",
     "Athens AI Meetup: Agents in Production",
   ]);
-  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6"]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "9", "6"]);
   await expect(page.getByText("Berlin Developer Conference 2027")).toHaveCount(0);
   await expect(page.getByText("Hands-on LLM Workshop (Ended)")).toHaveCount(0);
   await expect(page.getByText("Product Design Systems Meetup (Online)")).toHaveCount(0);
@@ -39,15 +39,17 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   // Lower-scored events (under 6) are tucked away and expand on demand.
   await page.getByRole("button", { name: "Show 1 lower-scored event (under 6)" }).click();
   await expect(cards(page).locator("h2")).toHaveText([
-    "Global Online AI Hackathon",
     "Athens Autonomous Robotics Competition",
+    "Global Online AI Hackathon",
     "Athens AI Meetup: Agents in Production",
     "Product Design Systems Meetup (Online)",
   ]);
-  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6", "2"]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "9", "6", "2"]);
 
-  await expect(cards(page).first().getByTestId("reason")).toContainText("48-hour AI build sprint");
-  const robotics = cards(page).nth(1);
+  await expect(
+    cards(page).filter({ hasText: "Global Online AI Hackathon" }).getByTestId("reason"),
+  ).toContainText("48-hour AI build sprint");
+  const robotics = cards(page).filter({ hasText: "Athens Autonomous Robotics Competition" });
   await expect(robotics).toContainText("Application required");
   await expect(robotics).toContainText("apply by 31 Jan 2027");
   await expect(robotics).toContainText("results 7 Feb 2027");
@@ -113,8 +115,18 @@ test("edits the profile from the feed and saves without changes", async ({ page 
   await expect(page.getByLabel("Your goal", { exact: true })).toHaveValue(
     "Ship a robot this spring",
   );
-  // Curated cities are focused on Athens plus "Other / anywhere".
-  await expect(page.locator("#cityId option")).toHaveText(["Athens", "Other / anywhere"]);
+  // Curated Greek cities, the Greece-wide home, and "Other / anywhere".
+  await expect(page.locator("#cityId option")).toHaveText([
+    "Athens",
+    "Thessaloniki",
+    "Patras",
+    "Heraklion",
+    "Ioannina",
+    "Larissa",
+    "Volos",
+    "Elsewhere in Greece",
+    "Other / anywhere",
+  ]);
 });
 
 test("locks matching preferences when the daily AI re-scoring limit is reached", async ({

@@ -95,22 +95,26 @@ describe("API in replay mode", () => {
     expect(feed.scoringState).toBe("ready");
     expect(feed.unscoredCount).toBe(0);
     expect(feed.events.map((event) => [event.title, event.score])).toEqual([
+      ["Athens Autonomous Robotics Competition", 9],
       ["Global Online AI Hackathon", 9],
-      ["Athens Autonomous Robotics Competition", 8],
       ["Athens AI Meetup: Agents in Production", 6],
       ["Product Design Systems Meetup (Online)", 2],
     ]);
-    expect(feed.events[0]?.scoreParts).toEqual({
+    const globalHackathon = feed.events.find((event) => event.title === "Global Online AI Hackathon");
+    expect(globalHackathon?.scoreParts).toEqual({
       fit: 3,
       payoff: 2,
       handsOn: 2,
       logistics: 2,
       eligible: true,
     });
-    expect(feed.events[0]?.reason).toContain("48-hour");
-    expect(feed.events[1]?.accessType).toBe("application");
-    expect(feed.events[1]?.applyDeadline).toMatch(/^2027-/);
-    expect(feed.events[1]?.resultsDate).toMatch(/^2027-/);
+    expect(globalHackathon?.reason).toContain("48-hour");
+    const robotics = feed.events.find(
+      (event) => event.title === "Athens Autonomous Robotics Competition",
+    );
+    expect(robotics?.accessType).toBe("application");
+    expect(robotics?.applyDeadline).toMatch(/^2027-/);
+    expect(robotics?.resultsDate).toMatch(/^2027-/);
 
     // Idempotent: a repeat call while scores are fresh makes no LLM call.
     expect((await call(ctx, "POST", "/score", { token })).body).toMatchObject({ status: "fresh" });
@@ -119,8 +123,8 @@ describe("API in replay mode", () => {
 
     const top = await call(ctx, "GET", "/feed?min=8", { token });
     expect(titles(top.body)).toEqual([
-      "Global Online AI Hackathon",
       "Athens Autonomous Robotics Competition",
+      "Global Online AI Hackathon",
     ]);
   });
 

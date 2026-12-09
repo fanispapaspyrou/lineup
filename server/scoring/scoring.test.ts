@@ -6,7 +6,7 @@ import { LlmError, type LlmClient, type LlmRequest, type LlmResponse } from "../
 import { NO_DETAILS } from "../pipeline/types.js";
 import { MemoryStore } from "../store/memory.js";
 import type { PublicEvent } from "../store/store.js";
-import { buildFeed, type FeedQuery } from "./feed.js";
+import { buildFeed, matchesFormat, type FeedQuery } from "./feed.js";
 import {
   heuristicScore,
   inWindow,
@@ -23,6 +23,9 @@ import {
   eventHash,
   isFreshScore,
   logisticsCap,
+  costAmount,
+  logisticsScore,
+  neutralPayoff,
   orderCards,
   PART_MAX,
   scoringPrompt,
@@ -215,6 +218,84 @@ describe("tierFor", () => {
     ).toBe("local");
     expect(tierFor(event(), null)).toBe("abroad");
   });
+
+  it("tiers Greek cities and the Greece-wide home as the issue acceptance examples require", () => {
+    const thessaloniki = event({ locationText: "Thessaloniki, Greece" });
+    const athens = event({ locationText: "Athens, Greece" });
+    const berlin = event({ locationText: "Berlin, Germany" });
+    expect(tierFor(thessaloniki, "thessaloniki")).toBe("local");
+    expect(tierFor(athens, "thessaloniki")).toBe("country");
+    expect(tierFor(berlin, "thessaloniki")).toBe("abroad");
+
+    expect(tierFor(thessaloniki, "greece")).toBe("country");
+    expect(tierFor(athens, "greece")).toBe("country");
+    expect(tierFor(berlin, "greece")).toBe("abroad");
+    expect(tierFor(event({ locationText: "Venue", scoutedCityId: "athens" }), "greece")).toBe(
+      "country",
+    );
+    // Scouting-city evidence fills a hidden address, but never overrides an explicit foreign place.
+    expect(
+      tierFor(
+        event({
+          locationText: "Berlin, Germany",
+          city: "Berlin",
+          country: "Germany",
+          scoutedCityId: "athens",
+        }),
+        "athens",
+      ),
+    ).toBe("abroad");
+  });
+
+  it("keeps home-city scouted events local unless extraction names another country or city", () => {
+    const scouted = { scoutedCityId: "athens" };
+    // A suburb the aliases don't list is still the scouting city.
+    expect(
+      tierFor(
+        event({ ...scouted, locationText: "Zografou, Greece", city: "Zografou", country: "Greece" }),
+        "athens",
+      ),
+    ).toBe("local");
+    expect(
+      tierFor(event({ ...scouted, locationText: "Μαρούσι", city: "Μαρούσι", country: "Ελλάδα" }), "athens"),
+    ).toBe("local");
+    // Another curated city or another country is not.
+    expect(
+      tierFor(
+        event({ ...scouted, locationText: "Thessaloniki, Greece", city: "Thessaloniki", country: "Greece" }),
+        "athens",
+      ),
+    ).toBe("country");
+    expect(
+      tierFor(
+        event({ ...scouted, locationText: "Athens, GA", city: "Athens", country: "United States" }),
+        "athens",
+      ),
+    ).toBe("abroad");
+    // A foreign city with no country is not pulled into the scouting city.
+    expect(
+      tierFor(event({ ...scouted, locationText: "Berlin", city: "Berlin", country: null }), "athens"),
+    ).not.toBe("local");
+    expect(
+      tierFor(event({ ...scouted, locationText: "Venue", city: null, country: null }), "athens"),
+    ).toBe("local");
+    // An Athens district that shares a Thessaloniki name isn't local for Thessaloniki.
+    expect(tierFor(event({ locationText: "Neapoli, Athens, Greece" }), "thessaloniki")).toBe(
+      "country",
+    );
+  });
+});
+
+describe("feed formats for a country-level home", () => {
+  it("treats Nearby as in-country and Travel as abroad for Elsewhere in Greece", () => {
+    expect(matchesFormat("country", "local", true)).toBe(true);
+    expect(matchesFormat("abroad", "local", true)).toBe(false);
+    expect(matchesFormat("abroad", "travel", true)).toBe(true);
+    expect(matchesFormat("country", "travel", true)).toBe(false);
+    // City homes keep the old meaning.
+    expect(matchesFormat("local", "local")).toBe(true);
+    expect(matchesFormat("country", "travel")).toBe(true);
+  });
 });
 
 describe("isCandidate", () => {
@@ -259,15 +340,21 @@ describe("heuristicScore", () => {
       now,
     );
     expect(best).toBe(7);
-    expect(heuristicScore(event({ tags: [], title: "Mixer" }), profile, "abroad", now)).toBe(1);
+    // No stored payoff yet: an ordinary event counts as modest payoff (+1).
+    expect(heuristicScore(event({ tags: [], title: "Mixer" }), profile, "abroad", now)).toBe(2);
   });
 
   it("ranks high-payoff opportunities above ordinary events in the same place", () => {
     const traveller = { ...profile, formats: ["local", "travel"] };
     const later = { startsAt: "2027-03-01T08:00:00.000Z", endsAt: null };
-    const score = (type: PublicEvent["type"], tags: string[]): number =>
-      heuristicScore(event({ ...later, tags, title: "Programme", type }), traveller, "abroad", now);
-    const offTopicHackathon = score("hackathon", []);
+    const score = (type: PublicEvent["type"], tags: string[], payoff: number): number =>
+      heuristicScore(
+        event({ ...later, tags, title: "Programme", type, payoff }),
+        traveller,
+        "abroad",
+        now,
+      );
+    const offTopicHackathon = score("hackathon", [], 1);
     for (const type of [
       "internship",
       "fellowship",
@@ -275,13 +362,13 @@ describe("heuristicScore", () => {
       "summer_school",
       "erasmus",
     ] as const) {
-      expect(score(type, [])).toBe(offTopicHackathon + 3);
+      expect(score(type, [], 3)).toBe(offTopicHackathon + 3);
     }
-    // A big-name internship that mentions none of their interests still beats an on-topic
-    // hackathon abroad, so it reaches the AI-scored top candidates on a visit.
-    expect(score("internship", [])).toBeGreaterThan(score("hackathon", ["ai"]));
+    // A high-payoff internship that mentions none of their interests still beats an on-topic
+    // ordinary hackathon abroad, so it reaches the AI-scored top candidates on a visit.
+    expect(score("internship", [], 3)).toBeGreaterThan(score("hackathon", ["ai"], 1));
     // Still a pre-ranker capped at 7, never an 8+ match.
-    expect(score("internship", ["ai", "robotics"])).toBe(7);
+    expect(score("internship", ["ai", "robotics"], 3)).toBe(7);
   });
 });
 
@@ -321,7 +408,7 @@ describe("eventCard and scoringPrompt", () => {
     );
     expect(card).toMatchObject({
       starts_in_days: 10,
-      deadline_in_days: 4,
+      deadline_in_days: 3,
       participation: "team",
       skill_level: "advanced",
       selectivity: "40 teams selected",
@@ -348,6 +435,15 @@ describe("eventCard and scoringPrompt", () => {
     expect(
       eventCard(event({ startsAt: "2026-12-04T09:00:00.000Z" }), "local", now).starts_in_days,
     ).toBe(0);
+    // Registration deadlines count calendar days in the event's zone: today 0, tomorrow 1.
+    expect(
+      eventCard(event({ applyDeadline: "2026-12-05T21:59:59.000Z" }), "local", now)
+        .deadline_in_days,
+    ).toBe(0);
+    expect(
+      eventCard(event({ applyDeadline: "2026-12-06T21:59:59.000Z" }), "local", now)
+        .deadline_in_days,
+    ).toBe(1);
   });
 
   it("orders cards by date then id and passes the person's taste", () => {
@@ -371,7 +467,7 @@ describe("eventCard and scoringPrompt", () => {
     const person = JSON.parse(prompt.split("\n")[1] ?? "") as { formats: string[] };
     // The rule softens distance only for someone "willing to travel": the label must match it.
     expect(person.formats).toContain("willing to travel");
-    expect(SCORING_SYSTEM).toContain('for someone "willing to travel"');
+    expect(SCORING_SYSTEM).toContain("Logistics are not yours to score");
     expect(SCORING_SYSTEM).toContain("Selectivity is NOT a penalty");
   });
 
@@ -395,12 +491,12 @@ describe("eventCard and scoringPrompt", () => {
 });
 
 describe("validateScores", () => {
-  it("drops unknown ids, bad parts and empty reasons, sums the parts and cuts long reasons", () => {
+  it("drops unknown ids, invalid fit and empty reasons, computes the parts and cuts long reasons", () => {
     const text = JSON.stringify({
       scores: [
         { event_id: 1, ...parts(9), reason: " Great fit " },
         { event_id: 2, ...parts(6), fit: 1.5, reason: "fractional part" },
-        { event_id: 3, ...parts(6), payoff: 4, reason: "part too high" },
+        { event_id: 3, ...parts(6), payoff: 4, reason: "legacy part ignored" },
         { event_id: 4, ...parts(5), reason: "  " },
         { event_id: 99, ...parts(5), reason: "not asked" },
         { event_id: 1, ...parts(2), reason: "duplicate" },
@@ -409,11 +505,12 @@ describe("validateScores", () => {
       ],
     });
     const valid = validateScores(text, new Set([1, 2, 3, 4, 5, 6]));
-    expect([...valid.keys()]).toEqual([1, 5]);
+    expect([...valid.keys()]).toEqual([1, 3, 5]);
+    // No card context: unknown payoff and hands-on are neutral (1 each), never the minimum.
     expect(valid.get(1)).toEqual({
-      score: 9,
+      score: 7,
       reason: "Great fit",
-      parts: { fit: 3, payoff: 3, handsOn: 2, logistics: 1, eligible: true },
+      parts: { fit: 3, payoff: 1, handsOn: 1, logistics: 2, eligible: true },
     });
     expect(valid.get(5)?.reason).toHaveLength(140);
     expect(validateScores("not json", new Set([1])).size).toBe(0);
@@ -443,7 +540,7 @@ describe("validateScores", () => {
         ],
       }),
       new Set([1]),
-      new Map([[1, { tier: "abroad", travel_support: null }]]),
+      new Map([[1, { tier: "abroad", travel_support: null, payoff: 1, hands_on: 2 }]]),
     );
     expect(ordinaryAbroad.get(1)).toEqual({
       score: ABROAD_ORDINARY_CAP,
@@ -467,7 +564,7 @@ describe("validateScores", () => {
         ],
       }),
       new Set([2]),
-      new Map([[2, { tier: "abroad", travel_support: "Accommodation covered" }]]),
+      new Map([[2, { tier: "abroad", travel_support: "Accommodation covered", payoff: 3, hands_on: 2 }]]),
     );
     expect(philoxenia.get(2)?.score).toBe(10);
 
@@ -487,13 +584,39 @@ describe("validateScores", () => {
         ],
       }),
       new Set([3]),
-      new Map([[3, { tier: "abroad", travel_support: null, hasHomeCity: false }]]),
+      new Map([[3, { tier: "abroad", travel_support: null, hasHomeCity: false, payoff: 1, hands_on: 2 }]]),
     );
     expect(anywhereUser.get(3)).toEqual({
       score: 7,
       reason: "Weekend hackathon",
       parts: { fit: 3, payoff: 1, handsOn: 2, logistics: 1, eligible: true },
     });
+  });
+  it("keeps payoff and hands-on identical across users while logistics stay personal", () => {
+    const response = JSON.stringify({
+      scores: [
+        {
+          event_id: 1,
+          eligible: true,
+          fit: 2,
+          // Even if a model emits these legacy/extra fields, extraction owns them now.
+          payoff: 0,
+          hands_on: 0,
+          logistics: 0,
+          reason: "Useful robotics practice",
+        },
+      ],
+    });
+    const asked = new Set([1]);
+    const shared = { travel_support: null, payoff: 2, hands_on: 1, willingToTravel: true };
+    const local = validateScores(response, asked, new Map([[1, { ...shared, tier: "local" as const }]]));
+    const abroad = validateScores(
+      response,
+      asked,
+      new Map([[1, { ...shared, tier: "abroad" as const }]]),
+    );
+    expect(local.get(1)?.parts).toMatchObject({ payoff: 2, handsOn: 1, logistics: 2 });
+    expect(abroad.get(1)?.parts).toMatchObject({ payoff: 2, handsOn: 1, logistics: 1 });
   });
 });
 
@@ -934,6 +1057,8 @@ describe("stale scores when an event's facts change", () => {
     const base = event();
     expect(eventHash(base)).toBe(eventHash({ ...base }));
     expect(eventHash(base)).not.toBe(eventHash({ ...base, travelSupport: "Flights covered" }));
+    expect(eventHash(base)).not.toBe(eventHash({ ...base, payoff: 3 }));
+    expect(eventHash(base)).not.toBe(eventHash({ ...base, handsOn: 2 }));
     expect(eventHash(base)).not.toBe(eventHash({ ...base, startsAt: "2027-01-11T08:00:00.000Z" }));
     // Fields the card doesn't carry don't make a score stale.
     expect(eventHash(base)).toBe(eventHash({ ...base, registerUrl: "https://example.test/apply" }));
@@ -1116,11 +1241,63 @@ describe("rules enforced in code", () => {
     expect(logisticsCap(undefined, 0)).toBe(PART_MAX.logistics);
   });
 
+  it("lowers logistics for cost and an imminent deadline", () => {
+    const context = {
+      tier: "local" as const,
+      travel_support: null,
+      payoff: 1,
+      hands_on: 1,
+    };
+    expect(logisticsScore(context, 1)).toBe(2);
+    expect(logisticsScore({ ...context, deadline_in_days: 0 }, 1)).toBe(0);
+    expect(logisticsScore({ ...context, deadline_in_days: 1 }, 1)).toBe(1);
+    expect(logisticsScore({ ...context, deadline_in_days: 2 }, 1)).toBe(2);
+    expect(logisticsScore({ ...context, cost: "Free" }, 1)).toBe(2);
+    expect(logisticsScore({ ...context, cost: "€150" }, 1)).toBe(1);
+    expect(logisticsScore({ ...context, cost: "€500" }, 1)).toBe(0);
+    expect(logisticsScore({ ...context, cost: "€1,200 plus travel" }, 1)).toBe(0);
+    expect(logisticsScore({ ...context, cost: "€10k" }, 1)).toBe(0);
+    expect(logisticsScore({ ...context, cost: "Free until 2027" }, 1)).toBe(2);
+    expect(logisticsScore({ ...context, cost: "€2,000" }, 1)).toBe(0);
+  });
+
+  it("reads only currency amounts the participant pays from cost text", () => {
+    expect(costAmount("Free for the first 500 registrants")).toBeNull();
+    expect(costAmount("Free, limited to 200 seats")).toBeNull();
+    expect(costAmount("Free (a €1,500 value)")).toBeNull();
+    expect(costAmount("Fully funded; tuition of €4,000 waived")).toBeNull();
+    expect(costAmount("Participation fee €0; travel reimbursed up to €275")).toBe(0);
+    expect(costAmount("₹500")).toBeNull();
+    expect(costAmount("€1.200")).toBe(1200);
+    expect(costAmount("150 euros")).toBe(150);
+    expect(costAmount("EUR 300")).toBe(300);
+    expect(costAmount("€12.50")).toBe(12.5);
+    expect(costAmount("€ 600")).toBe(600);
+    expect(costAmount("600 ευρώ")).toBe(600);
+    expect(costAmount("Freelancers: €400")).toBe(400);
+    expect(costAmount("Self-funded participants pay €450")).toBe(450);
+  });
+
+  it("scores a missing payoff or hands-on rating as neutral, not zero", () => {
+    expect(neutralPayoff("internship")).toBe(2);
+    expect(neutralPayoff("hackathon")).toBe(1);
+    const response = JSON.stringify({
+      scores: [{ event_id: 1, eligible: true, fit: 3, reason: "Dead-on" }],
+    });
+    const local = validateScores(
+      response,
+      new Set([1]),
+      new Map([[1, { tier: "local" as const, travel_support: null, type: "fellowship", payoff: null, hands_on: null }]]),
+    );
+    // 3 fit + 2 neutral programme payoff + 1 neutral hands-on + 2 logistics.
+    expect(local.get(1)?.score).toBe(8);
+  });
+
   it("stores and adds up the capped logistics, whatever the model said", () => {
     const sameCountry = validateScores(
       entry(),
       new Set([1]),
-      new Map([[1, { tier: "country" as const, travel_support: null }]]),
+      new Map([[1, { tier: "country" as const, travel_support: null, payoff: 3, hands_on: 2 }]]),
     );
     expect(sameCountry.get(1)).toEqual({
       score: 9,

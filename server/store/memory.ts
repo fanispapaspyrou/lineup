@@ -23,6 +23,7 @@ import {
   type LlmReservationLimits,
   type PublicEvent,
   type RunStats,
+  type ScoreQualityRow,
   type SourceHealth,
   type Store,
   type UserEventStatus,
@@ -191,7 +192,7 @@ export class MemoryStore implements Store {
   ): Promise<void> {
     const row = this.find(eventId);
     if (row?.event.status === "pending_extraction") {
-      Object.assign(row.event, structuredClone(update), { status });
+      Object.assign(row.event, structuredClone(update), { status, ratedAt: now.toISOString() });
       row.updatedAt = now.toISOString();
     }
     return Promise.resolve();
@@ -513,6 +514,9 @@ export class MemoryStore implements Store {
     if (scores.length === 0) return Promise.resolve();
     const mine = this.scores.get(userId) ?? new Map<string, UserScore>();
     for (const score of scores) {
+      // Like first_scored_at in Postgres: set on the first save of a row, kept on re-scores.
+      const firstKey = `${userId}:${String(score.eventId)}:${score.profileHash}`;
+      if (!this.firstScoredAt.has(firstKey)) this.firstScoredAt.set(firstKey, score.scoredAt);
       mine.set(`${String(score.eventId)}:${score.profileHash}`, {
         ...score,
         parts: score.parts === undefined || score.parts === null ? null : { ...score.parts },
@@ -587,6 +591,38 @@ export class MemoryStore implements Store {
       if (day >= sinceDay) rows.push({ userId, day });
     }
     rows.sort((a, b) => a.day.localeCompare(b.day) || a.userId.localeCompare(b.userId));
+    return Promise.resolve(rows);
+  }
+
+  private readonly firstScoredAt = new Map<string, string>();
+
+  scoreQualitySince(since: Date): Promise<ScoreQualityRow[]> {
+    const sinceIso = since.toISOString();
+    const first = new Map<string, { score: UserScore; at: string }>();
+    for (const [userId, scores] of this.scores) {
+      for (const score of scores.values()) {
+        if (score.model !== "haiku" || score.score < 8) continue;
+        const key = `${userId}|${String(score.eventId)}`;
+        const at =
+          this.firstScoredAt.get(`${userId}:${String(score.eventId)}:${score.profileHash}`) ??
+          score.scoredAt;
+        const previous = first.get(key);
+        if (previous === undefined || at < previous.at) first.set(key, { score, at });
+      }
+    }
+    // First ever (a re-score keeps its row's first time), then the window.
+    const inWindow = [...first.entries()].filter(([, entry]) => entry.at >= sinceIso);
+    const rows = inWindow.map(([key, { score, at }]) => {
+      const [userId = ""] = key.split("|");
+      return {
+        userId,
+        eventId: score.eventId,
+        score: score.score,
+        scoredAt: at,
+        status: this.statuses.get(userId)?.get(score.eventId) ?? null,
+      };
+    });
+    rows.sort((a, b) => a.scoredAt.localeCompare(b.scoredAt) || a.userId.localeCompare(b.userId));
     return Promise.resolve(rows);
   }
 
@@ -757,7 +793,7 @@ export class MemoryStore implements Store {
 }
 
 function toPublic(event: StoredEvent): PublicEvent {
-  const { addedBy, listingText, dedupeHash, ...rest } = event;
+  const { addedBy, listingText, dedupeHash, ratedAt, ...rest } = event;
   return rest;
 }
 

@@ -13,7 +13,7 @@ import type {
   ScoreResponse,
   SourcesResponse,
 } from "../../src/shared/api.js";
-import { cityById } from "../../src/shared/cities.js";
+import { homeById } from "../../src/shared/cities.js";
 import { profileInputSchema } from "../../src/shared/profile.js";
 import { AuthError, bearerToken, type AuthUser } from "../auth/auth.js";
 import { sendDigestNow, verifyUnsubscribeToken, type DigestDeps } from "../digest/digest.js";
@@ -177,7 +177,7 @@ export async function putMe(request: Request, services: Services): Promise<Respo
     return json({ error: "invalid_profile", fields }, 400);
   }
   const input = parsed.data;
-  if (input.cityId !== null && cityById(input.cityId) === undefined)
+  if (input.cityId !== null && homeById(input.cityId) === undefined)
     return json({ error: "invalid_profile", fields: { cityId: "Unknown city" } }, 400);
   const mine = services.store.forUser(user.id, token);
   const nextHash = profileHash(input);
