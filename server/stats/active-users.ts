@@ -89,7 +89,7 @@ function share(count: number, total: number): number | null {
 }
 
 /**
- * Weekly quality of high AI scores. Denominator is the first haiku score >= 8 per user/event shown in
+ * Weekly quality of high AI scores. Denominator is the first haiku score >= 8 per user/event scored in
  * the window, including ones the user ignored; reactions are the users' current statuses.
  */
 export function scoreQualityStats(
@@ -164,7 +164,7 @@ export function formatStats(stats: ActiveUserStats, quality?: ScoreQualityStats)
           ? qualityChange(previousShare, week.positiveShare)
           : "";
       lines.push(
-        `  ${week.from} → ${week.to}   ${String(week.shown).padStart(3)} shown   ${positive} saved/going   ${dismissed} dismissed${trend}`,
+        `  ${week.from} → ${week.to}   ${String(week.shown).padStart(3)} scored 8+   ${positive} saved/going   ${dismissed} dismissed${trend}`,
       );
       if (week.positiveShare !== null) {
         previousShare = week.positiveShare;

@@ -80,6 +80,6 @@ describe("active user stats", () => {
       quality,
     );
     expect(report).toContain("haiku score >= 8");
-    expect(report).toContain("4 shown   50% saved/going   25% dismissed");
+    expect(report).toContain("4 scored 8+   50% saved/going   25% dismissed");
   });
 });

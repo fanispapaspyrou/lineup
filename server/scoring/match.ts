@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { cityById, homeById } from "../../src/shared/cities.js";
+import { CITIES, cityById, homeById } from "../../src/shared/cities.js";
 import { OPPORTUNITY_TYPES, type Profile, type ProfileInput } from "../../src/shared/profile.js";
 import { parseEligibility } from "../pipeline/eligibility.js";
 import { hasOnlyPastYear } from "../pipeline/filter.js";
-import { locationTier } from "../pipeline/normalize.js";
+import { containsPhrase, locationTier } from "../pipeline/normalize.js";
 import type { LocationTier } from "../pipeline/types.js";
 import { HORIZON_DAYS, type PublicEvent, type UserEventStatus } from "../store/store.js";
+import { HIGH_PAYOFF_TYPES } from "./prompt.js";
 
 export { HORIZON_DAYS };
 
@@ -62,6 +63,22 @@ export function tierFor(event: TierEvent, cityId: string | null): LocationTier {
   if (event.isOnline) return "online";
   const home = cityId === null ? undefined : homeById(cityId);
   if (home === undefined) return "abroad";
+  // Found by the home city's own scouting: local when extraction confirms the home country (and
+  // not another curated city: "Thessaloniki, Greece" from an Athens listing), or names no place
+  // other than the home city. A suburb the aliases don't list ("Zografou, Greece") stays local;
+  // "Berlin" with no country, Athens GA or any other country falls through to the text checks.
+  if (home.countrywide !== true && event.scoutedCityId === home.id) {
+    const has = (text: string | null, names: readonly string[]): boolean =>
+      text !== null && names.some((name) => containsPhrase(text, name));
+    const homeCountry = has(event.country, [home.country, ...(home.countryAliases ?? [])]);
+    const noCountry = event.country === null || event.country === "";
+    const noCity = event.city === null || event.city === "";
+    const homeCity = has(event.city, [home.name, ...home.aliases]);
+    const otherCity = CITIES.some(
+      (city) => city.id !== home.id && has(event.city, [city.name, ...city.aliases]),
+    );
+    if (!otherCity && (homeCountry || (noCountry && (noCity || homeCity)))) return "local";
+  }
   // A hidden address still has a country when a city source found it ("Venue" + scouted in Athens).
   // Use that scouting evidence only when extraction found no explicit place, so an Athens listing for
   // "Athens, Georgia" or Berlin can't be pulled back into Greece by its source city.
@@ -221,7 +238,9 @@ export function heuristicScore(
   else if (event.travelSupport !== null || profile.formats?.includes("travel") === true) score += 1;
   // Top-payoff programmes get one extra pre-ranker point so a rare internship or fellowship abroad
   // still beats an ordinary but on-topic weekend hackathon abroad into the paid-scoring shortlist.
-  if (event.payoff !== null) score += event.payoff + (event.payoff === 3 ? 1 : 0);
+  // Without a stored rating, programme types count as top payoff and everything else as modest.
+  const payoff = event.payoff ?? (HIGH_PAYOFF_TYPES.has(event.type) ? 3 : 1);
+  score += payoff + (payoff === 3 ? 1 : 0);
   if (event.startsAt !== null && Date.parse(event.startsAt) - now.getTime() < 30 * DAY_MS)
     score += 1;
   return Math.max(0, Math.min(MAX_HEURISTIC_SCORE, score));

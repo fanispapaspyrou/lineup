@@ -64,7 +64,13 @@ const PUBLIC_EVENT_COLUMNS =
   "expected_size, perks, payoff, hands_on, min_age, max_age, audience";
 type PublicEventRow = Omit<
   EventRow,
-  "added_by" | "listing_text" | "dedupe_hash" | "extract_attempts" | "first_seen_at" | "updated_at"
+  | "added_by"
+  | "listing_text"
+  | "dedupe_hash"
+  | "extract_attempts"
+  | "first_seen_at"
+  | "updated_at"
+  | "rated_at"
 >;
 
 const statusSchema = z.enum([
@@ -92,6 +98,7 @@ function toStoredEvent(row: EventRow): StoredEvent {
     addedBy: row.added_by,
     dedupeHash: row.dedupe_hash,
     ...(row.listing_text === null ? {} : { listingText: row.listing_text }),
+    ...(row.rated_at === null ? {} : { ratedAt: new Date(row.rated_at).toISOString() }),
   };
 }
 
@@ -499,6 +506,7 @@ export class SupabaseStore implements Store {
           perks: update.perks,
           payoff: update.payoff,
           hands_on: update.handsOn,
+          rated_at: now.toISOString(),
           min_age: update.minAge,
           max_age: update.maxAge,
           audience: update.audience,

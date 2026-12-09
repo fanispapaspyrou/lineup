@@ -141,6 +141,8 @@ export interface StoredEvent extends ScoutedEvent, EventDetails {
   status: EventStatus;
   origin: EventOrigin;
   addedBy: string | null;
+  /** When an extraction that rates payoff/hands-on last ran; absent = never (pipeline only). */
+  ratedAt?: string;
 }
 
 /** What the extraction stage writes back onto an event. */

@@ -149,7 +149,12 @@ async function reextractReady(
   }
 }
 
-/** Ready events to re-extract: when includeLinks is true, link events go first (few, often undated), then scout events soonest first. */
+/**
+ * Ready events to re-extract: events never extracted with the payoff/hands-on ratings first (so
+ * repeated runs finish that rollout instead of redoing the same events, including ones whose page
+ * had nothing to rate), then, when includeLinks is
+ * true, link events (few, often undated), then scout events soonest first.
+ */
 export async function pickForReextraction(
   store: PipelineDeps["store"],
   now: Date,
@@ -159,6 +164,9 @@ export async function pickForReextraction(
   return (await store.readyEvents(now))
     .filter((event) => event.origin === "scout" || options.includeLinks === true)
     .sort((a, b) => {
+      const aRated = a.ratedAt === undefined ? 0 : 1;
+      const bRated = b.ratedAt === undefined ? 0 : 1;
+      if (aRated !== bRated) return aRated - bRated;
       const aLink = a.origin === "link" ? 0 : 1;
       const bLink = b.origin === "link" ? 0 : 1;
       if (aLink !== bLink) return aLink - bLink;

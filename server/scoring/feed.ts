@@ -1,3 +1,4 @@
+import { homeById } from "../../src/shared/cities.js";
 import type { Profile } from "../../src/shared/profile.js";
 import type { ScoreParts, ScoringState } from "../../src/shared/api.js";
 import type { LocationTier } from "../pipeline/types.js";
@@ -45,11 +46,19 @@ export interface Feed {
   unscoredCount: number;
 }
 
-function matchesFormat(tier: LocationTier, format: FeedFormat | null): boolean {
+/**
+ * Nearby is the home city; Travel is anywhere further. For a country-level home ("Elsewhere in
+ * Greece") there is no city to be local in, so Nearby means in that country and Travel abroad.
+ */
+export function matchesFormat(
+  tier: LocationTier,
+  format: FeedFormat | null,
+  countrywide = false,
+): boolean {
   if (format === null) return true;
   if (format === "online") return tier === "online";
-  if (format === "local") return tier === "local";
-  return tier === "country" || tier === "abroad";
+  if (format === "local") return countrywide ? tier === "country" : tier === "local";
+  return countrywide ? tier === "abroad" : tier === "country" || tier === "abroad";
 }
 
 /** The personalized feed (SPEC "Personalized feed"): no I/O, so it is unit-tested directly. */
@@ -119,10 +128,12 @@ export function buildFeed(
         : candidates.filter((candidate) => statuses.get(candidate.event.id) === query.view);
   }
 
+  const countrywide =
+    profile.cityId !== null && homeById(profile.cityId)?.countrywide === true;
   const matching = pool.filter(
     (candidate) =>
       (query.type === null || candidate.event.type === query.type) &&
-      matchesFormat(candidate.tier, query.format) &&
+      matchesFormat(candidate.tier, query.format, countrywide) &&
       (query.closingSoon !== true || isClosingSoon(candidate.event, now)),
   );
   let unscoredCount = 0;

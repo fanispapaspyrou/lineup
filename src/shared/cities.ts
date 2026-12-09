@@ -17,6 +17,13 @@ export interface City {
   countrywide?: boolean;
 }
 
+/** How a home reads in a sentence: "Athens, Greece", or "Greece (outside the listed cities)". */
+export function homeLabel(home: City): string {
+  return home.countrywide === true
+    ? `${home.country} (outside the listed cities)`
+    : `${home.name}, ${home.country}`;
+}
+
 const GREECE_ALIASES = ["Ελλάδα", "Hellas", "Hellenic Republic"];
 
 export const CITIES: readonly City[] = [
@@ -67,12 +74,10 @@ export const CITIES: readonly City[] = [
       "Salonika",
       "Saloniki",
       "Kalamaria",
-      "Neapoli",
       "Sykies",
       "Stavroupoli",
       "Pylaia",
       "Thermi",
-      "Panorama",
     ],
   },
   {
@@ -83,7 +88,7 @@ export const CITIES: readonly City[] = [
     timezone: "Europe/Athens",
     latitude: 38.2466,
     longitude: 21.7346,
-    aliases: ["Patra", "Patrai", "Πάτρα", "Πατρα", "Rio", "Rion", "Vrachneika", "Psathopyrgos"],
+    aliases: ["Patra", "Patrai", "Πάτρα", "Πατρα", "Rion", "Vrachneika", "Psathopyrgos"],
   },
   {
     id: "heraklion",
@@ -103,7 +108,7 @@ export const CITIES: readonly City[] = [
     timezone: "Europe/Athens",
     latitude: 39.665,
     longitude: 20.8508,
-    aliases: ["Giannina", "Giannena", "Ιωάννινα", "Γιάννενα", "Γιάννινα", "Anatoli", "Katsikas"],
+    aliases: ["Giannina", "Giannena", "Ιωάννινα", "Γιάννενα", "Γιάννινα", "Katsikas"],
   },
   {
     id: "larissa",

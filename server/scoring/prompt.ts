@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { cityById, homeById, type City } from "../../src/shared/cities.js";
+import { cityById, homeById, homeLabel, type City } from "../../src/shared/cities.js";
 import { matchCity } from "../pipeline/normalize.js";
 import type { Profile } from "../../src/shared/profile.js";
 import type { ScoreParts } from "../../src/shared/api.js";
@@ -310,7 +310,7 @@ export function scoringPrompt(
     age: profile.age ?? null,
     stage:
       profile.stage === undefined || profile.stage === null ? null : STAGE_LABELS[profile.stage],
-    home: city === undefined ? "anywhere (no home city)" : `${city.name}, ${city.country}`,
+    home: city === undefined ? "anywhere (no home city)" : homeLabel(city),
     formats: profile.formats.map((format) => FORMAT_LABELS[format]),
     interests: profile.interests,
     goals: profile.goals === "" ? null : profile.goals,
@@ -349,6 +349,8 @@ export interface RawScoreParts extends Record<ScorePart, number> {
 
 export interface ScoreContext {
   tier: LocationTier;
+  /** The event's opportunity type: picks the neutral payoff when the stored rating is unknown. */
+  type?: string;
   travel_support: string | null;
   cost?: string | null;
   deadline_in_days?: number | null;
@@ -381,21 +383,39 @@ export function logisticsCap(context: ScoreContext | undefined, payoff: number):
   }
 }
 
-/** Highest numeric amount in a cost phrase, currency-agnostic because extraction keeps the page's words. */
-function costAmount(cost: string | null | undefined): number | null {
+/** Currency marks that make a number a price. Other currencies are ignored (not judged). */
+const CURRENCY_BEFORE = /(?:[$€£]|\b(?:usd|eur|gbp|chf))\s?$/i;
+const CURRENCY_AFTER = /^\s?(?:[$€£]|(?:usd|eur|euros?|dollars?|gbp|pounds?|chf|ευρώ|ευρω)(?![\p{L}]))/iu;
+/** Words that mark an amount as money the participant receives or doesn't pay. */
+const NOT_A_FEE =
+  /\b(?:value|worth|waived|reimburs\w*|stipend|covered|grant|prize|award|refund\w*|scholarship|(?<!self[- ])funded|paid to)\b[^;,.]*$/i;
+
+/**
+ * The highest fee in a cost phrase, in its own currency units, or null when there is none.
+ * Only numbers marked with a currency count, so seat counts and years don't; text that starts
+ * with "free" or "fully funded" means participants can take part without paying (our users are
+ * mostly students, the group "free for students" is about); amounts the participant receives
+ * (stipends, waived tuition) don't count.
+ */
+export function costAmount(cost: string | null | undefined): number | null {
   if (cost === null || cost === undefined) return null;
-  const normalized = cost.replaceAll(",", "");
-  const currency = /[$€£¥]|\b(?:usd|eur|euro|euros|dollar|dollars|gbp|pound|pounds)\b/i;
+  const text = cost.trim();
+  if (/^(?:free|fully funded|no (?:fee|cost))\b/i.test(text)) return null;
   const amounts: number[] = [];
-  for (const match of normalized.matchAll(/(\d+(?:\.\d+)?)(\s?k\b)?/gi)) {
-    const amount = Number(match[1]) * (match[2] === undefined ? 1 : 1000);
+  // "1,200", "1.200" (Greek/European thousands), "12.50", "10k"
+  for (const match of text.matchAll(/(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)(\s?k\b)?/gi)) {
     const index = match.index;
-    const around = normalized
-      .slice(Math.max(0, index - 8), index + match[0].length + 12)
-      .toLowerCase();
-    // A year in a cost phrase ("free until 2027") is not a price; explicit currency still counts.
-    if (amount >= 1900 && amount <= 2100 && !currency.test(around)) continue;
-    amounts.push(amount);
+    const before = text.slice(0, index);
+    const after = text.slice(index + match[0].length);
+    if (!CURRENCY_BEFORE.test(before) && !CURRENCY_AFTER.test(after)) continue;
+    // The words just before the amount, back to the previous clause.
+    const clause = before.split(/[;(]/).at(-1) ?? "";
+    if (NOT_A_FEE.test(clause)) continue;
+    const digits = match[1] ?? "";
+    const value = /[.,]\d{3}$/.test(digits)
+      ? Number(digits.replace(/[.,]/g, ""))
+      : Number(digits.replace(",", "."));
+    amounts.push(value * (match[2] === undefined ? 1 : 1000));
   }
   return amounts.length === 0 ? null : Math.max(...amounts);
 }
@@ -417,6 +437,24 @@ export function logisticsScore(context: ScoreContext | undefined, payoff: number
     if (amount > 100) score = Math.min(score, 1);
   }
   return score;
+}
+
+/**
+ * Opportunity types the rubric treats as high payoff (funded internship, fellowship, scholarship,
+ * summer school, Erasmus+). Only used when an event has no stored payoff rating.
+ */
+export const HIGH_PAYOFF_TYPES: ReadonlySet<string> = new Set([
+  "internship",
+  "fellowship",
+  "scholarship",
+  "summer_school",
+  "erasmus",
+]);
+const NEUTRAL_HANDS_ON = 1;
+
+/** The payoff assumed when extraction stored none: strong for programmes, modest otherwise. */
+export function neutralPayoff(type: string | undefined): number {
+  return type !== undefined && HIGH_PAYOFF_TYPES.has(type) ? 2 : 1;
 }
 
 function isAbroadOrdinary(parts: RawScoreParts, context: ScoreContext | undefined): boolean {
@@ -481,13 +519,15 @@ export function validateScores(
     if (!askedIds.has(id) || valid.has(id)) continue;
     if (!isPart("fit", parsed.data.fit) || reason === "") continue;
     const context = cardsById?.get(id);
-    // Null means the extraction could not support a rating: unknown is scored conservatively as 0.
+    // Null means extraction could not support a rating (or the event predates it): unknown is
+    // scored as neutral, never as the minimum, so a hedge can't sink a strong event.
+    const payoff = context?.payoff ?? neutralPayoff(context?.type);
     const raw: RawScoreParts = {
       eligible: parsed.data.eligible,
       fit: parsed.data.fit,
-      payoff: context?.payoff ?? 0,
-      hands_on: context?.hands_on ?? 0,
-      logistics: logisticsScore(context, context?.payoff ?? 0),
+      payoff,
+      hands_on: context?.hands_on ?? NEUTRAL_HANDS_ON,
+      logistics: logisticsScore(context, payoff),
     };
     const parts = cappedParts(raw, context);
     valid.set(id, {

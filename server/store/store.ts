@@ -198,7 +198,7 @@ export interface ScoreQualityRow {
 }
 
 /** An event as signed-in users may read it: column grants hide who added it and pipeline internals. */
-export type PublicEvent = Omit<StoredEvent, "addedBy" | "listingText" | "dedupeHash">;
+export type PublicEvent = Omit<StoredEvent, "addedBy" | "listingText" | "dedupeHash" | "ratedAt">;
 
 /**
  * One signed-in user's view of the data. SupabaseStore runs it with the user's JWT, so RLS decides

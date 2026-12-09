@@ -133,6 +133,7 @@ export type Database = {
           extract_attempts: number
           first_seen_at: string
           hands_on: number | null
+          rated_at: string | null
           id: number
           is_online: boolean
           listing_text: string | null
@@ -181,6 +182,7 @@ export type Database = {
           extract_attempts?: number
           first_seen_at?: string
           hands_on?: number | null
+          rated_at?: string | null
           id?: never
           is_online?: boolean
           listing_text?: string | null
@@ -228,6 +230,7 @@ export type Database = {
           extract_attempts?: number
           first_seen_at?: string
           hands_on?: number | null
+          rated_at?: string | null
           id?: never
           is_online?: boolean
           listing_text?: string | null
@@ -505,6 +508,7 @@ export type Database = {
         Row: {
           event_hash: string | null
           event_id: number
+          first_scored_at: string
           model: string
           parts: Json | null
           profile_hash: string
@@ -517,6 +521,7 @@ export type Database = {
         Insert: {
           event_hash?: string | null
           event_id: number
+          first_scored_at?: string
           model: string
           parts?: Json | null
           profile_hash: string
@@ -528,6 +533,7 @@ export type Database = {
         Update: {
           event_hash?: string | null
           event_id?: number
+          first_scored_at?: string
           model?: string
           parts?: Json | null
           profile_hash?: string

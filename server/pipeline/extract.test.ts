@@ -136,6 +136,13 @@ describe("parseExtraction / parseLocal", () => {
       hands_on: { value: -1, evidence: "", confidence: "high" },
     };
     expect(parseExtraction(JSON.stringify(wire))).toEqual(extraction());
+    // An out-of-range rating drops only that rating, never the whole extraction.
+    const outOfRange = {
+      ...extraction(),
+      payoff: { value: 4, evidence: "x", confidence: "high" },
+      hands_on: { value: -2, evidence: "", confidence: "high" },
+    };
+    expect(parseExtraction(JSON.stringify(outOfRange))).toEqual(extraction());
   });
 
   it.each([
@@ -643,12 +650,26 @@ describe("tech check, summary and tags", () => {
     const unsupported = validateExtraction(
       extraction({
         payoff: { value: 3, evidence: "Not on the page.", confidence: "high" },
-        hands_on: { value: 2, evidence: "Teams build a working prototype in 48 hours", confidence: "low" },
+        hands_on: { value: 2, evidence: "Teams build; then fly to Mars", confidence: "high" },
       }),
       event,
       detailPage,
     );
     expect(unsupported.update).toMatchObject({ payoff: null, handsOn: null });
+
+    // A rating is a judgement: low confidence keeps it when its facts are on the page.
+    const hedged = validateExtraction(
+      extraction({
+        hands_on: {
+          value: 2,
+          evidence: "Teams build a working prototype in 48 hours",
+          confidence: "low",
+        },
+      }),
+      event,
+      detailPage,
+    );
+    expect(hedged.update).toMatchObject({ handsOn: 2 });
   });
 
   it("lowercases, dedupes and caps tags at 6, page tags first", () => {

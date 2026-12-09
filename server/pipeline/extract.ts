@@ -34,9 +34,11 @@ const text = field(z.string());
  * Rating fields use -1 / "" instead of null on the wire. Anthropic structured output accepts only
  * 16 union-typed parameters; two more nullable field objects push this schema past that limit.
  */
-function rating(max: number) {
+function rating() {
   return z.strictObject({
-    value: z.number().int().min(-1).max(max),
+    // Range is checked after parsing (normalizeRating): an out-of-range rating drops only itself,
+    // never the whole extraction, since the API doesn't enforce min/max.
+    value: z.number().int(),
     /** Verbatim quote for the facts behind the rating, or "" when unsupported. */
     evidence: z.string(),
     confidence,
@@ -71,9 +73,9 @@ export const extractionSchema = z.strictObject({
   expected_size: field(z.number().int()),
   perks: text,
   /** Event-level payoff rating (0–3, or -1 unknown), judged once here rather than per user. */
-  payoff: rating(3),
+  payoff: rating(),
   /** Event-level hands-on rating (0–2, or -1 unknown), judged once here rather than per user. */
-  hands_on: rating(2),
+  hands_on: rating(),
   /** Structured description (what · who · what you get · what it takes), ≤ MAX_SUMMARY_CHARS. */
   summary: z.string().nullable(),
   /** Up to 6 short topic tags, preferring the fixed vocabulary. */
@@ -92,10 +94,11 @@ export type Extraction = Omit<WireExtraction, "payoff" | "hands_on"> & {
 };
 type Field = Extraction["start"];
 
-function normalizeRating(f: WireExtraction["payoff"]): RatingField {
+function normalizeRating(f: WireExtraction["payoff"], max: number): RatingField {
+  const unknown = f.value < 0 || f.value > max;
   return {
-    value: f.value < 0 ? null : f.value,
-    evidence: f.evidence === "" ? null : f.evidence,
+    value: unknown ? null : f.value,
+    evidence: unknown || f.evidence === "" ? null : f.evidence,
     confidence: f.confidence,
   };
 }
@@ -112,8 +115,8 @@ export function parseExtraction(json: string): Extraction | null {
   if (!result.success) return null;
   return {
     ...result.data,
-    payoff: normalizeRating(result.data.payoff),
-    hands_on: normalizeRating(result.data.hands_on),
+    payoff: normalizeRating(result.data.payoff, 3),
+    hands_on: normalizeRating(result.data.hands_on, 2),
   };
 }
 
@@ -901,13 +904,17 @@ function ratingEvidenceOnPage(evidence: string | null, foldedPage: string): bool
   return fragments.length > 0 && fragments.every((fragment) => evidenceOnPage(fragment, foldedPage, 4));
 }
 
-/** Rating fields: confident verbatim page facts behind the judgement are required. */
+/**
+ * Rating fields: verbatim page facts behind the judgement are required. Confidence isn't: a rating
+ * is a judgement, so "low" only means the facts are thin, and scoring treats a missing rating as
+ * neutral anyway.
+ */
 function checkRating(
   f: { value: number | null; evidence: string | null; confidence: "high" | "medium" | "low" },
   foldedPage: string,
 ): number | null {
   if (f.value === null) return null;
-  if (f.confidence === "low" || !ratingEvidenceOnPage(f.evidence, foldedPage)) return null;
+  if (!ratingEvidenceOnPage(f.evidence, foldedPage)) return null;
   return f.value;
 }
 

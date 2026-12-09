@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { enrichPending } from "./enrich.js";
 import { LlmError } from "./llm.js";
-import { createReplayDeps, monthlyBudgetFromEnv, runPipeline } from "./scout.js";
+import {
+  createReplayDeps,
+  monthlyBudgetFromEnv,
+  pickForReextraction,
+  runPipeline,
+  type PipelineDeps,
+} from "./scout.js";
 
 describe("runPipeline (replay)", () => {
   it("scouts, filters, extracts once per URL and marks events ready", async () => {
@@ -249,5 +255,24 @@ describe("monthlyBudgetFromEnv", () => {
     expect(monthlyBudgetFromEnv({})).toBe(28);
     expect(monthlyBudgetFromEnv({ LLM_MONTHLY_BUDGET_USD: "2.5" })).toBe(2.5);
     expect(() => monthlyBudgetFromEnv({ LLM_MONTHLY_BUDGET_USD: "lots" })).toThrow();
+  });
+});
+
+describe("pickForReextraction", () => {
+  it("re-reads events never rated first, so repeated runs finish a rollout", async () => {
+    const rated = "2026-12-09T00:00:00.000Z";
+    const ready = [
+      { id: 1, origin: "scout", startsAt: "2027-01-01T00:00:00.000Z", ratedAt: rated },
+      { id: 2, origin: "scout", startsAt: "2027-03-01T00:00:00.000Z" },
+      { id: 3, origin: "link", startsAt: null, ratedAt: rated },
+      { id: 4, origin: "scout", startsAt: "2027-02-01T00:00:00.000Z" },
+      // Re-read already but the page had nothing to rate: not picked again first.
+      { id: 5, origin: "scout", startsAt: "2026-12-20T00:00:00.000Z", ratedAt: rated },
+    ];
+    const store = { readyEvents: () => Promise.resolve(ready) } as unknown as PipelineDeps["store"];
+    expect(await pickForReextraction(store, new Date(), 10, { includeLinks: true })).toEqual([
+      4, 2, 3, 5, 1,
+    ]);
+    expect(await pickForReextraction(store, new Date(), 2)).toEqual([4, 2]);
   });
 });

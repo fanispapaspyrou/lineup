@@ -496,7 +496,10 @@ export function storeContract(
       const { userId, accessToken } = await newUser();
       const id = await store.insertIfNew(scouted(), now);
       if (id === null) throw new Error("insert failed");
+      expect((await store.getEvent(id))?.ratedAt).toBeUndefined();
       await store.applyExtraction(id, update(), "ready", now);
+      // Marks the event as rated, so --reextract doesn't pick it first again.
+      expect((await store.getEvent(id))?.ratedAt).toBe(now.toISOString());
       const high = {
         eventId: id,
         score: 9,
@@ -524,6 +527,16 @@ export function storeContract(
           status: "going",
         },
       ]);
+      // A re-score overwrites scored_at but keeps the first time: it is not a new high score.
+      await store.saveScores(userId, [{ ...high, scoredAt: later.toISOString() }]);
+      const again = (await store.scoreQualitySince(now)).filter(
+        (row) => row.userId === userId && row.eventId === id,
+      );
+      expect(again.map((row) => row.scoredAt)).toEqual([now.toISOString()]);
+      const sinceLater = (await store.scoreQualitySince(later)).filter(
+        (row) => row.userId === userId && row.eventId === id,
+      );
+      expect(sinceLater).toEqual([]);
     });
 
     it("sets, changes, clears and bulk-hides dismissed statuses on ready events only", async () => {
