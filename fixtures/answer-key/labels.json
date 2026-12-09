@@ -136,7 +136,7 @@
       "start": ["2026-08-31"],
       "end": ["2026-09-02"],
       "online": false,
-      "city": ["Aegina", "Aigina"]
+      "city": ["Aegina", "Aigina", "Αίγινα"]
     },
     {
       "page": "aueb-ai-talk",
