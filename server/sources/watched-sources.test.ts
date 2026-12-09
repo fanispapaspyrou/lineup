@@ -134,7 +134,7 @@ function sourceCheckResponse(body: {
 }
 
 const minimalScoutConfig: ScoutConfig = {
-  keywords: { include: ["AI", "robotics"], exclude: [] },
+  keywords: { include: ["AI", "robotics"], exclude: [], topics: [] },
   eventTypes: ["conference", "hackathon", "scholarship", "summer_school"],
   dateWindowDays: 180,
   limits: {

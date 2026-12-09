@@ -192,6 +192,47 @@ describe("applyRules", () => {
     if (!result.keep) expect(result.reason).toMatch(reason);
   });
 
+  it("reads a broad feed's post only when it names a tech topic", () => {
+    const broad: ScoutConfig = {
+      ...criteria,
+      eventTypes: ["hackathon", "fellowship"],
+      keywords: { include: ["fellowship"], exclude: [], topics: ["software", "AI"] },
+    };
+    const post = (overrides: Partial<SourceItem>) =>
+      applyRules(normalizeItem(item({ type: "fellowship", ...overrides })), broad, now, {
+        topicFilter: true,
+      });
+    // Before: "fellowship" alone was enough; now a public-policy fellowship is skipped for free.
+    expect(
+      applyRules(
+        normalizeItem(item({ type: "fellowship", title: "Public Policy Fellowship" })),
+        broad,
+        now,
+      ),
+    ).toEqual({ keep: true });
+    expect(post({ title: "Public Policy Fellowship" })).toEqual({
+      keep: false,
+      reason: "broad feed post names no tech topic",
+    });
+    expect(post({ title: "Open Source Software Fellowship" })).toEqual({ keep: true });
+    expect(post({ title: "Fellowship", tags: ["AI"] })).toEqual({ keep: true });
+    expect(
+      post({
+        title: "Young Leaders Fellowship",
+        listingText: "Post: ...\nBuild software for NGOs.",
+      }),
+    ).toEqual({ keep: true });
+    // Plurals count; words inside link URLs (a Google Form) don't.
+    expect(post({ title: "Software Hackathons for Students" })).toMatchObject({ keep: true });
+    expect(
+      post({
+        title: "Agriculture Scholarship",
+        listingText:
+          "Links in the post: https://docs.google.com/forms/ai-software\nFarming grants.",
+      }),
+    ).toMatchObject({ keep: false });
+  });
+
   it("matches keywords in tags and keeps events whose dates are unknown", () => {
     expect(
       rule({ title: "Winter Build", tags: ["Robotics"], startDate: null, endDate: null }),
@@ -205,7 +246,7 @@ describe("applyRules", () => {
       const typed: ScoutConfig = {
         ...criteria,
         eventTypes: ["hackathon", "summer_school", "conference"],
-        keywords: { include, exclude },
+        keywords: { include, exclude, topics: [] },
       };
       return applyRules(normalizeItem(item(overrides)), typed, now);
     };

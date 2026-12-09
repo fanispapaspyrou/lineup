@@ -36,9 +36,36 @@ export type FilterResult = { keep: true } | { keep: false; reason: string };
  * Free global rule filter (SPEC "Ingestion" step 3). Runs before any paid call.
  * Unknown dates are kept (and flagged elsewhere) rather than guessed away.
  */
-export function applyRules(event: ScoutedEvent, config: ScoutConfig, now: Date): FilterResult {
+/** How much of a broad feed's post text is searched for a topic (excerpts sit at the top). */
+const TOPIC_TEXT_CHARS = 2_000;
+
+/** Link targets (apply forms on docs.google.com, ...) say nothing about a post's topic. */
+const URL = /\b(?:https?:\/\/|www\.)\S+/gi;
+
+/** True when the post's title, categories or text name one of the tech topics (or its plural). */
+export function namesTopic(event: ScoutedEvent, topics: readonly string[]): boolean {
+  const body = (event.listingText ?? "").replace(URL, " ").slice(0, TOPIC_TEXT_CHARS);
+  const text = [event.title, ...event.tags, body];
+  return topics.some((topic) =>
+    [topic, `${topic}s`, `${topic}es`].some((form) =>
+      text.some((part) => containsPhrase(part, form)),
+    ),
+  );
+}
+
+export function applyRules(
+  event: ScoutedEvent,
+  config: ScoutConfig,
+  now: Date,
+  options: { topicFilter?: boolean } = {},
+): FilterResult {
   if (!config.eventTypes.includes(event.type)) {
     return { keep: false, reason: `type ${event.type} not wanted` };
+  }
+
+  // Broad feeds list every field: their "fellowship" or "scholarship" says nothing about tech.
+  if (options.topicFilter === true && !namesTopic(event, config.keywords.topics)) {
+    return { keep: false, reason: "broad feed post names no tech topic" };
   }
 
   const searchable = [event.title, event.organiser ?? "", ...event.tags];

@@ -215,7 +215,10 @@ export async function runPipeline(
         itemsFetched += result.items.length;
         for (const item of result.items) {
           const event = normalizeItem(item);
-          if (applyRules(event, config, startedAt).keep) survivors.push(event);
+          const rules = applyRules(event, config, startedAt, {
+            topicFilter: source.topicFilter === true,
+          });
+          if (rules.keep) survivors.push(event);
           else itemsFiltered++;
         }
       } catch (error) {

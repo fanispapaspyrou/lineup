@@ -11,5 +11,7 @@ export interface Source {
   readonly name: string;
   /** Default "daily"; "weekly" sources skip live runs when fetched < 6 days ago. */
   readonly cadence?: "daily" | "weekly";
+  /** Broad all-field feed: posts must name a tech topic (keywords.topics) before they're read. */
+  readonly topicFilter?: boolean;
   fetch(): Promise<SourceResult>;
 }

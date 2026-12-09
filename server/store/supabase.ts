@@ -26,6 +26,7 @@ import {
   MAX_CACHED_PROFILE_HASHES,
   type ActivityDay,
   type CachedExtraction,
+  type ScorecardData,
   type CustomSource,
   type CustomSourceInput,
   type CustomSourceScanUpdate,
@@ -263,19 +264,34 @@ function windowFilter(now: Date): string {
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 10;
 
+/**
+ * Reads up to `maxPages` pages. With `complete`, running out of pages is an error instead of a
+ * silent cut (reports whose totals must not quietly drop rows).
+ */
 async function readAllPages<T>(
   operation: string,
   page: (from: number, to: number) => PromiseLike<Result<T[] | null>>,
+  { maxPages = MAX_PAGES, complete = false }: { maxPages?: number; complete?: boolean } = {},
 ): Promise<T[]> {
   const rows: T[] = [];
-  for (let index = 0; index < MAX_PAGES; index++) {
+  for (let index = 0; index < maxPages; index++) {
     const from = index * PAGE_SIZE;
     const batch = checkData(operation, await page(from, from + PAGE_SIZE - 1));
     rows.push(...batch);
-    if (batch.length < PAGE_SIZE) break;
+    if (batch.length < PAGE_SIZE) return rows;
+  }
+  if (complete) {
+    throw new Error(
+      `${operation}: more than ${String(maxPages * PAGE_SIZE)} rows; narrow the window`,
+    );
   }
   return rows;
 }
+
+/** Scorecard reads must be complete: up to 100k rows each, then an error, never a silent cut. */
+const REPORT_READ = { maxPages: 100, complete: true };
+/** Event ids per `in` filter, so the request URL stays short. */
+const ID_CHUNK = 200;
 
 function env(source: NodeJS.ProcessEnv, ...names: string[]): string {
   for (const name of names) {
@@ -855,6 +871,79 @@ export class SupabaseStore implements Store {
         .from("user_activity")
         .upsert({ user_id: userId, day }, { onConflict: "user_id,day", ignoreDuplicates: true }),
     );
+  }
+
+  async scorecardSince(since: Date): Promise<ScorecardData> {
+    const at = since.toISOString();
+    const events = await readAllPages(
+      "read scorecard events",
+      (from, to) =>
+        this.db
+          .from("events")
+          .select("id, source, canonical_url, status, unverified_fields")
+          .eq("origin", "scout")
+          .gte("first_seen_at", at)
+          .order("id")
+          .range(from, to),
+      REPORT_READ,
+    );
+    const ids = events.map((row) => row.id);
+    const statuses: { event_id: number; status: string }[] = [];
+    for (let start = 0; start < ids.length; start += ID_CHUNK) {
+      const chunk = ids.slice(start, start + ID_CHUNK);
+      statuses.push(
+        ...(await readAllPages(
+          "read scorecard statuses",
+          (from, to) =>
+            this.db
+              .from("user_event_status")
+              .select("event_id, status")
+              .in("event_id", chunk)
+              .order("event_id")
+              .order("user_id")
+              .range(from, to),
+          REPORT_READ,
+        )),
+      );
+    }
+    const calls = await readAllPages(
+      "read scorecard calls",
+      (from, to) =>
+        this.db
+          .from("llm_calls")
+          .select("url, cost_usd")
+          .in("purpose", ["extract", "escalate"])
+          .gte("at", at)
+          .order("id")
+          .range(from, to),
+      REPORT_READ,
+    );
+    const health = checkData(
+      "read source health",
+      await this.db
+        .from("source_health")
+        .select("name, consecutive_failures, failing_since, last_error"),
+    );
+    return {
+      events: events.map((row) => ({
+        id: row.id,
+        source: row.source,
+        canonicalUrl: row.canonical_url,
+        status: statusSchema.parse(row.status),
+        unverifiedFields: row.unverified_fields,
+      })),
+      statuses: statuses.map((row) => ({
+        eventId: row.event_id,
+        status: userStatusSchema.parse(row.status),
+      })),
+      extractionCalls: calls.map((row) => ({ url: row.url, costUsd: row.cost_usd })),
+      health: health.map((row) => ({
+        name: row.name,
+        consecutiveFailures: row.consecutive_failures,
+        failingSince: iso(row.failing_since),
+        lastError: row.last_error,
+      })),
+    };
   }
 
   async activitySince(sinceDay: string): Promise<ActivityDay[]> {

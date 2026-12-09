@@ -257,6 +257,208 @@ export function evidenceMatchesDate(evidence: string, date: string): boolean {
   return wraps && years.includes(year + 1);
 }
 
+/**
+ * A standalone year anywhere in the text: not part of a longer number or an amount ("€2027",
+ * "€1.2027"), but inside dotted dates ("15.03.2027") and academic years ("2026/27").
+ */
+function namesYear(text: string, year: number): boolean {
+  const y = String(year);
+  const standalone = new RegExp(
+    `(?<![\\d$€£¥,])(?<![$€£¥][\\d,]*\\.)${y}(?![\\d]|[,.]\\d|\\s?k\\b|\\s?[€$£¥])`,
+    "i",
+  );
+  const academic = new RegExp(
+    `(?<!\\d)${String(year - 1)}\\s?[/–-]\\s?(?:${y}|${y.slice(2)})(?!\\d)`,
+  );
+  return standalone.test(text) || academic.test(text);
+}
+
+/** A year in the quote itself: "2027", or the short year of a numeric date ("20/02/27"). */
+const QUOTED_YEAR = /(?<!\d)20\d{2}(?!\d)|\b\d{1,2}[./-]\d{1,2}[./-]\d{2}\b/;
+
+/**
+ * A date quoted without a year ("March 3–5") is only trusted when the page (its text, URL or
+ * listing title) shows that year or a neighbouring one: a December deadline for a January event,
+ * or "Dec 28 – Jan 3", sits next to the other year. An un-updated page of an edition years ago
+ * shows neither, so the model can't roll it forward unnoticed.
+ */
+export function yearIsShown(evidence: string, date: string, context: string): boolean {
+  if (QUOTED_YEAR.test(evidence)) return true;
+  const year = Number(date.slice(0, 4));
+  return [year, year - 1, year + 1].some((near) => namesYear(context, near));
+}
+
+/** Word-start stems (folded: lowercase, no accents) that state each enum value. */
+type Stems = readonly string[];
+
+/** True when a folded text has a word (or phrase) starting with one of the stems. */
+function hasStem(folded: string, stems: Stems): boolean {
+  const padded = ` ${folded}`;
+  return stems.some((stem) => padded.includes(` ${stem}`));
+}
+
+const OPEN_STRONG: Stems = ["regist", "sign up", "signup", "rsvp", "ticket", "εγγραφ"];
+const OPEN_WEAK: Stems = [
+  "public",
+  "participat",
+  "who can",
+  "open to",
+  "open for",
+  "anyone",
+  "everyone",
+  "join",
+  "free",
+  "attend",
+  "book",
+  "δωρεαν",
+  "συμμετοχ",
+  "δηλωσ",
+];
+const APPLY: Stems = [
+  "apply",
+  "applic",
+  "select",
+  "accept",
+  "shortlist",
+  "approv",
+  "αιτησ",
+  "επιλογ",
+  "εγκρισ",
+];
+const INVITE: Stems = ["invit", "προσκλησ"];
+const ONLINE: Stems = [
+  "online",
+  "virtual",
+  "remote",
+  "zoom",
+  "livestream",
+  "live stream",
+  "webinar",
+  "discord",
+  "google meet",
+  "microsoft teams",
+  "ms teams",
+  "webex",
+  "digital event",
+  "διαδικτυακ",
+  "εξ αποστασεως",
+];
+const IN_PERSON: Stems = ["in person", "on site", "onsite", "venue", "δια ζωσης"];
+const HYBRID: Stems = ["hybrid", "υβριδικ"];
+const TEAM: Stems = ["team", "group", "ομαδ"];
+const SOLO: Stems = ["individual", "solo", "alone", "on your own", "single", "ατομικ"];
+
+/**
+ * Whether a quote actually states the enum value it is given for (not just that it is on the
+ * page): "Applications close March 3" proves nothing about open registration. Folded text.
+ */
+export const ENUM_SUPPORT: {
+  access: Record<"open" | "application" | "invite", (folded: string) => boolean>;
+  attendance: Record<"online" | "in_person" | "hybrid", (folded: string) => boolean>;
+  participation: Record<(typeof PARTICIPATIONS)[number], (folded: string) => boolean>;
+  skill_level: Record<(typeof SKILL_LEVELS)[number], (folded: string) => boolean>;
+} = {
+  access: {
+    // Selection wording rules "open" out even next to "registration" ("registration closes;
+    // selected applicants are notified").
+    open: (q) =>
+      (hasStem(q, OPEN_STRONG) || hasStem(q, OPEN_WEAK)) &&
+      !hasStem(q, APPLY) &&
+      !hasStem(q, INVITE),
+    application: (q) => hasStem(q, APPLY),
+    invite: (q) => hasStem(q, INVITE),
+  },
+  attendance: {
+    online: (q) => hasStem(q, ONLINE),
+    // A venue or address has no keyword; only a quote that speaks of online alone contradicts it.
+    in_person: (q) => hasStem(q, IN_PERSON) || !hasStem(q, ONLINE),
+    hybrid: (q) => hasStem(q, HYBRID) || (hasStem(q, ONLINE) && hasStem(q, IN_PERSON)),
+  },
+  participation: {
+    team: (q) => hasStem(q, TEAM),
+    solo: (q) => hasStem(q, SOLO),
+    // "Teams of 1-4": a team size starting at one allows going solo.
+    either: (q) =>
+      (hasStem(q, TEAM) && hasStem(q, SOLO)) ||
+      hasStem(q, ["either"]) ||
+      /(?<!\d)1\s?(?:-|–|to)\s?\d/.test(q),
+  },
+  skill_level: {
+    beginner: (q) =>
+      hasStem(q, [
+        "beginner",
+        "no experience",
+        "no prior",
+        "newcomer",
+        "first time",
+        "novice",
+        "intro",
+        "αρχαρ",
+      ]),
+    intermediate: (q) => hasStem(q, ["intermediate", "some experience"]),
+    advanced: (q) => hasStem(q, ["advanced", "expert", "experienced", "senior", "προχωρημεν"]),
+    all: (q) =>
+      hasStem(q, [
+        "all level",
+        "all skill",
+        "any level",
+        "any skill",
+        "every level",
+        "every skill",
+        "all experience",
+        "any experience",
+        "every experience",
+        "all abilit",
+        "open to all",
+        "all background",
+        "everyone",
+        "anyone",
+        "no experience",
+        "beginner",
+        "all welcome",
+        "all are welcome",
+        "regardless of",
+        "no matter",
+        "ολα τα επιπεδα",
+      ]),
+  },
+};
+
+const SCALE: Record<string, number> = { k: 1_000, m: 1_000_000 };
+
+/** Numbers in a text as plain digits ("$25,000", "€25 000", "25k" → 25000; "$1M" → 1000000). */
+function statedNumbers(text: string): Set<string> {
+  const numbers = new Set<string>();
+  const grouped = text.replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g, "$1,");
+  for (const match of grouped.matchAll(/(\d+(?:[,.]\d{3})*(?:\.\d+)?)(?:\s?(k|m)\b)?/gi)) {
+    const plain = (match[1] ?? "").replace(/[,.](?=\d{3}(?!\d))/g, "");
+    const scale = SCALE[(match[2] ?? "").toLowerCase()];
+    numbers.add(scale === undefined ? plain : String(Math.round(Number(plain) * scale)));
+  }
+  return numbers;
+}
+
+/** Numbers too small to check (ordinals, team sizes, days: written many ways) and years (dates are checked on their own). */
+function worthChecking(number: string): boolean {
+  const n = Number(number);
+  if (n < MIN_CHECKED_NUMBER) return false;
+  return !(/^\d{4}$/.test(number) && n >= 1990 && n <= 2099);
+}
+
+/**
+ * Every number of 100 or more in a free-text value must be in its quote (also as "k"/"M"
+ * shorthand there): an invented prize, fee or head count never gets through on a quote about
+ * something else.
+ */
+export function numbersSupported(value: string, evidence: string): boolean {
+  const quoted = new Set([
+    ...numbersIn(evidence),
+    ...thousandsIn(evidence),
+    ...statedNumbers(evidence),
+  ]);
+  return [...statedNumbers(value)].filter(worthChecking).every((number) => quoted.has(number));
+}
+
 function isValidTimeZone(zone: string): boolean {
   try {
     new Intl.DateTimeFormat("en", { timeZone: zone });
@@ -393,15 +595,24 @@ export function validateExtraction(
   const foldedPage = foldText(page.text);
   const unverified = new Set(event.unverifiedFields);
   const weak: string[] = [];
+  // Where a year may show for a date quoted without one: the page, its URL and the listing title.
+  const yearContext = `${page.text}\n${page.url}\n${event.title}`;
 
-  /** Verified value of a field, or null. Records stated-but-unverified fields. */
-  const check = (name: string, f: Field, critical: boolean): string | null => {
+  /**
+   * Verified value of a field, or null. Records stated-but-unverified fields. Free-text values
+   * (numbers: true) must also have every number of theirs in the quote.
+   */
+  const check = (name: string, f: Field, critical: boolean, numbers = false): string | null => {
     if (f.value === null || f.value.trim() === "") {
       // Only the page states these, so a flag from an earlier extraction is stale (re-extraction).
       if (PAGE_ONLY_FIELDS.has(name)) unverified.delete(name);
       return null;
     }
-    if (f.confidence !== "low" && evidenceOnPage(f.evidence, foldedPage)) {
+    if (
+      f.confidence !== "low" &&
+      evidenceOnPage(f.evidence, foldedPage) &&
+      (!numbers || f.evidence === null || numbersSupported(f.value, f.evidence))
+    ) {
       unverified.delete(name);
       return f.value.trim();
     }
@@ -422,11 +633,17 @@ export function validateExtraction(
       if (critical) weak.push(name);
       return null;
     }
+    // A year-less quote on a page that never shows the year: not weak (a re-check can't find a
+    // year the page doesn't have), just unconfirmed.
+    if (!yearIsShown(f.evidence, local.date, yearContext)) {
+      unverified.add(name);
+      return null;
+    }
     return local;
   };
 
   // Location first: it decides the fallback time zone.
-  const attendance = checkEnum(extraction.attendance, foldedPage);
+  const attendance = checkEnum(extraction.attendance, foldedPage, ENUM_SUPPORT.attendance);
   let isOnline = event.isOnline;
   if (attendance.state === "verified") isOnline = attendance.value !== "in_person";
   else if (attendance.state === "unverified") unverified.add("location");
@@ -434,7 +651,7 @@ export function validateExtraction(
   const country = check("country", extraction.country, false);
   unverified.delete("city");
   unverified.delete("country");
-  const locationValue = short(check("location", extraction.location, false));
+  const locationValue = short(check("location", extraction.location, false, true));
   const locationText = locationValue ?? event.locationText;
   const tierInput =
     city !== null || country !== null
@@ -507,7 +724,7 @@ export function validateExtraction(
   const access =
     page.kind === "listing" && extraction.access.value !== "invite"
       ? ({ state: "absent" } as const)
-      : checkEnum(extraction.access, foldedPage);
+      : checkEnum(extraction.access, foldedPage, ENUM_SUPPORT.access);
   let accessType: AccessType | null = event.accessType;
   if (access.state === "verified") {
     accessType = access.value;
@@ -550,28 +767,28 @@ export function validateExtraction(
   }
 
   const organiser = short(check("organiser", extraction.organiser, false)) ?? event.organiser;
-  const prizes = short(check("prizes", extraction.prizes, false)) ?? event.prizes;
+  const prizes = short(check("prizes", extraction.prizes, false, true)) ?? event.prizes;
   if (event.prizes !== null) unverified.delete("prizes");
   if (event.organiser !== null) unverified.delete("organiser");
 
-  const registerSteps = short(check("steps", extraction.register_steps, false));
-  const cost = short(check("cost", extraction.cost, false));
-  const travelSupport = short(check("travel support", extraction.travel_support, false));
-  const eligibility = short(check("eligibility", extraction.eligibility, false));
+  const registerSteps = short(check("steps", extraction.register_steps, false, true));
+  const cost = short(check("cost", extraction.cost, false, true));
+  const travelSupport = short(check("travel support", extraction.travel_support, false, true));
+  const eligibility = short(check("eligibility", extraction.eligibility, false, true));
   const parsedEligibility = parseEligibility(eligibility);
 
   const summary = checkedSummary(extraction.summary, page.text, event.title);
   if (summary === null && (extraction.summary?.trim() ?? "") !== "") unverified.add("summary");
   else unverified.delete("summary");
 
-  const participation = checkEnum(extraction.participation, foldedPage);
-  const skillLevel = checkEnum(extraction.skill_level, foldedPage);
+  const participation = checkEnum(extraction.participation, foldedPage, ENUM_SUPPORT.participation);
+  const skillLevel = checkEnum(extraction.skill_level, foldedPage, ENUM_SUPPORT.skill_level);
   if (participation.state === "unverified") unverified.add("participation");
   else unverified.delete("participation");
   if (skillLevel.state === "unverified") unverified.add("skill level");
   else unverified.delete("skill level");
-  const selectivity = short(check("selectivity", extraction.selectivity, false));
-  const perks = short(check("perks", extraction.perks, false));
+  const selectivity = short(check("selectivity", extraction.selectivity, false, true));
+  const perks = short(check("perks", extraction.perks, false, true));
   const expectedSize = checkSize(extraction.expected_size, foldedPage);
   if (expectedSize === "unverified") unverified.add("size");
   else unverified.delete("size");
@@ -653,12 +870,22 @@ function escapeRegExp(text: string): string {
 
 type EnumCheck<T> = { state: "verified"; value: T } | { state: "unverified" } | { state: "absent" };
 
+/**
+ * An enum value counts when its quote is on the page and, given `supports`, actually states that
+ * value (see ENUM_SUPPORT). Without `supports` (the tech check) the quote only has to be there.
+ */
 function checkEnum<T extends string>(
   f: { value: T | null; evidence: string | null; confidence: "high" | "medium" | "low" },
   foldedPage: string,
+  supports?: Record<T, (folded: string) => boolean>,
 ): EnumCheck<T> {
   if (f.value === null) return { state: "absent" };
-  if (f.confidence !== "low" && evidenceOnPage(f.evidence, foldedPage, MIN_CRITICAL_QUOTE)) {
+  if (
+    f.confidence !== "low" &&
+    f.evidence !== null &&
+    evidenceOnPage(f.evidence, foldedPage, MIN_CRITICAL_QUOTE) &&
+    (supports === undefined || supports[f.value](foldText(f.evidence)))
+  ) {
     return { state: "verified", value: f.value };
   }
   return { state: "unverified" };

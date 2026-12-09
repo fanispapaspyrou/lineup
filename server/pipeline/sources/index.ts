@@ -39,12 +39,13 @@ function defaultCity(): City {
   return city;
 }
 
-/** Attaches a configured cadence ("daily" | "weekly") to a source adapter. */
-function withCadence(inner: Source, cadence: "daily" | "weekly"): Source {
-  if (cadence === "daily") return inner;
+/** Attaches a configured cadence ("daily" | "weekly") and topic filter to a source adapter. */
+function withCadence(inner: Source, cadence: "daily" | "weekly", topicFilter = false): Source {
+  if (cadence === "daily" && !topicFilter) return inner;
   return {
     name: inner.name,
-    cadence,
+    ...(cadence === "daily" ? {} : { cadence }),
+    ...(topicFilter ? { topicFilter } : {}),
     fetch: () => inner.fetch(),
   };
 }
@@ -67,10 +68,12 @@ export function buildSources(
     : [home, ...activeCities];
   return config.sources.flatMap((source: SourceConfig): Source[] => {
     const zone = "city" in source && source.city !== undefined ? cityById(source.city) : undefined;
+    const topicFilter = "topicFilter" in source && source.topicFilter === true;
     const scoped = (inner: Source): Source =>
       withCadence(
         zone === undefined ? inner : new CityScopedSource(inner, zone.id),
         source.cadence,
+        topicFilter,
       );
     switch (source.kind) {
       case "devpost":

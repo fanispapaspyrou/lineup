@@ -161,6 +161,33 @@ export interface ActivityDay {
   day: string;
 }
 
+/** One scouted event as the source scorecard sees it (npm run sources). */
+export interface ScorecardEvent {
+  id: number;
+  /** The adapter kind ("devpost", "rss", ...); the scorecard splits feed and page events by host. */
+  source: string;
+  canonicalUrl: string;
+  status: EventStatus;
+  unverifiedFields: string[];
+}
+
+/** A source's failure streak, as recorded after each scout run. */
+export interface SourceHealthRow extends SourceHealth {
+  name: string;
+  lastError: string | null;
+}
+
+/** What the per-source scorecard reads (service role). */
+export interface ScorecardData {
+  /** Scout events first seen on or after the window start. */
+  events: ScorecardEvent[];
+  /** Users' Save / Going / Dismiss / Hide on those events. */
+  statuses: { eventId: number; status: UserEventStatus }[];
+  /** Extraction and escalation calls in the window, keyed by the page URL they read. */
+  extractionCalls: { url: string; costUsd: number }[];
+  health: SourceHealthRow[];
+}
+
 /** An event as signed-in users may read it: column grants hide who added it and pipeline internals. */
 export type PublicEvent = Omit<StoredEvent, "addedBy" | "listingText" | "dedupeHash">;
 
@@ -329,6 +356,10 @@ export interface Store {
   recordActivity(userId: string, day: string): Promise<void>;
   /** Every (user, day) of activity on or after `sinceDay` (YYYY-MM-DD), oldest day first. */
   activitySince(sinceDay: string): Promise<ActivityDay[]>;
+
+  // Source scorecard (service role: npm run sources).
+  /** Scout events first seen since `since`, their users' statuses, extraction costs and source health. */
+  scorecardSince(since: Date): Promise<ScorecardData>;
 
   // Digests (service role: cron, Send now, unsubscribe).
   /** The user's sign-in email, or null for an unknown user or one without an email. */

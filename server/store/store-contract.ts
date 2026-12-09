@@ -262,6 +262,56 @@ export function storeContract(
       });
     });
 
+    it("reads the source scorecard: new scout events, their statuses, extraction costs, health", async () => {
+      const store = await open();
+      const { userId, accessToken } = await newUser();
+      const source = `${tag}-scorecard`;
+      const ready = await store.insertIfNew(scouted({ source }), now);
+      const rejected = await store.insertIfNew(scouted({ source }), now);
+      if (ready === null || rejected === null) throw new Error("insert failed");
+      await store.applyExtraction(ready, update({ unverifiedFields: ["dates"] }), "ready", now);
+      await store.applyExtraction(rejected, update(), "rejected", now);
+      await store.forUser(userId, accessToken).setStatus(ready, "saved", now);
+      const readyEvent = await store.getEvent(ready);
+      if (readyEvent === null) throw new Error("missing");
+      await store.recordLlmCall({
+        runId: null,
+        userId: null,
+        purpose: "extract",
+        url: readyEvent.canonicalUrl,
+        model: "claude-haiku-5-5",
+        outcome: "ok",
+        inputTokens: 1000,
+        outputTokens: 100,
+        costUsd: 0.004,
+        at: now,
+      });
+      await store.recordSourceRun(source, "HTTP 403", now);
+
+      const data = await store.scorecardSince(new Date(now.getTime() - 60_000));
+      const mine = data.events.filter((event) => event.source === source);
+      expect(mine.map((event) => [event.id, event.status, event.unverifiedFields])).toEqual([
+        [ready, "ready", ["dates"]],
+        [rejected, "rejected", []],
+      ]);
+      expect(data.statuses.filter((row) => row.eventId === ready)).toEqual([
+        { eventId: ready, status: "saved" },
+      ]);
+      expect(data.extractionCalls).toContainEqual({
+        url: readyEvent.canonicalUrl,
+        costUsd: 0.004,
+      });
+      expect(data.health).toContainEqual({
+        name: source,
+        consecutiveFailures: 1,
+        failingSince: now.toISOString(),
+        lastError: "HTTP 403",
+      });
+      // Events first seen before the window aren't counted.
+      const after = await store.scorecardSince(new Date(now.getTime() + 60_000));
+      expect(after.events.filter((event) => event.source === source)).toEqual([]);
+    });
+
     it("stores settings", async () => {
       const store = await open();
       const key = `${tag}-setting`;
@@ -599,6 +649,8 @@ export function storeContract(
     it("reserves paid LLM calls atomically and settles them at real cost", async () => {
       const store = await open();
       const { userId } = await newUser();
+      // Its own day: the spend test's run totals (also counted by llmSpendSince) start at the shared `now`.
+      const now = new Date("2099-01-11T09:00:00.000Z");
       const base = await store.llmSpendSince(now);
       const call = {
         runId: null,

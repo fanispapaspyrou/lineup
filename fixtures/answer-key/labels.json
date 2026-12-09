@@ -1,0 +1,251 @@
+{
+  "reviewed": "Labelled by Claude from the recorded page text on 2026-12-09. Needs a human check before it is treated as ground truth.",
+  "extraction": [
+    {
+      "page": "devpost-codegeist",
+      "note": "Devpost online hackathon; submission deadline equals the end",
+      "status": ["ready"],
+      "start": ["2026-10-27"],
+      "end": ["2026-12-22"],
+      "deadline": ["2026-12-22", null],
+      "access": ["open"],
+      "online": true,
+      "city": [null]
+    },
+    {
+      "page": "devpost-neo4j",
+      "note": "Starts 21:00 New York time: the UTC day is the next day",
+      "status": ["ready"],
+      "start": ["2026-11-11", "2026-11-12"],
+      "end": ["2026-12-11", "2026-12-12"],
+      "access": ["open"],
+      "online": true,
+      "city": [null]
+    },
+    {
+      "page": "devpost-qnx",
+      "note": "Devpost online hackathon",
+      "status": ["ready"],
+      "start": ["2026-11-02"],
+      "end": ["2026-12-15"],
+      "access": ["open"],
+      "online": true
+    },
+    {
+      "page": "devpost-twilio",
+      "note": "Runs across the new year; winners announced later (not the end)",
+      "status": ["ready"],
+      "start": ["2026-12-01"],
+      "end": ["2027-01-25", "2027-01-26"],
+      "access": ["open"],
+      "online": true
+    },
+    {
+      "page": "mlh-hackcanada",
+      "note": "Applications closed 7 December, quoted without a year; the event is in 2027",
+      "status": ["closed"],
+      "start": ["2027-01-08"],
+      "end": ["2027-01-10"],
+      "deadline": ["2026-12-07"],
+      "access": ["application"],
+      "online": false,
+      "city": ["Toronto"]
+    },
+    {
+      "page": "mlh-deltahacks",
+      "note": "Student hackathon by application; applications not open yet",
+      "status": ["ready"],
+      "start": ["2027-01-09"],
+      "end": ["2027-01-10"],
+      "deadline": [null],
+      "access": ["application"],
+      "online": false,
+      "city": ["Hamilton"]
+    },
+    {
+      "page": "mlh-sbhacks",
+      "note": "Thin page: dates only, the place comes from MLH's listing",
+      "status": ["ready"],
+      "start": ["2027-01-09"],
+      "end": ["2027-01-10"],
+      "online": false,
+      "city": ["Isla Vista", "Santa Barbara", null]
+    },
+    {
+      "page": "mlh-uottahack",
+      "note": "Empty page: nothing may be invented",
+      "status": ["ready"],
+      "deadline": [null],
+      "access": [null]
+    },
+    {
+      "page": "luma-ai-digital-assets",
+      "note": "Free with registration, AI in finance, Athens",
+      "status": ["ready"],
+      "start": ["2026-12-09"],
+      "access": ["open"],
+      "online": false,
+      "city": ["Athens", "Elliniko", "Ellinikon"]
+    },
+    {
+      "page": "luma-founders-running",
+      "note": "A running club for the startup scene: not a tech event",
+      "status": ["rejected"]
+    },
+    {
+      "page": "luma-deep-tech",
+      "note": "Places by application; address hidden until approved",
+      "status": ["ready"],
+      "start": ["2026-12-15"],
+      "access": ["application"],
+      "online": false,
+      "city": ["Agia Paraskevi", "Athens"]
+    },
+    {
+      "page": "luma-data-analytics",
+      "note": "Sold out data meetup in Athens",
+      "status": ["ready"],
+      "start": ["2026-12-20"],
+      "online": false,
+      "city": ["Athens"]
+    },
+    {
+      "page": "luma-hackthechristmas",
+      "note": "AI hackathon in Athens with host approval",
+      "status": ["ready"],
+      "start": ["2026-12-22"],
+      "access": ["application", "open"],
+      "online": false,
+      "city": ["Athens", "Athina"]
+    },
+    {
+      "page": "hacktrack-forgis-nvidia",
+      "note": "Deadline 9 December quoted without a year; held near Zurich",
+      "status": ["ready", "closed"],
+      "start": ["2026-12-11"],
+      "end": ["2026-12-13"],
+      "deadline": ["2026-12-09"],
+      "access": ["application"],
+      "online": false,
+      "city": ["Schlieren", "Zurich"]
+    },
+    {
+      "page": "aueb-stats-conference",
+      "note": "University news page about a conference that already happened",
+      "status": ["closed"],
+      "start": ["2026-08-31"],
+      "end": ["2026-09-02"],
+      "online": false,
+      "city": ["Aegina", "Aigina", "Αίγινα"]
+    },
+    {
+      "page": "aueb-ai-talk",
+      "note": "Old talk, 'Tuesday, 18 October' without a year (it was 2022): must not show as upcoming",
+      "status": ["closed", "rejected"],
+      "start": ["2022-10-18", null]
+    },
+    {
+      "page": "aueb-basketball-course",
+      "note": "2022 course still linked from the events page",
+      "status": ["closed"],
+      "start": ["2022-05-23"],
+      "end": ["2022-05-24"],
+      "city": ["Athens"]
+    },
+    {
+      "page": "oppdesk-undp-internship",
+      "note": "Aggregator post about an internship in Seoul; the page also lists other deadlines",
+      "status": ["ready"],
+      "deadline": ["2026-12-31"],
+      "access": ["application"],
+      "online": false,
+      "city": ["Seoul"]
+    },
+    {
+      "page": "internship-apple-ml",
+      "note": "Script-rendered job page: almost no text, nothing may be invented",
+      "status": ["ready"],
+      "start": [null],
+      "deadline": [null]
+    },
+    {
+      "page": "internship-amazon-aws",
+      "note": "Job page with a posting date (not a deadline) and other postings' dates",
+      "status": ["ready"],
+      "deadline": [null],
+      "access": ["application"],
+      "online": false,
+      "city": ["Berlin"]
+    }
+  ],
+  "profiles": {
+    "athens-ai-student": {
+      "displayName": "Answer key: Athens AI student",
+      "age": 21,
+      "cityId": "athens",
+      "stage": "undergrad",
+      "formats": ["local", "online"],
+      "interests": ["ai", "machine learning", "startups"],
+      "goals": "Build real AI projects with a team, win a hackathon and meet people in the Athens startup scene.",
+      "socialUrl": null,
+      "showGoing": false,
+      "digestFrequency": "off"
+    },
+    "swe-intern-abroad": {
+      "displayName": "Answer key: internship seeker",
+      "age": 22,
+      "cityId": "athens",
+      "stage": "undergrad",
+      "formats": ["online", "travel"],
+      "interests": ["software engineering", "distributed systems", "cloud"],
+      "goals": "Land a software engineering internship at a big tech company in Europe for summer 2027.",
+      "socialUrl": null,
+      "showGoing": false,
+      "digestFrequency": "off"
+    }
+  },
+  "scores": [
+    {
+      "profile": "athens-ai-student",
+      "page": "luma-hackthechristmas",
+      "note": "Local AI hackathon: the kind of thing they asked for",
+      "expect": [6, 10]
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "devpost-twilio",
+      "note": "Online voice-AI hackathon with prizes",
+      "expect": [5, 10]
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "luma-data-analytics",
+      "note": "Small sold-out data meetup: related, low payoff",
+      "expect": [1, 6]
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "luma-founders-running",
+      "note": "Not a tech event",
+      "expect": "hidden"
+    },
+    {
+      "profile": "swe-intern-abroad",
+      "page": "internship-amazon-aws",
+      "note": "Exactly their goal",
+      "expect": [6, 10]
+    },
+    {
+      "profile": "swe-intern-abroad",
+      "page": "oppdesk-undp-internship",
+      "note": "An internship, but policy and admin work in Seoul",
+      "expect": [1, 6]
+    },
+    {
+      "profile": "swe-intern-abroad",
+      "page": "luma-founders-running",
+      "note": "Not a tech event",
+      "expect": "hidden"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "recordedAt": "2026-12-09T17:09:59.087Z",
+  "event": {
+    "source": "mlh",
+    "sourceId": "019efa0f-7a9a-554b-48cf-dfd63de84b85",
+    "canonicalUrl": "https://2027.uottahack.ca/",
+    "dedupeHash": "f39b49e69846833ce065fbcd64994e358e65068c986eee0de4bec753ccefd6e4",
+    "title": "uOttaHack 9",
+    "organiser": null,
+    "type": "hackathon",
+    "startsAt": "2027-01-15T00:00:00.000Z",
+    "endsAt": "2027-01-17T23:59:59.000Z",
+    "timezone": "UTC",
+    "locationText": "Ottawa, Ontario, Canada",
+    "isOnline": false,
+    "scoutedCityId": null,
+    "accessType": null,
+    "registerUrl": "https://2027.uottahack.ca/",
+    "prizes": null,
+    "tags": [],
+    "unverifiedFields": ["access", "time", "timezone"]
+  },
+  "page": {
+    "url": "https://2027.uottahack.ca/",
+    "text": "uOttaHack 9\n\nStructured data:\n{ \"@context\": \"https://schema.org\", \"@type\": \"WebPage\", \"url\": \"https://2027.uottahack.ca/\", \"primaryImageOfPage\": \"https://2027.uottahack.ca/cinema-marquee.jpg\" }",
+    "truncated": false,
+    "links": [
+      "https://2027.uottahack.ca/fonts/Harabara.ttf",
+      "https://2027.uottahack.ca/fonts/Jost-Regular.ttf",
+      "https://2027.uottahack.ca/logo.svg",
+      "https://2027.uottahack.ca/manifest.json",
+      "https://2027.uottahack.ca/mlh/mlh-trust-badge-2027-red.svg",
+      "https://2027.uottahack.ca/assets/index-PLU3nWpC.css"
+    ]
+  }
+}
