@@ -84,9 +84,14 @@ export const REEXTRACT_TIME_BUDGET_MS = 40 * 60_000;
 export function runLimits(
   limits: ScoutConfig["limits"],
   reextract: number | undefined,
+  revalidate = false,
 ): { limits: ScoutConfig["limits"]; timeBudgetMs: number } {
   if (reextract === undefined || reextract <= 0) {
-    return { limits, timeBudgetMs: EXTRACTION_TIME_BUDGET_MS };
+    // Revalidation makes no LLM calls, but re-reads every ready event's page.
+    return {
+      limits,
+      timeBudgetMs: revalidate ? REEXTRACT_TIME_BUDGET_MS : EXTRACTION_TIME_BUDGET_MS,
+    };
   }
   return {
     limits: { ...limits, maxLlmCallsPerRun: limits.maxLlmCallsPerRun + reextract },
@@ -100,6 +105,11 @@ export interface RunOptions {
    * prompt. Events whose re-extraction doesn't finish this run go back to ready unchanged.
    */
   reextract?: number;
+  /**
+   * Re-check every ready event's stored extraction against its page with the current validation
+   * rules, without LLM calls (after a validation change). Not combined with `reextract`.
+   */
+  revalidate?: boolean;
 }
 
 /**
@@ -169,6 +179,54 @@ async function reextractReady(
 }
 
 /**
+ * Revalidates every ready event (scout events, plus link events when the SSRF-guarded fetcher is
+ * set) in chunks of REEXTRACT_CHUNK: re-reads the page and re-checks the stored answer with the
+ * current rules, with no LLM calls. Events it doesn't finish go back to ready unchanged.
+ */
+async function revalidateReady(
+  deps: PipelineDeps,
+  runId: number,
+  errors: string[],
+  totals: EnrichStats,
+  now: Date,
+  deadlineAt: number,
+): Promise<void> {
+  const includeLinks = deps.linkHttp !== undefined;
+  const ids = (await deps.store.readyEvents(now))
+    .filter((event) => event.origin === "scout" || includeLinks)
+    .map((event) => event.id);
+  const before = errors.length;
+  let revalidated = 0;
+  for (let index = 0; index < ids.length; index += REEXTRACT_CHUNK) {
+    if (Date.now() >= deadlineAt) {
+      errors.push("revalidation time budget reached: run it again to finish");
+      break;
+    }
+    const chunk = await deps.store.requeueForExtraction(
+      ids.slice(index, index + REEXTRACT_CHUNK),
+      deps.now(),
+      { includeLinks },
+    );
+    const stats: EnrichStats = { llmCalls: 0, costUsd: 0, extracted: 0 };
+    try {
+      await enrichPending(deps, runId, errors, stats, { revalidateIds: chunk, deadlineAt });
+    } finally {
+      await deps.store.restoreReady(chunk, deps.now());
+      revalidated += stats.extracted;
+      totals.llmCalls += stats.llmCalls;
+      totals.costUsd += stats.costUsd;
+    }
+  }
+  const stillReady = new Set((await deps.store.readyEvents(deps.now())).map((event) => event.id));
+  const closed = ids.filter((id) => !stillReady.has(id)).length;
+  errors.splice(
+    before,
+    0,
+    `revalidated ${String(revalidated)} of ${String(ids.length)} ready events (${String(closed)} no longer ready)`,
+  );
+}
+
+/**
  * Ready events to re-extract: events never extracted with the payoff/hands-on ratings first (so
  * repeated runs finish that rollout instead of redoing the same events, including ones whose page
  * had nothing to rate), then the longest-ago extracted, then, when includeLinks is true, link
@@ -202,7 +260,11 @@ export async function runPipeline(
   deps: PipelineDeps,
   options: RunOptions = {},
 ): Promise<RunSummary> {
-  const { limits, timeBudgetMs } = runLimits(deps.config.limits, options.reextract);
+  const { limits, timeBudgetMs } = runLimits(
+    deps.config.limits,
+    options.reextract,
+    options.revalidate === true,
+  );
   deps = { ...deps, config: { ...deps.config, limits } };
   const { config, store } = deps;
   const startedAt = deps.now();
@@ -283,6 +345,8 @@ export async function runPipeline(
     itemsNew += await pollCustomSources(deps, runId, errors, llm, startedAt, deadlineAt);
     if (options.reextract !== undefined && options.reextract > 0) {
       await reextractReady(deps, runId, errors, llm, options.reextract, startedAt, deadlineAt);
+    } else if (options.revalidate === true) {
+      await revalidateReady(deps, runId, errors, llm, startedAt, deadlineAt);
     }
     if (deps.firecrawl !== undefined) errors.push(...deps.firecrawl.budget.notes());
   } catch (error) {

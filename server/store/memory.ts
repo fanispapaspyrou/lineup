@@ -189,10 +189,12 @@ export class MemoryStore implements Store {
     update: ExtractionUpdate,
     status: EventStatus,
     now: Date,
+    options: { keepRatedAt?: boolean } = {},
   ): Promise<void> {
     const row = this.find(eventId);
     if (row?.event.status === "pending_extraction") {
-      Object.assign(row.event, structuredClone(update), { status, ratedAt: now.toISOString() });
+      const rated = options.keepRatedAt === true ? {} : { ratedAt: now.toISOString() };
+      Object.assign(row.event, structuredClone(update), { status, ...rated });
       row.updatedAt = now.toISOString();
     }
     return Promise.resolve();

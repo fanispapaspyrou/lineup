@@ -265,12 +265,17 @@ export interface Store {
   getExtraction(url: string): Promise<CachedExtraction | null>;
   /** Saves (or replaces) the cached extraction for a URL. */
   saveExtraction(extraction: CachedExtraction, now: Date): Promise<void>;
-  /** Writes extracted fields and the resulting status, if the event is still pending extraction. */
+  /**
+   * Writes extracted fields and the resulting status, if the event is still pending extraction.
+   * Marks the event rated now, unless `keepRatedAt` (revalidation re-checks an old answer: it isn't
+   * a new extraction, so --reextract's oldest-first order must not change).
+   */
   applyExtraction(
     eventId: number,
     update: ExtractionUpdate,
     status: EventStatus,
     now: Date,
+    options?: { keepRatedAt?: boolean },
   ): Promise<void>;
   /** Moves an event to the back of the extraction queue (its page or call failed, not counted). */
   deferExtraction(eventId: number, now: Date): Promise<void>;

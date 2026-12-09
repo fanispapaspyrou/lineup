@@ -12,6 +12,11 @@ on:
         description: "Also re-extract up to N ready events (npm run scout -- --reextract N); empty for a normal run"
         required: false
         default: ""
+      revalidate:
+        description: "Also re-check every ready event's stored extraction with the current rules, no LLM calls (npm run scout -- --revalidate). Not with reextract."
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: scout
@@ -33,8 +38,13 @@ jobs:
       - run: npm ci
       - name: npm run scout
         run: |
-          if [ -z "$REEXTRACT" ]; then
+          if [ -z "$REEXTRACT" ] && [ "$REVALIDATE" = "true" ]; then
+            npm run scout -- --revalidate
+          elif [ -z "$REEXTRACT" ]; then
             npm run scout
+          elif [ "$REVALIDATE" = "true" ]; then
+            echo "use either reextract or revalidate, not both" >&2
+            exit 1
           elif [[ "$REEXTRACT" =~ ^[1-9][0-9]{0,2}$ ]]; then
             npm run scout -- --reextract "$REEXTRACT"
           else
@@ -44,6 +54,7 @@ jobs:
         env:
           # Passed through env, never interpolated into the script: inputs are untrusted text.
           REEXTRACT: ${{ inputs.reextract || '' }}
+          REVALIDATE: ${{ inputs.revalidate && 'true' || 'false' }}
           LINEUP_MODE: live
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

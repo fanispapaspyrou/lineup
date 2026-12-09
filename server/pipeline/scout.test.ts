@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ScoutConfig } from "./config.js";
 import { EXTRACTION_TIME_BUDGET_MS, enrichPending } from "./enrich.js";
+import { HttpError } from "./http.js";
 import { LlmError } from "./llm.js";
 import {
   createReplayDeps,
@@ -75,6 +76,49 @@ describe("runPipeline (replay)", () => {
     expect((await deps.store.eventsByStatus("ready", 10)).map((event) => event.id).sort()).toEqual(
       [...ready].sort(),
     );
+  });
+
+  it("revalidates ready events from their stored answers, with no LLM calls", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    await runPipeline(deps);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    const first = ready[0];
+    if (first === undefined) throw new Error("no ready event");
+    // An event whose dates an older validator threw away.
+    await deps.store.requeueForExtraction([first.id], deps.now());
+    await deps.store.applyExtraction(
+      first.id,
+      { ...first, startsAt: null, endsAt: null, unverifiedFields: ["dates"] },
+      "ready",
+      deps.now(),
+    );
+    const calls = deps.store.llmCalls.length;
+    const run = await runPipeline(deps, { revalidate: true });
+    expect(run.llmCalls).toBe(0);
+    expect(deps.store.llmCalls.length).toBe(calls);
+    expect(run.errors).toContain(
+      `revalidated ${String(ready.length)} of ${String(ready.length)} ready events (0 no longer ready)`,
+    );
+    const after = await deps.store.getEvent(first.id);
+    expect(after).toMatchObject({ status: "ready", startsAt: first.startsAt, endsAt: first.endsAt });
+    // Not a new extraction: --reextract's oldest-first order is unchanged.
+    expect(after?.ratedAt).toBe(first.ratedAt);
+  });
+
+  it("revalidation leaves an event whose page won't load exactly as it was", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    await runPipeline(deps);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    // Every page is gone today (404): a normal pass would fail such events for good.
+    const gone = {
+      getJson: deps.http.getJson.bind(deps.http),
+      getText: (url: string) => Promise.reject(new HttpError(`GET ${url} failed: HTTP 404`, 404)),
+    };
+    const run = await runPipeline({ ...deps, http: gone }, { revalidate: true });
+    expect(run.errors).toContain(
+      `revalidated 0 of ${String(ready.length)} ready events (0 no longer ready)`,
+    );
+    expect(await deps.store.eventsByStatus("ready", 10)).toEqual(ready);
   });
 
   it("re-extraction shares the run's call cap with the normal pass", async () => {
@@ -301,5 +345,11 @@ describe("runLimits", () => {
     expect(timeBudgetMs).toBe(REEXTRACT_TIME_BUDGET_MS);
     expect(raised.maxLlmCallsPerRun).toBe(250);
     expect(raised.maxEscalationsPerRun).toBe(10);
+  });
+  it("gives a revalidation run more time, but no extra calls (it makes none)", () => {
+    expect(runLimits(limits, undefined, true)).toEqual({
+      limits,
+      timeBudgetMs: REEXTRACT_TIME_BUDGET_MS,
+    });
   });
 });
