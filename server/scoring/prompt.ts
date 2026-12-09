@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { cityById, type City } from "../../src/shared/cities.js";
 import { matchCity } from "../pipeline/normalize.js";
 import type { Profile } from "../../src/shared/profile.js";
 import type { ScoreParts } from "../../src/shared/api.js";
 import type { LocationTier } from "../pipeline/types.js";
-import type { PublicEvent } from "../store/store.js";
+import type { PublicEvent, UserScore } from "../store/store.js";
 
 /** LLM scoring of up to 25 compact event cards for one profile (SPEC "Per-user scoring"). */
 
@@ -199,6 +200,37 @@ export function eventCard(
   };
 }
 
+/**
+ * Hash of the event facts the scorer reads: the card without the parts that depend on today or on
+ * the person (days left, tier, distance; those come from the profile hash and the clock). A score
+ * made from another hash is stale: the event's facts changed since (e.g. a re-extraction found
+ * travel funding or fixed a date), so it is re-scored.
+ */
+export function eventHash(event: PublicEvent): string {
+  const {
+    starts_in_days: _startsIn,
+    deadline_in_days: _deadlineIn,
+    tier: _tier,
+    distance_km: _distance,
+    ...facts
+  } = eventCard(event, "online", new Date(0));
+  return createHash("sha256").update(JSON.stringify(facts)).digest("hex").slice(0, 16);
+}
+
+/** An LLM score made for this profile from the event's current facts. */
+export function isFreshScore(
+  score: UserScore | undefined,
+  profileHash: string,
+  event: PublicEvent,
+): boolean {
+  return (
+    score !== undefined &&
+    score.model === "haiku" &&
+    score.profileHash === profileHash &&
+    score.eventHash === eventHash(event)
+  );
+}
+
 /** Cards in a fixed order (start date, then id), so where an event sits never sways its score. */
 export function orderCards(cards: readonly EventCard[]): EventCard[] {
   return [...cards].sort((a, b) => {
@@ -268,7 +300,7 @@ export function scoringUrl(profileHash: string, eventIds: readonly number[]): st
 }
 
 export interface ValidScore {
-  /** Sum of the five parts, 0–10. */
+  /** Sum of the four parts with the caps applied, 0–10. */
   score: number;
   reason: string;
   parts: ScoreParts;
@@ -285,21 +317,53 @@ export interface RawScoreParts extends Record<ScorePart, number> {
 export interface ScoreContext extends Pick<EventCard, "tier" | "travel_support"> {
   /** False when the user chose "Other / anywhere" (no home city, so in-person events aren't known to be far away). */
   hasHomeCity?: boolean;
+  /** Whether the person chose "willing to travel"; unknown counts as willing. */
+  willingToTravel?: boolean;
 }
 
-/** Computes total (0–10) and enforces hard eligibility, off-topic, and worth-the-flight caps. */
-export function totalScore(parts: RawScoreParts, context?: ScoreContext): number {
-  if (!parts.eligible) return 0;
-  const abroadOrdinary =
+/**
+ * The most logistics points the event's place allows (the prompt's distance rules, enforced here):
+ * local or online 2; same country 1; abroad 2 with travel or stay funded, else 1 only for someone
+ * willing to travel and only when payoff >= 2. With no home city, abroad is neutral: 1, or 2 funded.
+ */
+export function logisticsCap(context: ScoreContext | undefined, payoff: number): number {
+  if (context === undefined) return PART_MAX.logistics;
+  const funded = context.travel_support !== null;
+  switch (context.tier) {
+    case "local":
+    case "online":
+      return PART_MAX.logistics;
+    case "country":
+      return 1;
+    case "abroad":
+      if (context.hasHomeCity === false) return funded ? 2 : 1;
+      if (context.willingToTravel === false) return funded ? 1 : 0;
+      return funded ? 2 : payoff >= 2 ? 1 : 0;
+  }
+}
+
+function isAbroadOrdinary(parts: RawScoreParts, context: ScoreContext | undefined): boolean {
+  return (
     context !== undefined &&
     context.hasHomeCity !== false &&
     context.tier === "abroad" &&
     context.travel_support === null &&
-    parts.payoff < 2;
-  const logistics = abroadOrdinary ? 0 : parts.logistics;
-  let total = parts.fit + parts.payoff + parts.hands_on + logistics;
-  if (parts.fit === 0) total = Math.min(total, OFF_TOPIC_CAP);
-  if (abroadOrdinary) total = Math.min(total, ABROAD_ORDINARY_CAP);
+    parts.payoff < 2
+  );
+}
+
+/** The model's parts with the logistics cap applied: what is stored and shown. */
+export function cappedParts(parts: RawScoreParts, context?: ScoreContext): RawScoreParts {
+  return { ...parts, logistics: Math.min(parts.logistics, logisticsCap(context, parts.payoff)) };
+}
+
+/** Computes total (0–10) and enforces hard eligibility, off-topic, distance and worth-the-flight caps. */
+export function totalScore(parts: RawScoreParts, context?: ScoreContext): number {
+  if (!parts.eligible) return 0;
+  const capped = cappedParts(parts, context);
+  let total = capped.fit + capped.payoff + capped.hands_on + capped.logistics;
+  if (capped.fit === 0) total = Math.min(total, OFF_TOPIC_CAP);
+  if (isAbroadOrdinary(capped, context)) total = Math.min(total, ABROAD_ORDINARY_CAP);
   return total;
 }
 
@@ -343,23 +407,17 @@ export function validateScores(
     if (!askedIds.has(id) || valid.has(id)) continue;
     if (!SCORE_PARTS.every((part) => isPart(part, parsed.data[part])) || reason === "") continue;
     const context = cardsById?.get(id);
-    const abroadOrdinary =
-      context !== undefined &&
-      context.hasHomeCity !== false &&
-      context.tier === "abroad" &&
-      context.travel_support === null &&
-      parsed.data.payoff < 2;
-    const logistics = abroadOrdinary ? 0 : parsed.data.logistics;
+    const parts = cappedParts(parsed.data, context);
     valid.set(id, {
       score: totalScore(parsed.data, context),
       reason:
         reason.length > MAX_REASON_CHARS ? `${reason.slice(0, MAX_REASON_CHARS - 1)}…` : reason,
       parts: {
-        fit: parsed.data.fit,
-        payoff: parsed.data.payoff,
-        handsOn: parsed.data.hands_on,
-        logistics,
-        eligible: parsed.data.eligible,
+        fit: parts.fit,
+        payoff: parts.payoff,
+        handsOn: parts.hands_on,
+        logistics: parts.logistics,
+        eligible: parts.eligible,
       },
     });
   }

@@ -20,6 +20,9 @@ import {
   ABROAD_ORDINARY_CAP,
   distanceKm,
   eventCard,
+  eventHash,
+  isFreshScore,
+  logisticsCap,
   orderCards,
   PART_MAX,
   scoringPrompt,
@@ -821,7 +824,7 @@ describe("scoreUser", () => {
 
 describe("buildFeed", () => {
   const events = [
-    event({ id: 1, title: "AI night", tags: ["ai"] }),
+    event({ id: 1, title: "AI night", tags: ["ai"], eligibility: "Ages 13-17" }),
     event({ id: 2, tags: ["robotics", "ai"] }),
     event({ id: 3, tags: [], title: "Design night" }),
   ];
@@ -901,5 +904,212 @@ describe("buildFeed", () => {
     expect(ids({ type: "meetup" })).toEqual([]);
     expect(ids({ format: "online" })).toEqual([]);
     expect(ids({ format: "local" })).toEqual([2, 1]);
+  });
+});
+
+describe("stale scores when an event's facts change", () => {
+  it("hashes the facts the scorer reads, not the clock", () => {
+    const base = event();
+    expect(eventHash(base)).toBe(eventHash({ ...base }));
+    expect(eventHash(base)).not.toBe(eventHash({ ...base, travelSupport: "Flights covered" }));
+    expect(eventHash(base)).not.toBe(eventHash({ ...base, startsAt: "2027-01-11T08:00:00.000Z" }));
+    // Fields the card doesn't carry don't make a score stale.
+    expect(eventHash(base)).toBe(eventHash({ ...base, registerUrl: "https://example.test/apply" }));
+  });
+
+  it("counts a score fresh only for this profile and the event's current facts", () => {
+    const base = event();
+    const score = {
+      eventId: 1,
+      score: 8,
+      reason: "r",
+      model: "haiku" as const,
+      profileHash: profile.profileHash,
+      eventHash: eventHash(base),
+      scoredAt: now.toISOString(),
+    };
+    expect(isFreshScore(score, profile.profileHash, base)).toBe(true);
+    expect(isFreshScore(score, "other", base)).toBe(false);
+    expect(isFreshScore(score, profile.profileHash, { ...base, prizes: "€5,000" })).toBe(false);
+    expect(isFreshScore({ ...score, eventHash: null }, profile.profileHash, base)).toBe(false);
+    expect(isFreshScore({ ...score, model: "heuristic" }, profile.profileHash, base)).toBe(false);
+  });
+
+  it("re-scores an event whose facts changed, and only that one", async () => {
+    const store = await storeWith(3);
+    const llm = new FakeLlm((ids) =>
+      answer(ids.map((id) => ({ event_id: id, score: 6, reason: `reason ${String(id)}` }))),
+    );
+    await scoreUser(deps(store, llm), "u1");
+    expect(llm.requests).toHaveLength(1);
+    expect((await scoreUser(deps(store, llm), "u1")).status).toBe("fresh");
+
+    // A re-extraction finds travel funding for event 2.
+    await store.requeueForExtraction([2], now);
+    const stored = await store.getEvent(2);
+    if (stored === null) throw new Error("missing");
+    await store.applyExtraction(2, { ...stored, travelSupport: "Flights covered" }, "ready", now);
+
+    expect(await scoreUser(deps(store, llm), "u1")).toMatchObject({ llmScored: 1 });
+    expect(llm.requests).toHaveLength(2);
+    expect(llm.requests[1]?.url).toBe(`lineup:score/${profile.profileHash}/2`);
+  });
+
+  it("keeps showing a stale AI score until the new one lands, asking again after a wait", () => {
+    const base = event();
+    const scoredAt = (at: string) => [
+      {
+        eventId: 1,
+        score: 8,
+        reason: "r",
+        parts: { fit: 3, payoff: 2, handsOn: 2, logistics: 1, eligible: true },
+        model: "haiku" as const,
+        profileHash: profile.profileHash,
+        eventHash: "old-facts",
+        scoredAt: at,
+      },
+    ];
+    const query: FeedQuery = { view: "all", min: 0, type: null, format: null };
+    const recent = buildFeed(profile, [base], new Map(), scoredAt(now.toISOString()), now, query);
+    expect(recent.items.map((item) => [item.event.id, item.source])).toEqual([[1, "llm"]]);
+    expect(recent.scoringPending).toBe(false);
+    const old = buildFeed(
+      profile,
+      [base],
+      new Map(),
+      scoredAt("2026-12-05T09:00:00.000Z"),
+      now,
+      query,
+    );
+    expect(old.items).toHaveLength(1);
+    expect(old.scoringPending).toBe(true);
+  });
+
+  it("keeps a stale AI score when the re-score fails, marking the attempt", async () => {
+    const store = await storeWith(1);
+    const before = {
+      eventId: 1,
+      score: 9,
+      reason: "fits",
+      parts: { fit: 3, payoff: 2, handsOn: 2, logistics: 2, eligible: true },
+      model: "haiku" as const,
+      profileHash: profile.profileHash,
+      eventHash: "old-facts",
+      scoredAt: "2026-12-01T00:00:00.000Z",
+    };
+    await store.saveScores("u1", [before]);
+    await scoreUser(deps(store, new FakeLlm(() => new LlmError("down", "systemic"))), "u1");
+    expect(await store.scoresFor("u1")).toEqual([{ ...before, scoredAt: now.toISOString() }]);
+  });
+
+  it("leaves a new AI score another run saved meanwhile untouched when this run fails", async () => {
+    const store = await storeWith(1);
+    const current = await store.getEvent(1);
+    if (current === null) throw new Error("missing");
+    const fresh = {
+      eventId: 1,
+      score: 9,
+      reason: "fits",
+      parts: { fit: 3, payoff: 2, handsOn: 2, logistics: 2, eligible: true },
+      model: "haiku" as const,
+      profileHash: profile.profileHash,
+      eventHash: eventHash(current),
+      scoredAt: "2026-12-01T00:00:00.000Z",
+    };
+    const failing = new FakeLlm(() => new LlmError("down", "systemic"));
+    const racing = {
+      ...deps(store, failing),
+      llm: {
+        complete: async (request: LlmRequest) => {
+          await store.saveScores("u1", [fresh]);
+          return failing.complete(request);
+        },
+      },
+    };
+    await scoreUser(racing, "u1");
+    expect(await store.scoresFor("u1")).toEqual([fresh]);
+  });
+});
+
+describe("rules enforced in code", () => {
+  const entry = (overrides: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      scores: [
+        {
+          event_id: 1,
+          eligible: true,
+          fit: 3,
+          payoff: 3,
+          hands_on: 2,
+          logistics: 2,
+          reason: "r",
+          ...overrides,
+        },
+      ],
+    });
+
+  it("hides an ineligible event only when the event states its eligibility", () => {
+    const ineligible = (eligibility: string | null) =>
+      buildFeed(
+        profile,
+        [event({ eligibility })],
+        new Map(),
+        [
+          {
+            eventId: 1,
+            score: 0,
+            reason: "Not eligible: for women founders",
+            parts: { fit: 3, payoff: 2, handsOn: 2, logistics: 2, eligible: false },
+            model: "haiku" as const,
+            profileHash: profile.profileHash,
+            eventHash: eventHash(event({ eligibility })),
+            scoredAt: now.toISOString(),
+          },
+        ],
+        now,
+        { view: "all", min: 0, type: null, format: null },
+      ).items.map((item) => [item.event.id, item.score]);
+    expect(ineligible("Ages 13-17")).toEqual([]);
+    // Judged from the summary, or a model mistake: still visible, as a 0 with its reason.
+    expect(ineligible(null)).toEqual([[1, 0]]);
+  });
+
+  it("caps logistics by distance and travel funding", () => {
+    const cap = (
+      tier: "local" | "online" | "country" | "abroad",
+      funded: boolean,
+      payoff: number,
+      extra: { hasHomeCity?: boolean; willingToTravel?: boolean } = {},
+    ) => logisticsCap({ tier, travel_support: funded ? "Flights" : null, ...extra }, payoff);
+    expect(cap("local", false, 0)).toBe(2);
+    expect(cap("online", false, 0)).toBe(2);
+    expect(cap("country", true, 3)).toBe(1);
+    expect(cap("abroad", true, 0)).toBe(2);
+    expect(cap("abroad", false, 2)).toBe(1);
+    expect(cap("abroad", false, 1)).toBe(0);
+    expect(cap("abroad", false, 3, { willingToTravel: false })).toBe(0);
+    expect(cap("abroad", true, 3, { willingToTravel: false })).toBe(1);
+    expect(cap("abroad", false, 0, { hasHomeCity: false })).toBe(1);
+    expect(cap("abroad", true, 0, { hasHomeCity: false })).toBe(2);
+    expect(logisticsCap(undefined, 0)).toBe(PART_MAX.logistics);
+  });
+
+  it("stores and adds up the capped logistics, whatever the model said", () => {
+    const sameCountry = validateScores(
+      entry(),
+      new Set([1]),
+      new Map([[1, { tier: "country" as const, travel_support: null }]]),
+    );
+    expect(sameCountry.get(1)).toEqual({
+      score: 9,
+      reason: "r",
+      parts: { fit: 3, payoff: 3, handsOn: 2, logistics: 1, eligible: true },
+    });
+    expect(
+      totalScore(
+        { eligible: true, fit: 3, payoff: 3, hands_on: 2, logistics: 2 },
+        { tier: "abroad", travel_support: null, willingToTravel: true },
+      ),
+    ).toBe(9);
   });
 });
