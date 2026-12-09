@@ -261,6 +261,28 @@ describe("heuristicScore", () => {
     expect(best).toBe(7);
     expect(heuristicScore(event({ tags: [], title: "Mixer" }), profile, "abroad", now)).toBe(1);
   });
+
+  it("ranks high-payoff opportunities above ordinary events in the same place", () => {
+    const traveller = { ...profile, formats: ["local", "travel"] };
+    const later = { startsAt: "2027-03-01T08:00:00.000Z", endsAt: null };
+    const score = (type: PublicEvent["type"], tags: string[]): number =>
+      heuristicScore(event({ ...later, tags, title: "Programme", type }), traveller, "abroad", now);
+    const offTopicHackathon = score("hackathon", []);
+    for (const type of [
+      "internship",
+      "fellowship",
+      "scholarship",
+      "summer_school",
+      "erasmus",
+    ] as const) {
+      expect(score(type, [])).toBe(offTopicHackathon + 3);
+    }
+    // A big-name internship that mentions none of their interests still beats an on-topic
+    // hackathon abroad, so it reaches the AI-scored top candidates on a visit.
+    expect(score("internship", [])).toBeGreaterThan(score("hackathon", ["ai"]));
+    // Still a pre-ranker capped at 7, never an 8+ match.
+    expect(score("internship", ["ai", "robotics"])).toBe(7);
+  });
 });
 
 /** Four parts (fit 0–3, payoff 0–3, hands_on 0–2, logistics 0–2) + eligible:true summing to `score`. */

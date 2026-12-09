@@ -193,8 +193,24 @@ export function interestMatches(
 }
 
 /**
- * Free 0–7 score from interest overlap, location tier and how soon the event is. Orders the feed
- * until LLM scores land, and is the "Quick match" when the LLM is down or over budget.
+ * Opportunity types the scoring rubric treats as top payoff (funded internship, fellowship,
+ * scholarship, summer school, Erasmus+). Without this boost they rank by location alone, so a
+ * big-name internship abroad fell behind dozens of ordinary hackathons abroad and never made the
+ * top candidates that get AI-scored on a visit.
+ */
+const HIGH_PAYOFF_TYPES: ReadonlySet<string> = new Set([
+  "internship",
+  "fellowship",
+  "scholarship",
+  "summer_school",
+  "erasmus",
+]);
+const HIGH_PAYOFF_BONUS = 3;
+
+/**
+ * Free 0–7 score from interest overlap, location tier, opportunity type and how soon the event is.
+ * Picks which candidates get AI-scored first, and is the "Quick match" when the LLM is down or over
+ * budget.
  */
 export function heuristicScore(
   event: PublicEvent,
@@ -208,6 +224,7 @@ export function heuristicScore(
   if (tier === "local") score += 2;
   else if (tier === "online" || tier === "country") score += 1;
   else if (event.travelSupport !== null || profile.formats?.includes("travel") === true) score += 1;
+  if (HIGH_PAYOFF_TYPES.has(event.type)) score += HIGH_PAYOFF_BONUS;
   if (event.startsAt !== null && Date.parse(event.startsAt) - now.getTime() < 30 * DAY_MS)
     score += 1;
   return Math.max(0, Math.min(MAX_HEURISTIC_SCORE, score));
