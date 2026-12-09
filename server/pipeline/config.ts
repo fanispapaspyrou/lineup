@@ -97,6 +97,23 @@ export const scoutConfigSchema = z.strictObject({
             .optional(),
           maxItems: z.number().int().positive().max(200).optional(),
         }),
+        // Global developer conferences JSON dataset (developers.events/all-events.json).
+        z.strictObject({
+          kind: z.literal("developers-events"),
+          ...feedOptions,
+          locationPattern: z
+            .string()
+            .min(1)
+            .refine(isValidRegExp, "must be a valid regular expression")
+            .optional(),
+          maxItems: z.number().int().positive().max(200).optional(),
+        }),
+        // Curated ML/AI summer schools YAML dataset (awesome-mlss summerschools.yml).
+        z.strictObject({
+          kind: z.literal("awesome-mlss"),
+          ...feedOptions,
+          maxItems: z.number().int().positive().max(200).optional(),
+        }),
       ]),
     )
     .min(1)

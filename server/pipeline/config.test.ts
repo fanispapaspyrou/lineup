@@ -16,6 +16,16 @@ describe("parseScoutConfig", () => {
       "page",
       "rss",
       "github-list",
+      "developers-events",
+      "awesome-mlss",
+      "github-list",
+      "page",
+      "page",
+      "rss",
+      "page",
+      "ics",
+      "ics",
+      "ics",
     ]);
     expect(summarizeGlobalSources(config)).toEqual(DEFAULT_GLOBAL_SOURCES);
     expect(config.limits).toEqual({
@@ -29,7 +39,7 @@ describe("parseScoutConfig", () => {
     // The broad all-field feeds read only posts that name a tech topic.
     expect(
       config.sources.filter((s) => "topicFilter" in s && s.topicFilter).map((s) => s.kind),
-    ).toEqual(["rss"]);
+    ).toEqual(["rss", "page", "rss"]);
     expect(config.keywords.topics).toContain("software");
     expect(config.keywords.topics).not.toContain("fellowship");
   });
@@ -123,7 +133,7 @@ describe("buildSources", () => {
     const http = { getJson: offline, getText: offline };
     const built = buildSources(config, http, () => new Date(), [], null);
     const broad = built.filter((source) => source.topicFilter === true);
-    expect(broad.map((source) => source.cadence)).toEqual(["weekly"]);
+    expect(broad.map((source) => source.cadence)).toEqual(["weekly", "weekly", "weekly"]);
     expect(built.find((source) => source.name === "devpost")?.topicFilter).toBeUndefined();
   });
 });

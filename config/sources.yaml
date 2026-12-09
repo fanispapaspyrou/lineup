@@ -44,6 +44,11 @@ keywords:
     - mobile
     - design
     - tech
+    - technology
+    - computing
+    - computer science
+    - digital
+    - ELLIS
     - code
     - coding
     - open source
@@ -52,6 +57,8 @@ keywords:
     - React
     - DevOps
     - Kubernetes
+    - K8s
+    - AWS
     - API
     - agents
     - quantum
@@ -69,6 +76,15 @@ keywords:
     - υποτροφία
     - πρακτική
     - διαγωνισμός
+    - πληροφορική
+    - πληροφορικής
+    - τεχνητή νοημοσύνη
+    - τεχνητής νοημοσύνης
+    - τεχνολογία
+    - τεχνολογίας
+    - λογισμικό
+    - λογισμικού
+    - υπολογιστών
   # Spam and off-topic terms.
   exclude: [crypto trading, forex, NFT, casino, betting, MLM]
   # Tech topics only (no opportunity types): a post from a broad feed (topicFilter: true) must name
@@ -128,8 +144,14 @@ keywords:
     - Amazon
     - NVIDIA
     - τεχνητή νοημοσύνη
+    - τεχνητής νοημοσύνης
     - πληροφορική
+    - πληροφορικής
     - τεχνολογία
+    - τεχνολογίας
+    - λογισμικό
+    - λογισμικού
+    - υπολογιστών
     - καινοτομία
 dateWindowDays: 180
 limits:
@@ -163,4 +185,70 @@ sources:
     type: internship
     locationPattern: (europe|remote|greece|athens|germany|berlin|munich|uk|united kingdom|london|cambridge|france|paris|netherlands|amsterdam|switzerland|zurich|ireland|dublin|spain|madrid|barcelona|poland|warsaw|sweden|stockholm|denmark|copenhagen|czech|prague|austria|vienna|italy|milan|portugal|lisbon)
     maxItems: 25
+    cadence: weekly
+  # International conferences, summer schools, fellowships, internships and Erasmus+ (weekly).
+  - kind: developers-events
+    name: developers.events (Europe & Online)
+    url: https://developers.events/all-events.json
+    type: conference
+    locationPattern: \b(online|virtual|greece|europe|germany|uk|united kingdom|scotland|wales|france|netherlands|switzerland|ireland|spain|poland|sweden|denmark|norway|finland|czech|czechia|austria|italy|portugal|belgium|romania|bulgaria|croatia|hungary|estonia|latvia|lithuania|slovakia|slovenia|luxembourg|cyprus|malta|serbia|iceland)\b
+    maxItems: 40
+    cadence: weekly
+  - kind: awesome-mlss
+    name: Awesome MLSS Summer Schools
+    url: https://raw.githubusercontent.com/awesome-mlss/awesome-mlss/master/site/_data/summerschools.yml
+    type: summer_school
+    maxItems: 40
+    cadence: weekly
+  - kind: github-list
+    name: European Tech Internships
+    url: https://raw.githubusercontent.com/cavlero/Tech-Internships-Europe/main/README.md
+    type: internship
+    maxItems: 25
+    cadence: weekly
+  - kind: page
+    name: ELLIS AI Events
+    url: https://ellis.eu/events
+    linkPattern: ^https://ellis\.eu/events/(?!past-events(?:[/?#]|$))[^/?#]+/?$
+    type: summer_school
+    cadence: weekly
+  - kind: page
+    name: SALTO-YOUTH Digital Trainings (Erasmus+)
+    url: https://www.salto-youth.net/tools/european-training-calendar/browse/?b_keyword=digital&b_order=date
+    linkPattern: ^https://www\.salto-youth\.net/tools/european-training-calendar/training/
+    type: erasmus
+    topicFilter: true
+    cadence: weekly
+  # Athens universities and tech communities (city-scoped to Athens, weekly).
+  - kind: rss
+    name: NTUA Career Office — Seminars & Schools (Athens)
+    url: https://career-net.ntua.gr/category/seminars/feed/
+    type: workshop
+    city: athens
+    topicFilter: true
+    cadence: weekly
+  - kind: page
+    name: UoA Informatics & Telecom Events (Athens)
+    url: https://www.di.uoa.gr/events
+    linkPattern: ^https://www\.di\.uoa\.gr/events/[^/?#]+
+    type: conference
+    city: athens
+    cadence: weekly
+  - kind: ics
+    name: Athens Kubernetes Meetup
+    url: https://www.meetup.com/athens-kubernetes-meetup/events/ical/
+    type: meetup
+    city: athens
+    cadence: weekly
+  - kind: ics
+    name: Global AI Athens
+    url: https://www.meetup.com/global-ai-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: weekly
+  - kind: ics
+    name: AWS User Group Athens
+    url: https://www.meetup.com/aws-user-group-athens/events/ical/
+    type: meetup
+    city: athens
     cadence: weekly

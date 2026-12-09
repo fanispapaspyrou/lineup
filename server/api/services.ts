@@ -45,6 +45,30 @@ export const DEFAULT_GLOBAL_SOURCES: readonly GlobalSourceSummary[] = [
   { name: "AUEB Events (Athens)", kind: "page", cadence: "daily", cityId: "athens" },
   { name: "Opportunity Desk", kind: "rss", cadence: "weekly" },
   { name: "International SWE Internships", kind: "github-list", cadence: "weekly" },
+  {
+    name: "developers.events (Europe & Online)",
+    kind: "developers-events",
+    cadence: "weekly",
+  },
+  { name: "Awesome MLSS Summer Schools", kind: "awesome-mlss", cadence: "weekly" },
+  { name: "European Tech Internships", kind: "github-list", cadence: "weekly" },
+  { name: "ELLIS AI Events", kind: "page", cadence: "weekly" },
+  { name: "SALTO-YOUTH Digital Trainings (Erasmus+)", kind: "page", cadence: "weekly" },
+  {
+    name: "NTUA Career Office — Seminars & Schools (Athens)",
+    kind: "rss",
+    cadence: "weekly",
+    cityId: "athens",
+  },
+  {
+    name: "UoA Informatics & Telecom Events (Athens)",
+    kind: "page",
+    cadence: "weekly",
+    cityId: "athens",
+  },
+  { name: "Athens Kubernetes Meetup", kind: "ics", cadence: "weekly", cityId: "athens" },
+  { name: "Global AI Athens", kind: "ics", cadence: "weekly", cityId: "athens" },
+  { name: "AWS User Group Athens", kind: "ics", cadence: "weekly", cityId: "athens" },
 ];
 
 async function loadGlobalSources(): Promise<readonly GlobalSourceSummary[]> {
