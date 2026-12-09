@@ -32,6 +32,7 @@ import {
   MAX_WATCHED_SOURCES,
   type AddSourceError,
 } from "../sources/watched-sources.js";
+import { utcDay } from "../stats/active-users.js";
 import type { Services } from "./services.js";
 
 export function json(body: unknown, status = 200): Response {
@@ -102,7 +103,32 @@ async function requireSession(request: Request, services: Services): Promise<Ses
   const token = bearerToken(request);
   const user = token === null ? null : await services.auth.verify(token);
   if (token === null || user === null) throw new HttpError(401, { error: "unauthorized" });
+  await recordActivity(services, user.id);
   return { user, token };
+}
+
+/** Users already recorded today by this process, so most requests skip the write. */
+const recordedToday = new WeakMap<Services, { day: string; users: Set<string> }>();
+
+/**
+ * Active users (npm run stats): one user_activity row per user per UTC day with a signed-in
+ * request. Measuring must never break the app, so a failed write is logged and retried on the
+ * user's next request instead of failing this one.
+ */
+async function recordActivity(services: Services, userId: string): Promise<void> {
+  const day = utcDay(services.now());
+  let seen = recordedToday.get(services);
+  if (seen === undefined || seen.day !== day) {
+    seen = { day, users: new Set() };
+    recordedToday.set(services, seen);
+  }
+  if (seen.users.has(userId)) return;
+  try {
+    await services.store.recordActivity(userId, day);
+    seen.users.add(userId);
+  } catch (error) {
+    console.error("record activity:", error);
+  }
 }
 
 export async function getMe(request: Request, services: Services): Promise<Response> {
@@ -607,6 +633,12 @@ export function replayAuthMail(services: Services): Response {
   const replay = services.replay;
   if (replay === undefined) return json({ error: "not_found" }, 404);
   return json({ messages: replay.auth.mail });
+}
+
+export async function replayActivity(services: Services): Promise<Response> {
+  const replay = services.replay;
+  if (replay === undefined) return json({ error: "not_found" }, 404);
+  return json({ activity: await replay.store.activitySince("0000-01-01") });
 }
 
 export function replayLlmCalls(services: Services): Response {

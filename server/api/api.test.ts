@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { DigestResponse, FeedResponse, MeResponse } from "../../src/shared/api.js";
 import type { MailMessage } from "../digest/mailer.js";
 import { handleApi, type ApiContext } from "./router.js";
@@ -361,6 +361,52 @@ describe("API in replay mode", () => {
   });
 });
 
+describe("active users", () => {
+  it("records one activity row per signed-in user per UTC day", async () => {
+    let clock = new Date("2026-12-05T10:00:00.000Z");
+    const services = createReplayServices().then((base) => ({ ...base, now: () => clock }));
+    const ctx: ApiContext = { mode: "replay", services: () => services };
+    const activity = async () =>
+      ((await call(ctx, "GET", "/__test/activity")).body as { activity: unknown[] }).activity;
+
+    expect((await call(ctx, "GET", "/me", { token: "forged" })).status).toBe(401);
+    expect(await activity()).toEqual([]);
+
+    const token = await signUp(ctx, "active@example.test");
+    const me = (await call(ctx, "GET", "/me", { token })).body as MeResponse;
+    await call(ctx, "PUT", "/me", { token, body: alex });
+    await call(ctx, "GET", "/feed", { token });
+    expect(await activity()).toEqual([{ userId: me.user.id, day: "2026-12-05" }]);
+
+    clock = new Date("2026-12-06T00:00:01.000Z");
+    await call(ctx, "GET", "/me", { token });
+    expect(await activity()).toEqual([
+      { userId: me.user.id, day: "2026-12-05" },
+      { userId: me.user.id, day: "2026-12-06" },
+    ]);
+  });
+
+  it("never fails a request when recording activity fails, and retries on the next one", async () => {
+    const services = createReplayServices();
+    const ctx: ApiContext = { mode: "replay", services: () => services };
+    const token = await signUp(ctx, "flaky@example.test");
+    const { store } = await services;
+    const write = vi.spyOn(store, "recordActivity").mockRejectedValueOnce(new Error("db down"));
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect((await call(ctx, "GET", "/me", { token })).status).toBe(200);
+      expect(errors).toHaveBeenCalledWith("record activity:", expect.any(Error));
+      expect(await store.activitySince("0000-01-01")).toEqual([]);
+      expect((await call(ctx, "GET", "/me", { token })).status).toBe(200);
+      expect(await store.activitySince("0000-01-01")).toHaveLength(1);
+      expect(write).toHaveBeenCalledTimes(2);
+    } finally {
+      write.mockRestore();
+      errors.mockRestore();
+    }
+  });
+});
+
 describe("API in live mode", () => {
   it("hides the replay-only test endpoints without building services", async () => {
     const ctx: ApiContext = {
@@ -370,6 +416,7 @@ describe("API in live mode", () => {
     expect((await call(ctx, "POST", "/__test/auth/signup", { body: {} })).status).toBe(404);
     expect((await call(ctx, "GET", "/__test/llm-calls")).status).toBe(404);
     expect((await call(ctx, "GET", "/__test/outbox")).status).toBe(404);
+    expect((await call(ctx, "GET", "/__test/activity")).status).toBe(404);
     for (const action of ["signin", "resend", "recover", "verify", "password"])
       expect((await call(ctx, "POST", `/__test/auth/${action}`, { body: {} })).status).toBe(404);
     expect((await call(ctx, "GET", "/__test/auth/mail")).status).toBe(404);

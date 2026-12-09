@@ -9,6 +9,7 @@ import { NO_DETAILS } from "../pipeline/types.js";
 import type { DigestFrequency, Profile, ProfileInput } from "../../src/shared/profile.js";
 import {
   MAX_CACHED_PROFILE_HASHES,
+  type ActivityDay,
   type CachedExtraction,
   type CustomSource,
   type CustomSourceInput,
@@ -536,6 +537,24 @@ export class MemoryStore implements Store {
     }
     this.scores.set(userId, mine);
     return Promise.resolve();
+  }
+
+  /** "userId|day" keys: one per user per active UTC day. */
+  private readonly activity = new Set<string>();
+
+  recordActivity(userId: string, day: string): Promise<void> {
+    this.activity.add(`${userId}|${day}`);
+    return Promise.resolve();
+  }
+
+  activitySince(sinceDay: string): Promise<ActivityDay[]> {
+    const rows: ActivityDay[] = [];
+    for (const key of this.activity) {
+      const [userId = "", day = ""] = key.split("|");
+      if (day >= sinceDay) rows.push({ userId, day });
+    }
+    rows.sort((a, b) => a.day.localeCompare(b.day) || a.userId.localeCompare(b.userId));
+    return Promise.resolve(rows);
   }
 
   private readonly emails = new Map<string, string>();

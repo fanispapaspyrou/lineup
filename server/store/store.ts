@@ -154,6 +154,13 @@ export interface DigestRecord {
   sentAt: string;
 }
 
+/** One day a user was active: at least one signed-in API request that UTC day. */
+export interface ActivityDay {
+  userId: string;
+  /** UTC calendar day, YYYY-MM-DD. */
+  day: string;
+}
+
 /** An event as signed-in users may read it: column grants hide who added it and pipeline internals. */
 export type PublicEvent = Omit<StoredEvent, "addedBy" | "listingText" | "dedupeHash">;
 
@@ -316,6 +323,12 @@ export interface Store {
   linkEventIdsFor(userId: string): Promise<Set<number>>;
   /** Ids of private events linked via the user's watched sources (service role: scoring). */
   sourceEventIdsFor(userId: string): Promise<Set<number>>;
+
+  // Active users (service role: the API records, npm run stats reads).
+  /** Marks the user active on this UTC day (YYYY-MM-DD); repeat calls for the same day are no-ops. */
+  recordActivity(userId: string, day: string): Promise<void>;
+  /** Every (user, day) of activity on or after `sinceDay` (YYYY-MM-DD), oldest day first. */
+  activitySince(sinceDay: string): Promise<ActivityDay[]>;
 
   // Digests (service role: cron, Send now, unsubscribe).
   /** The user's sign-in email, or null for an unknown user or one without an email. */

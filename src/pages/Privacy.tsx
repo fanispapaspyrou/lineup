@@ -5,7 +5,7 @@ import { Masthead } from "../components/ui.tsx";
 // when a feature changes what data Lineup collects or who processes it, update this page too.
 
 const CONTACT_EMAIL = "fpapaspyrou2008@gmail.com";
-const UPDATED = "6 December 2026";
+const UPDATED = "9 December 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -50,6 +50,7 @@ export function Privacy() {
               link, your digest frequency and whether you appear in "Who's Going".
             </li>
             <li>What you do with events: saved, going and dismissed, and links you add.</li>
+            <li>Which days you used Lineup while signed in (the date only, not what you did).</li>
             <li>
               What Lineup works out for you: each event's score and "why it fits" reason, and which
               events were sent to you in digests and when.
@@ -66,6 +67,10 @@ export function Privacy() {
           <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-accent">
             <li>To score events for you and explain why each one fits.</li>
             <li>To email you digests of strong matches, if you leave digests on.</li>
+            <li>
+              To count how many people use Lineup each day, week and month. We only share these as
+              totals, never who used it.
+            </li>
             <li>
               "Who's Going" is off unless you turn it on. When it is on, other signed-in Lineup
               users see your name and social link on events you marked as going. People who leave it

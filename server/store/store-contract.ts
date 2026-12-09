@@ -631,6 +631,26 @@ export function storeContract(
       expect(await store.llmCallsSince(userId, "score", now, { interactiveOnly: true })).toBe(1);
     });
 
+    it("records each user's active days once and reads them back from a day on", async () => {
+      const store = await open();
+      const first = await newUser();
+      const second = await newUser();
+      await store.recordActivity(first.userId, "2099-01-09");
+      await store.recordActivity(first.userId, "2099-01-10");
+      await store.recordActivity(first.userId, "2099-01-10");
+      await store.recordActivity(second.userId, "2099-01-10");
+      const mine = (rows: { userId: string }[]) =>
+        rows.filter((row) => row.userId === first.userId || row.userId === second.userId);
+      expect(mine(await store.activitySince("2099-01-09"))).toEqual([
+        { userId: first.userId, day: "2099-01-09" },
+        ...[
+          { userId: first.userId, day: "2099-01-10" },
+          { userId: second.userId, day: "2099-01-10" },
+        ].sort((a, b) => a.userId.localeCompare(b.userId)),
+      ]);
+      expect(mine(await store.activitySince("2099-01-10"))).toHaveLength(2);
+    });
+
     it("counts a user's LLM calls by purpose since a time", async () => {
       const store = await open();
       const { userId } = await newUser();

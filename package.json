@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "scout": "tsx --env-file-if-exists=.env server/cli/scout.ts",
     "scout:replay": "tsx server/cli/scout.ts --replay fixtures/replay-basic",
+    "stats": "tsx --env-file-if-exists=.env server/cli/stats.ts",
     "seed:fixtures": "tsx --env-file-if-exists=.env server/cli/seed-fixtures.ts",
     "smoke:live": "node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run --config vitest.live.config.ts",
     "db:types": "supabase gen types --lang typescript --remote > server/db/database.types.ts"

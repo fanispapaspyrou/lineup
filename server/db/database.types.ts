@@ -479,6 +479,22 @@ export type Database = {
         }
         Relationships: []
       }
+      user_activity: {
+        Row: {
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_event_scores: {
         Row: {
           event_hash: string | null
