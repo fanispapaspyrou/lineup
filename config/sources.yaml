@@ -153,11 +153,6 @@ sources:
     cadence: daily
   # Global student opportunity feeds (weekly cadence to keep daily extraction lean).
   - kind: rss
-    name: Opportunities for Youth
-    topicFilter: true
-    url: https://opportunitiesforyouth.org/feed/
-    cadence: weekly
-  - kind: rss
     name: Opportunity Desk
     topicFilter: true
     url: https://opportunitydesk.org/feed/

@@ -43,7 +43,6 @@ export const DEFAULT_GLOBAL_SOURCES: readonly GlobalSourceSummary[] = [
   { name: "HackTrack Europe", kind: "hacktrack", cadence: "daily" },
   { name: "Luma Athens Events", kind: "luma-nearby", cadence: "daily" },
   { name: "AUEB Events (Athens)", kind: "page", cadence: "daily", cityId: "athens" },
-  { name: "Opportunities for Youth", kind: "rss", cadence: "weekly" },
   { name: "Opportunity Desk", kind: "rss", cadence: "weekly" },
   { name: "International SWE Internships", kind: "github-list", cadence: "weekly" },
 ];
