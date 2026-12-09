@@ -166,12 +166,24 @@ async function extract(
   if (fromCache !== null) return { kind: "ok", extraction: fromCache };
 
   const now = deps.now();
-  const used = await store.llmCallsSince(userId, "extract", startOfUtcDay(now));
-  if (used >= DAILY_LINK_EXTRACTIONS) return { kind: "error", error: "daily_cap" };
   const { system, prompt } = buildPrompt(event, page, now);
   const worst = worstCaseCostUsd(HAIKU, system.length + prompt.length, MAX_TOKENS);
-  if ((await store.llmSpendSince(monthStart(now))) + worst > deps.monthlyBudgetUsd)
-    return { kind: "error", error: "budget" };
+  const reservation = await store.reserveLlmCall(
+    {
+      runId: null,
+      userId,
+      purpose: "extract",
+      url: page.cacheKey,
+      model: HAIKU,
+      costUsd: worst,
+      at: deps.now(),
+    },
+    {
+      daily: { since: startOfUtcDay(now), limit: DAILY_LINK_EXTRACTIONS },
+      monthly: { since: monthStart(now), budgetUsd: deps.monthlyBudgetUsd },
+    },
+  );
+  if (!reservation.ok) return { kind: "error", error: reservation.reason };
 
   let outcome = "ok";
   let timedOut = false;
@@ -208,18 +220,12 @@ async function extract(
   // A timed-out call may still be billed: count its worst case against the monthly cap.
   const cost = timedOut ? worst : costUsd(HAIKU, usage);
   await store
-    .recordLlmCall({
-      runId: null,
-      userId,
-      purpose: "extract",
-      url: page.cacheKey,
-      model: HAIKU,
+    .settleLlmCall(
+      reservation.id,
       outcome,
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      costUsd: cost,
-      at: deps.now(),
-    })
+      { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
+      cost,
+    )
     .catch((error: unknown) => {
       console.error(
         "add-by-link: cost log failed:",

@@ -18,6 +18,8 @@ import {
   type InsertOptions,
   type LlmCallRecord,
   type LlmPurpose,
+  type LlmReservation,
+  type LlmReservationLimits,
   type PublicEvent,
   type RunStats,
   type SourceHealth,
@@ -242,7 +244,7 @@ export class MemoryStore implements Store {
     return Promise.resolve();
   }
 
-  llmSpendSince(since: Date): Promise<number> {
+  private spendSince(since: Date): number {
     const sinceIso = since.toISOString();
     const calls = this.llmCalls
       .filter((call) => call.at.toISOString() >= sinceIso)
@@ -250,7 +252,54 @@ export class MemoryStore implements Store {
     const runs = this.runs
       .filter((run) => run.startedAt >= sinceIso)
       .reduce((sum, run) => sum + (run.stats?.costUsd ?? 0), 0);
-    return Promise.resolve(Math.max(calls, runs));
+    return Math.max(calls, runs);
+  }
+
+  reserveLlmCall(
+    call: Omit<LlmCallRecord, "outcome" | "inputTokens" | "outputTokens">,
+    limits: LlmReservationLimits,
+  ): Promise<LlmReservation> {
+    // No awaits inside the check-and-insert: in a single-threaded process this is atomic too.
+    if (
+      limits.monthly !== undefined &&
+      this.spendSince(limits.monthly.since) + call.costUsd > limits.monthly.budgetUsd
+    ) {
+      return Promise.resolve({ ok: false, reason: "budget" });
+    }
+    if (limits.daily !== undefined) {
+      const sinceIso = limits.daily.since.toISOString();
+      const used = this.llmCalls.filter(
+        (row) =>
+          row.userId === call.userId &&
+          row.purpose === call.purpose &&
+          row.at.toISOString() >= sinceIso &&
+          (limits.daily?.interactiveOnly !== true || row.runId === null),
+      ).length;
+      if (used >= limits.daily.limit) return Promise.resolve({ ok: false, reason: "daily_cap" });
+    }
+    const id = this.llmCalls.length;
+    this.llmCalls.push({ ...call, outcome: "reserved", inputTokens: 0, outputTokens: 0 });
+    return Promise.resolve({ ok: true, id });
+  }
+
+  settleLlmCall(
+    reservationId: number,
+    outcome: string,
+    usage: { inputTokens: number; outputTokens: number },
+    costUsd: number,
+  ): Promise<void> {
+    const row = this.llmCalls[reservationId];
+    if (row !== undefined) {
+      row.outcome = outcome;
+      row.inputTokens = usage.inputTokens;
+      row.outputTokens = usage.outputTokens;
+      row.costUsd = costUsd;
+    }
+    return Promise.resolve();
+  }
+
+  llmSpendSince(since: Date): Promise<number> {
+    return Promise.resolve(this.spendSince(since));
   }
 
   startRun(now: Date): Promise<number> {

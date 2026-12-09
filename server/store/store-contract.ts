@@ -596,6 +596,41 @@ export function storeContract(
       });
     });
 
+    it("reserves paid LLM calls atomically and settles them at real cost", async () => {
+      const store = await open();
+      const { userId } = await newUser();
+      const base = await store.llmSpendSince(now);
+      const call = {
+        runId: null,
+        userId,
+        purpose: "score" as const,
+        url: `lineup:score/${tag}/reservation`,
+        model: "claude-haiku-5-5",
+        costUsd: 0.4,
+        at: now,
+      };
+      const limits = {
+        daily: { since: now, limit: 1, interactiveOnly: true },
+        monthly: { since: now, budgetUsd: base + 0.45 },
+      };
+      const first = await store.reserveLlmCall(call, limits);
+      expect(first).toMatchObject({ ok: true });
+      const overBudget = await store.reserveLlmCall(
+        { ...call, url: `${call.url}/second` },
+        { monthly: limits.monthly },
+      );
+      expect(overBudget).toEqual({ ok: false, reason: "budget" });
+      if (!first.ok) throw new Error("reservation failed");
+      await store.settleLlmCall(first.id, "ok", { inputTokens: 10, outputTokens: 5 }, 0.1);
+      expect(await store.llmSpendSince(now)).toBeCloseTo(base + 0.1);
+      const overDaily = await store.reserveLlmCall(
+        { ...call, url: `${call.url}/third` },
+        { daily: limits.daily, monthly: { since: now, budgetUsd: base + 100 } },
+      );
+      expect(overDaily).toEqual({ ok: false, reason: "daily_cap" });
+      expect(await store.llmCallsSince(userId, "score", now, { interactiveOnly: true })).toBe(1);
+    });
+
     it("counts a user's LLM calls by purpose since a time", async () => {
       const store = await open();
       const { userId } = await newUser();

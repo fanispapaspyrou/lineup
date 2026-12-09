@@ -288,8 +288,6 @@ async function verifyHtmlSourceWithLlm(
 ): Promise<SourceCheckOutcome> {
   const { store } = deps;
   const now = deps.now();
-  const usedToday = await store.llmCallsSince(userId, "source_check", startOfUtcDay(now));
-  if (usedToday >= DAILY_SOURCE_ADDS) return { ok: false, error: "daily_cap" };
 
   const page = readPage(canonical, html);
   const titleGuess = pageTitle(html) ?? "";
@@ -311,20 +309,33 @@ async function verifyHtmlSourceWithLlm(
     .filter((line) => line !== "")
     .join("\n");
 
+  const cacheKey = `lineup:source-check/${canonical}`;
   const worst = worstCaseCostUsd(
     HAIKU,
     SOURCE_CHECK_SYSTEM.length + prompt.length,
     SOURCE_CHECK_MAX_TOKENS,
   );
-  if ((await store.llmSpendSince(monthStart(now))) + worst > deps.monthlyBudgetUsd) {
-    return { ok: false, error: "budget" };
-  }
+  const reservation = await store.reserveLlmCall(
+    {
+      runId: null,
+      userId,
+      purpose: "source_check",
+      url: cacheKey,
+      model: HAIKU,
+      costUsd: worst,
+      at: deps.now(),
+    },
+    {
+      daily: { since: startOfUtcDay(now), limit: DAILY_SOURCE_ADDS },
+      monthly: { since: monthStart(now), budgetUsd: deps.monthlyBudgetUsd },
+    },
+  );
+  if (!reservation.ok) return { ok: false, error: reservation.reason };
 
   let outcome = "ok";
   let timedOut = false;
   let usage = { inputTokens: 0, outputTokens: 0 };
   let parsed: z.infer<typeof sourceCheckResponseSchema> | null = null;
-  const cacheKey = `lineup:source-check/${canonical}`;
   try {
     const response = await deps.llm.complete({
       model: HAIKU,
@@ -357,18 +368,12 @@ async function verifyHtmlSourceWithLlm(
 
   const cost = timedOut ? worst : costUsd(HAIKU, usage);
   await store
-    .recordLlmCall({
-      runId: null,
-      userId,
-      purpose: "source_check",
-      url: cacheKey,
-      model: HAIKU,
+    .settleLlmCall(
+      reservation.id,
       outcome,
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      costUsd: cost,
-      at: deps.now(),
-    })
+      { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
+      cost,
+    )
     .catch((error: unknown) => {
       console.error(
         "source-check cost log failed:",
