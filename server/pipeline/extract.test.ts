@@ -10,6 +10,7 @@ import {
   yearIsShown,
   parseExtraction,
   parseLocal,
+  prizeCash,
   validateExtraction,
   worthEscalating,
   type Extraction,
@@ -620,6 +621,49 @@ describe("tech check, summary and tags", () => {
     expect(unquoted.update.unverifiedFields).toEqual(
       expect.arrayContaining(["participation", "size", "perks"]),
     );
+  });
+
+  it("raises payoff to at least 2 for $3k+ verified cash prizes, never for other currencies", () => {
+    expect(prizeCash("$120,000 in cash; 1st place $15,000")).toBe(120_000);
+    expect(prizeCash("$ 7,800 in prizes")).toBe(7800);
+    expect(prizeCash("1,000 EUR in total")).toBe(1000);
+    expect(prizeCash("$10k grand prize")).toBe(10_000);
+    expect(prizeCash("$CAD 5,050 in cash")).toBeNull();
+    expect(prizeCash("Prize pool ₹2,50,000")).toBeNull();
+    expect(prizeCash("$5,000 CAD in prizes")).toBeNull();
+    expect(prizeCash("CA$5,000")).toBeNull();
+    expect(prizeCash("$25,000 in AWS credits")).toBeNull();
+    expect(prizeCash("$7.5k in prizes")).toBe(7500);
+    expect(prizeCash("$1M prize pool")).toBe(1_000_000);
+    expect(prizeCash("3 non-cash prizes")).toBeNull();
+
+    const page = readPage(
+      "https://hack.devpost.com/",
+      `<html><body><h1>Fashion Hackathon</h1><p>$10,000 in cash: winner $5,000.</p>
+      <p>Teams build a try-on app.</p></body></html>`,
+    );
+    const rated = (value: number) =>
+      validateExtraction(
+        extraction({
+          prizes: { value: "$10,000 in cash", evidence: "$10,000 in cash", confidence: "high" },
+          payoff: { value, evidence: "$10,000 in cash: winner $5,000.", confidence: "high" },
+        }),
+        { ...event, prizes: null },
+        page,
+      ).update.payoff;
+    expect(rated(1)).toBe(2);
+    expect(rated(3)).toBe(3);
+
+    // Only prizes the page itself confirms count, never the listing's fallback text.
+    const unconfirmed = validateExtraction(
+      extraction({
+        prizes: { value: "$10,000 in cash", evidence: "Not on the page", confidence: "high" },
+        payoff: { value: 1, evidence: "Teams build a try-on app.", confidence: "high" },
+      }),
+      { ...event, prizes: "$10,000 in cash" },
+      page,
+    );
+    expect(unconfirmed.update.payoff).toBe(1);
   });
 
   it("reads payoff and hands-on only from quoted page facts", () => {

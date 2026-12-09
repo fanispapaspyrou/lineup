@@ -12,6 +12,7 @@ import { buildAskAiPrompt, chatGptUrl, claudeUrl, type AskAiProfile } from "../l
 import { TYPE_LABEL } from "../lib/feed-query.ts";
 import { formatDay, formatEventDates, formatPlace, safeHttpUrl } from "../lib/format.ts";
 import { googleCalendarUrl, googleDeadlineCalendarUrl } from "../lib/ics.ts";
+import { hasTravelFunding } from "../shared/travel.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import {
   BookmarkIcon,
@@ -148,7 +149,7 @@ function ScoreBreakdown({
   id: string;
 }) {
   const rawSum = parts.fit + parts.payoff + parts.handsOn + parts.logistics;
-  const abroadOrdinary = tier === "abroad" && travelSupport === null && parts.payoff < 2;
+  const abroadOrdinary = tier === "abroad" && !hasTravelFunding(travelSupport) && parts.payoff < 2;
   const capNote = !parts.eligible
     ? "Scored 0 because eligibility doesn't match your profile."
     : parts.fit === 0 && rawSum > score
