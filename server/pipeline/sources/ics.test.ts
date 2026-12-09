@@ -139,4 +139,29 @@ describe("IcsSource", () => {
       }),
     ]);
   });
+
+  it("falls back to calendar X-WR-CALNAME as organiser when VEVENT has no ORGANIZER", async () => {
+    const meetupIcs = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "X-WR-CALNAME:Thessaloníki DevOps Meetup",
+      "BEGIN:VEVENT",
+      "UID:event_199@meetup.com",
+      "SUMMARY:Meetup #199",
+      "DTSTART;TZID=Europe/Athens:20261217T183000",
+      "DTEND;TZID=Europe/Athens:20261217T210000",
+      "URL:https://www.meetup.com/thessaloniki-devops-meetup/events/317328528/",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const http = new PageHttp({ [FEED]: meetupIcs });
+    const source = new IcsSource(
+      http,
+      { url: FEED, name: "Thessaloniki DevOps Meetup", type: "meetup" },
+      "Europe/Athens",
+    );
+    const { items } = await source.fetch();
+    expect(items).toHaveLength(1);
+    expect(items[0]?.organiser).toBe("Thessaloníki DevOps Meetup");
+  });
 });

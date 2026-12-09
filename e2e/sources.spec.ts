@@ -86,6 +86,7 @@ test("watches announcements & RSS sources, rejects invalid pages, removes with u
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const globalList = page.getByTestId("global-sources-list");
   await expect(globalList).toContainText("Devpost Hackathons");
+  await expect(globalList).toContainText("Luma Local Events");
   await expect(globalList).toContainText("AUEB Events (Athens)");
   await expect(globalList).not.toContainText("Opportunities for Youth");
   await expect(globalList).toContainText("Opportunity Desk");
@@ -95,9 +96,14 @@ test("watches announcements & RSS sources, rejects invalid pages, removes with u
   await expect(globalList).toContainText("European Tech Internships");
   await expect(globalList).toContainText("ELLIS AI Events");
   await expect(globalList).toContainText("SALTO-YOUTH Digital Trainings (Erasmus+)");
+  await expect(globalList).toContainText("CERN Summer Student Programmes");
   await expect(globalList).toContainText("NTUA Career Office — Seminars & Schools (Athens)");
+  await expect(globalList).toContainText("NTUA Career Office — Entrepreneurship (Athens)");
   await expect(globalList).toContainText("UoA Informatics & Telecom Events (Athens)");
   await expect(globalList).toContainText("Athens Kubernetes Meetup");
   await expect(globalList).toContainText("Global AI Athens");
   await expect(globalList).toContainText("AWS User Group Athens");
+  await expect(globalList).toContainText("Angular Athens Meetup");
+  // Non-Athens Greek city sources are hidden for an Athens user.
+  await expect(globalList).not.toContainText("AUTh ECE Events (Thessaloniki)");
 });

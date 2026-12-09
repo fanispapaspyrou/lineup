@@ -21,9 +21,21 @@ describe("parseScoutConfig", () => {
       "github-list",
       "page",
       "page",
+      "page",
+      "rss",
       "rss",
       "page",
       "ics",
+      "ics",
+      "ics",
+      "ics",
+      "rss",
+      "ics",
+      "ics",
+      "rss",
+      "ics",
+      "ics",
+      "rss",
       "ics",
       "ics",
     ]);
@@ -39,7 +51,7 @@ describe("parseScoutConfig", () => {
     // The broad all-field feeds read only posts that name a tech topic.
     expect(
       config.sources.filter((s) => "topicFilter" in s && s.topicFilter).map((s) => s.kind),
-    ).toEqual(["rss", "page", "rss"]);
+    ).toEqual(["rss", "page", "rss", "rss", "rss", "rss", "rss"]);
     expect(config.keywords.topics).toContain("software");
     expect(config.keywords.topics).not.toContain("fellowship");
   });
@@ -126,14 +138,30 @@ describe("parseScoutConfig", () => {
 });
 
 describe("buildSources", () => {
-  it("carries the topic filter and cadence onto the built adapters", async () => {
+  it("carries the topic filter and cadence onto the built adapters and gates non-Athens cities", async () => {
     const { buildSources } = await import("./sources/index.js");
+    const { cityById } = await import("../../src/shared/cities.js");
     const config = parseScoutConfig(await readFile("config/sources.yaml", "utf8"));
     const offline = (): Promise<never> => Promise.reject(new Error("offline"));
     const http = { getJson: offline, getText: offline };
+    // With no active cities, Athens always runs while other Greek city sources are skipped.
     const built = buildSources(config, http, () => new Date(), [], null);
     const broad = built.filter((source) => source.topicFilter === true);
-    expect(broad.map((source) => source.cadence)).toEqual(["weekly", "weekly", "weekly"]);
+    expect(broad.map((source) => source.cadence)).toEqual([
+      "weekly",
+      "weekly",
+      "weekly",
+      "weekly",
+    ]);
     expect(built.find((source) => source.name === "devpost")?.topicFilter).toBeUndefined();
+    expect(built.some((source) => source.name.includes("Thessaloniki"))).toBe(false);
+
+    // Once a user selects Thessaloniki, its city-scoped sources are built too.
+    const thessaloniki = cityById("thessaloniki");
+    if (thessaloniki === undefined) throw new Error("missing thessaloniki");
+    const withSkg = buildSources(config, http, () => new Date(), [thessaloniki], null);
+    expect(withSkg.some((source) => source.name.includes("AUTh ECE Events"))).toBe(true);
+    expect(withSkg.some((source) => source.name.includes("Thessaloniki DevOps Meetup"))).toBe(true);
+    expect(withSkg.some((source) => source.name.includes("UPatras CEID"))).toBe(false);
   });
 });

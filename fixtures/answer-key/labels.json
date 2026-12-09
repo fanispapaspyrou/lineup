@@ -207,6 +207,36 @@
       "deadline": [null],
       "online": false,
       "city": ["Athens", "Athina"]
+    },
+    {
+      "page": "cern-openlab-summer-2027",
+      "note": "CERN openlab 2027 computing summer student programme in Geneva with ideal start date and Jan 21 deadline",
+      "status": ["ready"],
+      "start": ["2027-06-21"],
+      "deadline": ["2027-01-21"],
+      "access": ["application"],
+      "online": false,
+      "city": ["Geneva", "Meyrin"]
+    },
+    {
+      "page": "meetup-devstaff-robotics",
+      "note": "Heraklion DevStaff robotics hack session for kids aged 6-13; Meetup JSON-LD has EET times and Iraklio address",
+      "status": ["ready"],
+      "start": ["2026-12-20"],
+      "end": ["2026-12-20"],
+      "deadline": [null],
+      "online": false,
+      "city": ["Heraklion", "Iraklio", "Ηράκλειο"]
+    },
+    {
+      "page": "meetup-larissa-ai-agents",
+      "note": "Larissa Developers Meetup on AI Agents & MCP at JOIST Innovation Space; Meetup JSON-LD has EET times and Larissa address",
+      "status": ["ready"],
+      "start": ["2026-12-18"],
+      "end": ["2026-12-18"],
+      "deadline": [null],
+      "online": false,
+      "city": ["Larissa", "Λάρισα"]
     }
   ],
   "profiles": {

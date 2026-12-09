@@ -186,7 +186,7 @@ const BUILTIN_LABELS: Record<string, string> = {
   devpost: "Devpost Hackathons",
   mlh: "Major League Hacking (MLH)",
   hacktrack: "HackTrack Europe",
-  "luma-nearby": "Luma Athens Events",
+  "luma-nearby": "Luma Local Events",
 };
 
 /** Public summary of globally tracked sources for the /sources page accordion. */
