@@ -12,14 +12,14 @@ const DESIGN = "Product Design Systems Meetup (Online)";
 
 async function scoredFeed(page: Page, tag: string): Promise<void> {
   await onboardAlex(page, `alex+${tag}${String(Date.now())}@example.test`);
-  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6"]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "9", "6"]);
 }
 
 test("filters to 8+ only and clears it", async ({ page }) => {
   await scoredFeed(page, "top");
   await page.getByRole("button", { name: "8+ only" }).click();
   await expect(page).toHaveURL(/min=8/);
-  await expect(cards(page).locator("h2")).toHaveText(["Global Online AI Hackathon", ROBOTICS]);
+  await expect(cards(page).locator("h2")).toHaveText([ROBOTICS, "Global Online AI Hackathon"]);
   await page.getByRole("button", { name: "8+ only" }).click();
   await expect(cards(page)).toHaveCount(3);
 
@@ -148,7 +148,7 @@ test("permanently removes events from Dismissed individually or with Clear all",
   await page.reload();
   await expect(page.getByRole("heading", { name: "Nothing dismissed" })).toBeVisible();
   await page.getByRole("button", { name: "For you" }).click();
-  await expect(cards(page).locator("h2")).toHaveText(["Global Online AI Hackathon", ROBOTICS]);
+  await expect(cards(page).locator("h2")).toHaveText([ROBOTICS, "Global Online AI Hackathon"]);
   await expect(page.getByTestId("lower-scored-section")).toHaveCount(0);
 });
 
@@ -168,7 +168,7 @@ test("Try again after a failed load still scores the feed", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Couldn't load your lineup" })).toBeVisible();
   await page.unroute("**/api/feed*");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6"]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "9", "6"]);
   await expect(cards(page).first().getByTestId("reason")).toBeVisible();
 });
 
@@ -180,7 +180,7 @@ test("a failed scoring call shows a retry banner instead of endless skeletons", 
   await expect(page.getByTestId("scoring-banner")).toContainText("AI scoring was temporarily busy");
   await page.unroute("**/api/score");
   await page.getByRole("button", { name: "Try scoring again" }).click();
-  await expect(cards(page).getByTestId("score")).toHaveText(["9", "8", "6"]);
+  await expect(cards(page).getByTestId("score")).toHaveText(["9", "9", "6"]);
 });
 
 test("a failed save rolls back only that card", async ({ page }) => {
@@ -198,5 +198,5 @@ test("dismissing by keyboard moves focus to the neighbouring card", async ({ pag
   await card(page, MEETUP).getByRole("button", { name: "Dismiss" }).focus();
   await page.keyboard.press("Enter");
   await expect(card(page, MEETUP)).toHaveCount(0);
-  await expect(card(page, ROBOTICS).getByRole("link").first()).toBeFocused();
+  await expect(card(page, "Global Online AI Hackathon").getByRole("link").first()).toBeFocused();
 });

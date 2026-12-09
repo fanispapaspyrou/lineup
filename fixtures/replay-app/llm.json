@@ -1,7 +1,7 @@
 {
-  "claude-haiku-5-5 lineup:score/0d4cc2b5d8750364/1-2-3-5": "llm/score-alex.json",
+  "claude-haiku-5-5 lineup:score/d72b0eeeb5f8cfdc/1-2-3-5": "llm/score-alex.json",
   "claude-haiku-5-5 https://example.test/events/robotics-summit": "llm/extract-robotics-summit.json",
-  "claude-haiku-5-5 lineup:score/0d4cc2b5d8750364/7": "llm/score-alex-robotics-summit.json",
+  "claude-haiku-5-5 lineup:score/d72b0eeeb5f8cfdc/7": "llm/score-alex-robotics-summit.json",
   "claude-haiku-5-5 lineup:source-check/https://aueb.example.test/announcements": "llm/source-check-aueb.json",
   "claude-haiku-5-5 lineup:source-check/https://example.test/not-a-source": "llm/source-check-not-source.json",
   "claude-haiku-5-5 lineup:source-check/https://example.test/events/robotics-summit": "llm/source-check-single-event.json"

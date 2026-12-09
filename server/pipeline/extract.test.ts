@@ -83,6 +83,8 @@ function extraction(overrides: Partial<Extraction> = {}): Extraction {
     selectivity: none,
     expected_size: none,
     perks: none,
+    payoff: none,
+    hands_on: none,
     register_url: { value: "https://forms.example.org/x", evidence: "Sign up", confidence: "high" },
     register_steps: none,
     apply_deadline: none,
@@ -128,7 +130,12 @@ describe("parseExtraction / parseLocal", () => {
   it("rejects output that doesn't match the schema", () => {
     expect(parseExtraction("not json")).toBeNull();
     expect(parseExtraction(JSON.stringify({ summary: "x", tags: [] }))).toBeNull();
-    expect(parseExtraction(JSON.stringify(extraction()))).toEqual(extraction());
+    const wire = {
+      ...extraction(),
+      payoff: { value: -1, evidence: "", confidence: "high" },
+      hands_on: { value: -1, evidence: "", confidence: "high" },
+    };
+    expect(parseExtraction(JSON.stringify(wire))).toEqual(extraction());
   });
 
   it.each([
@@ -606,6 +613,42 @@ describe("tech check, summary and tags", () => {
     expect(unquoted.update.unverifiedFields).toEqual(
       expect.arrayContaining(["participation", "size", "perks"]),
     );
+  });
+
+  it("reads payoff and hands-on only from quoted page facts", () => {
+    const detailPage = readPage(
+      "https://hack.devpost.com/",
+      `<html><body><h1>AI Hackathon</h1>
+      <p>Teams build a working prototype in 48 hours and pitch to investors.</p>
+      <p>Winners receive interviews with sponsor companies.</p></body></html>`,
+    );
+    const quoted = validateExtraction(
+      extraction({
+        payoff: {
+          value: 3,
+          evidence: "Teams build a working prototype in 48 hours; Winners receive interviews with sponsor companies.",
+          confidence: "high",
+        },
+        hands_on: {
+          value: 2,
+          evidence: "Teams build a working prototype in 48 hours",
+          confidence: "high",
+        },
+      }),
+      event,
+      detailPage,
+    );
+    expect(quoted.update).toMatchObject({ payoff: 3, handsOn: 2 });
+
+    const unsupported = validateExtraction(
+      extraction({
+        payoff: { value: 3, evidence: "Not on the page.", confidence: "high" },
+        hands_on: { value: 2, evidence: "Teams build a working prototype in 48 hours", confidence: "low" },
+      }),
+      event,
+      detailPage,
+    );
+    expect(unsupported.update).toMatchObject({ payoff: null, handsOn: null });
   });
 
   it("lowercases, dedupes and caps tags at 6, page tags first", () => {

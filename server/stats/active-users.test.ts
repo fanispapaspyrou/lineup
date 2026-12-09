@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { ActivityDay } from "../store/store.js";
-import { activeUserStats, formatStats, lookbackStart, utcDay } from "./active-users.js";
+import type { ActivityDay, ScoreQualityRow } from "../store/store.js";
+import {
+  activeUserStats,
+  formatStats,
+  lookbackStart,
+  scoreQualityStats,
+  utcDay,
+} from "./active-users.js";
 
 const now = new Date("2026-12-09T15:00:00.000Z");
 const row = (userId: string, day: string): ActivityDay => ({ userId, day });
@@ -46,5 +52,34 @@ describe("active user stats", () => {
     expect(report).toContain("Last 30 days (MAU):   9");
     expect(report).toContain("2026-11-26 → 2026-12-02       4  (new)");
     expect(report).toContain("2026-12-03 → 2026-12-09       6  (+50%)");
+  });
+  it("counts high-score reactions weekly, including ignored events in the denominator", () => {
+    const qualityRow = (
+      userId: string,
+      eventId: number,
+      scoredAt: string,
+      status: ScoreQualityRow["status"],
+    ): ScoreQualityRow => ({ userId, eventId, score: 8, scoredAt, status });
+    const quality = scoreQualityStats(
+      [
+        qualityRow("a", 1, "2026-12-03T10:00:00.000Z", "saved"),
+        qualityRow("b", 2, "2026-12-04T10:00:00.000Z", "going"),
+        qualityRow("c", 3, "2026-12-05T10:00:00.000Z", "dismissed"),
+        qualityRow("d", 4, "2026-12-06T10:00:00.000Z", null),
+        qualityRow("e", 5, "2026-11-28T10:00:00.000Z", "hidden"),
+      ],
+      now,
+      2,
+    );
+    expect(quality.weekly).toEqual([
+      { from: "2026-11-26", to: "2026-12-02", active: 0, shown: 1, positiveShare: 0, dismissedShare: 100 },
+      { from: "2026-12-03", to: "2026-12-09", active: 0, shown: 4, positiveShare: 50, dismissedShare: 25 },
+    ]);
+    const report = formatStats(
+      { today: "2026-12-09", dau: 0, wau: 0, mau: 0, weekly: [] },
+      quality,
+    );
+    expect(report).toContain("haiku score >= 8");
+    expect(report).toContain("4 shown   50% saved/going   25% dismissed");
   });
 });

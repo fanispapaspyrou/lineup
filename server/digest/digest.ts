@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { formatDay, formatEventDates, formatPlace } from "../../src/lib/format.js";
-import { cityById } from "../../src/shared/cities.js";
+import { homeById } from "../../src/shared/cities.js";
 import type { Profile } from "../../src/shared/profile.js";
 import { isClosingSoon } from "../scoring/match.js";
 import { candidatesFor } from "../scoring/score-user.js";
@@ -179,7 +179,7 @@ export function savedDeadlineReminders(
 
 /** Monday in the user's own city (UTC for "Other / anywhere"), so the email lands that morning. */
 function isMondayFor(profile: Profile, now: Date): boolean {
-  const timeZone = (profile.cityId === null ? undefined : cityById(profile.cityId))?.timezone;
+  const timeZone = (profile.cityId === null ? undefined : homeById(profile.cityId))?.timezone;
   const weekday = new Intl.DateTimeFormat("en-US", {
     timeZone: timeZone ?? "UTC",
     weekday: "short",

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cityById } from "../../src/shared/cities.js";
+import { cityById, homeById } from "../../src/shared/cities.js";
 import { OPPORTUNITY_TYPES, type Profile, type ProfileInput } from "../../src/shared/profile.js";
 import { parseEligibility } from "../pipeline/eligibility.js";
 import { hasOnlyPastYear } from "../pipeline/filter.js";
@@ -22,7 +22,7 @@ export const MAX_HEURISTIC_SCORE = 7;
  * Bump when the scoring method changes (prompt, card, model settings): every user's scores become
  * stale and are re-scored on their next feed visit or cron run. Changes the replay fixture keys.
  */
-export const SCORING_VERSION = 6;
+export const SCORING_VERSION = 7;
 
 /** The fields scoring reads; editing anything else (name, social link) keeps scores fresh. */
 export function profileHash(
@@ -60,13 +60,23 @@ type TierEvent = Pick<
  */
 export function tierFor(event: TierEvent, cityId: string | null): LocationTier {
   if (event.isOnline) return "online";
-  const city = cityId === null ? undefined : cityById(cityId);
-  if (city === undefined) return "abroad";
-  if (event.scoutedCityId === city.id) return "local";
-  const locationText = [event.locationText, event.city, event.country]
-    .filter((part): part is string => part !== null && part !== "")
+  const home = cityId === null ? undefined : homeById(cityId);
+  if (home === undefined) return "abroad";
+  // A hidden address still has a country when a city source found it ("Venue" + scouted in Athens).
+  // Use that scouting evidence only when extraction found no explicit place, so an Athens listing for
+  // "Athens, Georgia" or Berlin can't be pulled back into Greece by its source city.
+  const scouted = event.scoutedCityId === null ? undefined : cityById(event.scoutedCityId);
+  const explicitPlace =
+    (event.city !== null && event.city !== "") || (event.country !== null && event.country !== "");
+  const locationText = [
+    event.locationText,
+    event.city,
+    event.country,
+    ...(explicitPlace ? [] : [scouted?.name, scouted?.country]),
+  ]
+    .filter((part): part is string => part !== undefined && part !== null && part !== "")
     .join(", ");
-  return locationTier({ isOnline: false, locationText }, city).tier;
+  return locationTier({ isOnline: false, locationText }, home).tier;
 }
 
 /**
@@ -193,24 +203,9 @@ export function interestMatches(
 }
 
 /**
- * Opportunity types the scoring rubric treats as top payoff (funded internship, fellowship,
- * scholarship, summer school, Erasmus+). Without this boost they rank by location alone, so a
- * big-name internship abroad fell behind dozens of ordinary hackathons abroad and never made the
- * top candidates that get AI-scored on a visit.
- */
-const HIGH_PAYOFF_TYPES: ReadonlySet<string> = new Set([
-  "internship",
-  "fellowship",
-  "scholarship",
-  "summer_school",
-  "erasmus",
-]);
-const HIGH_PAYOFF_BONUS = 3;
-
-/**
- * Free 0–7 score from interest overlap, location tier, opportunity type and how soon the event is.
- * Picks which candidates get AI-scored first, and is the "Quick match" when the LLM is down or over
- * budget.
+ * Free 0–7 score from interest overlap, location tier, the event-level payoff rating and how soon
+ * the event is. Picks which candidates get AI-scored first, and is the "Quick match" when the LLM
+ * is down or over budget.
  */
 export function heuristicScore(
   event: PublicEvent,
@@ -224,7 +219,9 @@ export function heuristicScore(
   if (tier === "local") score += 2;
   else if (tier === "online" || tier === "country") score += 1;
   else if (event.travelSupport !== null || profile.formats?.includes("travel") === true) score += 1;
-  if (HIGH_PAYOFF_TYPES.has(event.type)) score += HIGH_PAYOFF_BONUS;
+  // Top-payoff programmes get one extra pre-ranker point so a rare internship or fellowship abroad
+  // still beats an ordinary but on-topic weekend hackathon abroad into the paid-scoring shortlist.
+  if (event.payoff !== null) score += event.payoff + (event.payoff === 3 ? 1 : 0);
   if (event.startsAt !== null && Date.parse(event.startsAt) - now.getTime() < 30 * DAY_MS)
     score += 1;
   return Math.max(0, Math.min(MAX_HEURISTIC_SCORE, score));

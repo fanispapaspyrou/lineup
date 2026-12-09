@@ -321,8 +321,7 @@ async function scoreCandidates(
         cards.map((card) => [
           card.id,
           {
-            tier: card.tier,
-            travel_support: card.travel_support,
+            ...card,
             hasHomeCity,
             willingToTravel,
           },

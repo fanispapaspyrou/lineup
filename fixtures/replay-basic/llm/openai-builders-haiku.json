@@ -96,7 +96,10 @@
       "confidence": "medium"
     },
     "summary": "An online AI hackathon for builders creating apps with large language models.",
-    "tags": ["ai", "machine learning"],
+    "tags": [
+      "ai",
+      "machine learning"
+    ],
     "participation": {
       "value": null,
       "evidence": null,
@@ -120,6 +123,16 @@
     "perks": {
       "value": null,
       "evidence": null,
+      "confidence": "high"
+    },
+    "payoff": {
+      "value": 2,
+      "evidence": "Prizes: $5,000 in cash.",
+      "confidence": "high"
+    },
+    "hands_on": {
+      "value": 2,
+      "evidence": "build AI agents from anywhere",
       "confidence": "high"
     }
   }

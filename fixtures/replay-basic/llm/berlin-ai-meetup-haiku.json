@@ -96,7 +96,9 @@
       "confidence": "medium"
     },
     "summary": "An evening AI meetup in Berlin with talks and demos from local builders.",
-    "tags": ["ai"],
+    "tags": [
+      "ai"
+    ],
     "participation": {
       "value": null,
       "evidence": null,
@@ -120,6 +122,16 @@
     "perks": {
       "value": null,
       "evidence": null,
+      "confidence": "high"
+    },
+    "payoff": {
+      "value": 1,
+      "evidence": "A two-day community hack night",
+      "confidence": "high"
+    },
+    "hands_on": {
+      "value": 2,
+      "evidence": "A two-day community hack night",
       "confidence": "high"
     }
   }

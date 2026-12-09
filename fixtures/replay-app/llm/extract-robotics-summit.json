@@ -96,7 +96,10 @@
       "confidence": "high"
     },
     "summary": "A one-day summit in Athens on autonomous robots and embodied AI, with research talks, live robot demos and a student poster session.",
-    "tags": ["robotics", "ai"],
+    "tags": [
+      "robotics",
+      "ai"
+    ],
     "participation": {
       "value": null,
       "evidence": null,
@@ -120,6 +123,16 @@
     "perks": {
       "value": null,
       "evidence": null,
+      "confidence": "high"
+    },
+    "payoff": {
+      "value": 1,
+      "evidence": "talks from research labs, live robot demos and a student poster session",
+      "confidence": "high"
+    },
+    "hands_on": {
+      "value": 1,
+      "evidence": "talks from research labs, live robot demos and a student poster session",
       "confidence": "high"
     }
   }

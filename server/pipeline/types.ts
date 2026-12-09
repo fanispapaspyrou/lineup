@@ -89,6 +89,10 @@ export interface EventDetails {
   expectedSize: number | null;
   /** What taking part gets you beyond prizes (interviews, accelerator, investor access, mentoring). */
   perks: string | null;
+  /** Event-level payoff rating (0–3), judged once at extraction; null until re-extracted. */
+  payoff: number | null;
+  /** Event-level hands-on rating (0–2), judged once at extraction; null until re-extracted. */
+  handsOn: number | null;
   /** Verified age bounds parsed from eligibility, used for free pre-filtering before LLM scoring. */
   minAge: number | null;
   maxAge: number | null;
@@ -116,6 +120,8 @@ export const NO_DETAILS: EventDetails = {
   selectivity: null,
   expectedSize: null,
   perks: null,
+  payoff: null,
+  handsOn: null,
   minAge: null,
   maxAge: null,
   audience: [],

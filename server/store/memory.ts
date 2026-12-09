@@ -23,6 +23,7 @@ import {
   type LlmReservationLimits,
   type PublicEvent,
   type RunStats,
+  type ScoreQualityRow,
   type SourceHealth,
   type Store,
   type UserEventStatus,
@@ -587,6 +588,31 @@ export class MemoryStore implements Store {
       if (day >= sinceDay) rows.push({ userId, day });
     }
     rows.sort((a, b) => a.day.localeCompare(b.day) || a.userId.localeCompare(b.userId));
+    return Promise.resolve(rows);
+  }
+
+  scoreQualitySince(since: Date): Promise<ScoreQualityRow[]> {
+    const sinceIso = since.toISOString();
+    const first = new Map<string, UserScore>();
+    for (const [userId, scores] of this.scores) {
+      for (const score of scores.values()) {
+        if (score.model !== "haiku" || score.score < 8 || score.scoredAt < sinceIso) continue;
+        const key = `${userId}|${String(score.eventId)}`;
+        const previous = first.get(key);
+        if (previous === undefined || score.scoredAt < previous.scoredAt) first.set(key, score);
+      }
+    }
+    const rows = [...first.entries()].map(([key, score]) => {
+      const [userId = ""] = key.split("|");
+      return {
+        userId,
+        eventId: score.eventId,
+        score: score.score,
+        scoredAt: score.scoredAt,
+        status: this.statuses.get(userId)?.get(score.eventId) ?? null,
+      };
+    });
+    rows.sort((a, b) => a.scoredAt.localeCompare(b.scoredAt) || a.userId.localeCompare(b.userId));
     return Promise.resolve(rows);
   }
 

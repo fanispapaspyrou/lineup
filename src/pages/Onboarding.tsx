@@ -6,7 +6,7 @@ import { Button, Chip, ErrorText, FieldLabel, inputClass, Masthead } from "../co
 import { api, ApiFailure } from "../lib/api.ts";
 import { useSession } from "../lib/session-context.ts";
 import type { MeResponse } from "../shared/api.ts";
-import { CITIES, cityById } from "../shared/cities.ts";
+import { HOME_PLACES, homeById } from "../shared/cities.ts";
 import {
   INTEREST_SUGGESTIONS,
   OPPORTUNITY_TYPES,
@@ -147,7 +147,7 @@ export function Onboarding() {
                 displayName: profile.displayName,
                 age: profile.age === null ? "" : String(profile.age),
                 cityId:
-                  profile.cityId !== null && cityById(profile.cityId) !== undefined
+                  profile.cityId !== null && homeById(profile.cityId) !== undefined
                     ? profile.cityId
                     : "",
                 stage: profile.stage,
@@ -333,7 +333,7 @@ export function Onboarding() {
               }}
               className={`${inputClass} appearance-none pr-12`}
             >
-              {CITIES.map((city) => (
+              {HOME_PLACES.map((city) => (
                 <option key={city.id} value={city.id}>
                   {city.name}
                 </option>

@@ -19,7 +19,10 @@
       "accessType": "open",
       "registerUrl": "https://example.test/events/online-ai-hackathon/register",
       "prizes": "$25,000 in prizes",
-      "tags": ["ai", "machine learning"],
+      "tags": [
+        "ai",
+        "machine learning"
+      ],
       "unverifiedFields": []
     },
     "details": {
@@ -31,7 +34,9 @@
       "cost": "Free",
       "travelSupport": null,
       "eligibility": "Anyone 18+",
-      "summary": "A 48-hour online hackathon for building AI agents and LLM apps, open to builders worldwide."
+      "summary": "A 48-hour online hackathon for building AI agents and LLM apps, open to builders worldwide.",
+      "payoff": 2,
+      "handsOn": 2
     }
   },
   {
@@ -54,7 +59,11 @@
       "accessType": "application",
       "registerUrl": "https://example.test/events/athens-robotics-competition/apply",
       "prizes": "€10,000 and lab internships",
-      "tags": ["robotics", "hardware", "ai"],
+      "tags": [
+        "robotics",
+        "hardware",
+        "ai"
+      ],
       "unverifiedFields": []
     },
     "details": {
@@ -66,7 +75,9 @@
       "cost": "Free",
       "travelSupport": null,
       "eligibility": "University students and recent graduates",
-      "summary": "A selective two-day competition in Athens where student teams build and race autonomous robots."
+      "summary": "A selective two-day competition in Athens where student teams build and race autonomous robots.",
+      "payoff": 2,
+      "handsOn": 2
     }
   },
   {
@@ -89,7 +100,9 @@
       "accessType": "open",
       "registerUrl": "https://example.test/events/athens-ai-meetup",
       "prizes": null,
-      "tags": ["ai"],
+      "tags": [
+        "ai"
+      ],
       "unverifiedFields": []
     },
     "details": {
@@ -101,7 +114,9 @@
       "cost": "Free",
       "travelSupport": null,
       "eligibility": null,
-      "summary": "An evening meetup with three short talks on running AI agents in production, followed by networking."
+      "summary": "An evening meetup with three short talks on running AI agents in production, followed by networking.",
+      "payoff": 1,
+      "handsOn": 1
     }
   },
   {
@@ -124,7 +139,11 @@
       "accessType": "open",
       "registerUrl": "https://example.test/events/berlin-dev-conference/tickets",
       "prizes": null,
-      "tags": ["ai", "cloud", "devtools"],
+      "tags": [
+        "ai",
+        "cloud",
+        "devtools"
+      ],
       "unverifiedFields": []
     },
     "details": {
@@ -136,7 +155,9 @@
       "cost": "€499",
       "travelSupport": null,
       "eligibility": null,
-      "summary": "A two-day conference on AI tooling, cloud and developer experience, with talks and workshops."
+      "summary": "A two-day conference on AI tooling, cloud and developer experience, with talks and workshops.",
+      "payoff": 1,
+      "handsOn": 1
     }
   },
   {
@@ -159,7 +180,10 @@
       "accessType": "open",
       "registerUrl": "https://example.test/events/online-design-meetup",
       "prizes": null,
-      "tags": ["design", "product"],
+      "tags": [
+        "design",
+        "product"
+      ],
       "unverifiedFields": []
     },
     "details": {
@@ -171,7 +195,9 @@
       "cost": "Free",
       "travelSupport": null,
       "eligibility": null,
-      "summary": "An online meetup where product designers share how they build and maintain design systems."
+      "summary": "An online meetup where product designers share how they build and maintain design systems.",
+      "payoff": 1,
+      "handsOn": 0
     }
   },
   {
@@ -194,7 +220,9 @@
       "accessType": "open",
       "registerUrl": null,
       "prizes": null,
-      "tags": ["ai"],
+      "tags": [
+        "ai"
+      ],
       "unverifiedFields": []
     },
     "details": {
@@ -206,7 +234,9 @@
       "cost": "Free",
       "travelSupport": null,
       "eligibility": null,
-      "summary": "A hands-on workshop on building with large language models."
+      "summary": "A hands-on workshop on building with large language models.",
+      "payoff": 2,
+      "handsOn": 2
     }
   }
 ]

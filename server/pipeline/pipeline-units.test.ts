@@ -118,7 +118,7 @@ describe("matchCity", () => {
     ["Marousi, Athens, Greece", "athens"],
     ["Berlin, Germany", null], // Athens-only right now
     ["Athens, GA", null], // a city name alone is ambiguous
-    ["Thessaloniki, Greece", null],
+    ["Thessaloniki, Greece", "thessaloniki"],
   ] as const)("%s → %s", (locationText, id) => {
     expect(matchCity({ isOnline: false, locationText })?.id ?? null).toBe(id);
   });
@@ -130,6 +130,19 @@ describe("matchCity", () => {
         matchCity({ isOnline: false, locationText: `${each.name}, ${each.country}` })?.id,
       ).toBe(each.id);
     }
+  });
+
+  it.each([
+    ["Θεσσαλονίκη, Ελλάδα", "thessaloniki"],
+    ["Πάτρα, Ελλάδα", "patras"],
+    ["Ηράκλειο, Ελλάδα", "heraklion"],
+    ["Ιωάννινα, Ελλάδα", "ioannina"],
+    ["Λάρισα, Ελλάδα", "larissa"],
+    ["Βόλος, Ελλάδα", "volos"],
+    ["Larissa, Texas, United States", null],
+    ["Patras", null],
+  ] as const)("Greek spelling or ambiguity: %s → %s", (locationText, id) => {
+    expect(matchCity({ isOnline: false, locationText })?.id ?? null).toBe(id);
   });
 });
 
