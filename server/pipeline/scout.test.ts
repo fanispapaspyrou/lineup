@@ -279,6 +279,16 @@ describe("pickForReextraction", () => {
     ]);
     expect(await pickForReextraction(store, new Date(), 2)).toEqual([4, 2]);
   });
+
+  it("then re-reads the longest-ago extractions first, not the soonest events", async () => {
+    const ready = [
+      { id: 1, origin: "scout", startsAt: "2026-12-20T00:00:00.000Z", ratedAt: "2026-12-09T22:30:00.000Z" },
+      { id: 2, origin: "scout", startsAt: "2027-03-01T00:00:00.000Z", ratedAt: "2026-12-09T19:00:00.000Z" },
+      { id: 3, origin: "scout", startsAt: "2027-01-01T00:00:00.000Z", ratedAt: "2026-12-09T23:10:00.000Z" },
+    ];
+    const store = { readyEvents: () => Promise.resolve(ready) } as unknown as PipelineDeps["store"];
+    expect(await pickForReextraction(store, new Date(), 10)).toEqual([2, 1, 3]);
+  });
 });
 
 describe("runLimits", () => {
