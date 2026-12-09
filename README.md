@@ -2,9 +2,9 @@
 
 # lineup.
 
-**Never miss the opportunities that matter.**
+**Never miss the tech opportunities that matter.**
 
-Hackathons, conferences, fellowships and meetups, scouted every morning and scored 0–10 for you, with the reason why.
+Hackathons, fellowships, conferences and meetups in tech, scouted every morning and scored 0–10 for you, with the reason why. Built for students and builders in tech: AI, software, startups, design, data, hardware and research.
 
 [**Open Lineup → www.meetlineup.app**](https://www.meetlineup.app)
 
@@ -27,7 +27,7 @@ Hackathons, conferences, fellowships and meetups, scouted every morning and scor
 
 Lineup is an installable web app for students, builders, founders and engineers who want a few strong events, not a firehose.
 
-- **Scout once, for everyone.** Every morning a scheduled job pulls opportunities from curated sources (Devpost, MLH, HackTrack, Luma, RSS/iCal feeds and local pages). It filters them by rules, then has Claude extract verified facts once per event page, with evidence quotes.
+- **Scout once, for everyone.** Every morning a scheduled job pulls tech opportunities from curated sources (Devpost, MLH, HackTrack, Luma, RSS/iCal feeds and local pages). It filters them by rules, then has Claude extract verified facts once per event page, with evidence quotes.
 - **Score per person.** Each event gets a 0–10 score for _you_, built from four rubric parts: topic fit, payoff, hands-on, and getting there. A one-line "Why it fits you" explains the number. Anything the page doesn't confirm is marked unverified, never guessed.
 - **Act on it.** Save / Going / Dismiss, add to Google Calendar or `.ics`, paste any event link to add it, and get a digest email of new 8+ matches.
 
