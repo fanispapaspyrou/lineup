@@ -41,7 +41,7 @@ export const DEFAULT_GLOBAL_SOURCES: readonly GlobalSourceSummary[] = [
   { name: "Devpost Hackathons", kind: "devpost", cadence: "daily" },
   { name: "Major League Hacking (MLH)", kind: "mlh", cadence: "daily" },
   { name: "HackTrack Europe", kind: "hacktrack", cadence: "daily" },
-  { name: "Luma Athens Events", kind: "luma-nearby", cadence: "daily" },
+  { name: "Luma Local Events", kind: "luma-nearby", cadence: "daily" },
   { name: "AUEB Events (Athens)", kind: "page", cadence: "daily", cityId: "athens" },
   { name: "Opportunity Desk", kind: "rss", cadence: "weekly" },
   { name: "International SWE Internships", kind: "github-list", cadence: "weekly" },
@@ -54,8 +54,15 @@ export const DEFAULT_GLOBAL_SOURCES: readonly GlobalSourceSummary[] = [
   { name: "European Tech Internships", kind: "github-list", cadence: "weekly" },
   { name: "ELLIS AI Events", kind: "page", cadence: "weekly" },
   { name: "SALTO-YOUTH Digital Trainings (Erasmus+)", kind: "page", cadence: "weekly" },
+  { name: "CERN Summer Student Programmes", kind: "page", cadence: "weekly" },
   {
     name: "NTUA Career Office — Seminars & Schools (Athens)",
+    kind: "rss",
+    cadence: "weekly",
+    cityId: "athens",
+  },
+  {
+    name: "NTUA Career Office — Entrepreneurship (Athens)",
     kind: "rss",
     cadence: "weekly",
     cityId: "athens",
@@ -69,6 +76,36 @@ export const DEFAULT_GLOBAL_SOURCES: readonly GlobalSourceSummary[] = [
   { name: "Athens Kubernetes Meetup", kind: "ics", cadence: "weekly", cityId: "athens" },
   { name: "Global AI Athens", kind: "ics", cadence: "weekly", cityId: "athens" },
   { name: "AWS User Group Athens", kind: "ics", cadence: "weekly", cityId: "athens" },
+  { name: "Angular Athens Meetup", kind: "ics", cadence: "weekly", cityId: "athens" },
+  {
+    name: "AUTh ECE Events (Thessaloniki)",
+    kind: "rss",
+    cadence: "weekly",
+    cityId: "thessaloniki",
+  },
+  { name: "Thessaloniki DevOps Meetup", kind: "ics", cadence: "weekly", cityId: "thessaloniki" },
+  {
+    name: "PyThess — Python Thessaloniki",
+    kind: "ics",
+    cadence: "weekly",
+    cityId: "thessaloniki",
+  },
+  { name: "UPatras CEID Events (Patras)", kind: "rss", cadence: "weekly", cityId: "patras" },
+  {
+    name: "DevStaff — Crete Developers (Heraklion)",
+    kind: "ics",
+    cadence: "weekly",
+    cityId: "heraklion",
+  },
+  { name: "Larissa Developers Meetup", kind: "ics", cadence: "weekly", cityId: "larissa" },
+  {
+    name: "UTH Digital Systems Events (Larissa)",
+    kind: "rss",
+    cadence: "weekly",
+    cityId: "larissa",
+  },
+  { name: "Ioannina Technology Meetup", kind: "ics", cadence: "weekly", cityId: "ioannina" },
+  { name: "Hack The Box Meetup: Volos", kind: "ics", cadence: "weekly", cityId: "volos" },
 ];
 
 async function loadGlobalSources(): Promise<readonly GlobalSourceSummary[]> {

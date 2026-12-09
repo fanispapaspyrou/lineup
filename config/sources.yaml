@@ -49,12 +49,16 @@ keywords:
     - computer science
     - digital
     - ELLIS
+    - CEID
     - code
     - coding
     - open source
     - Python
+    - PyThess
     - JavaScript
     - React
+    - Angular
+    - DevStaff
     - DevOps
     - Kubernetes
     - K8s
@@ -219,11 +223,24 @@ sources:
     type: erasmus
     topicFilter: true
     cadence: weekly
+  - kind: page
+    name: CERN Summer Student Programmes
+    url: https://careers.cern/summer
+    linkPattern: ^https://careers\.cern/jobs/[^/?#]+/?$
+    type: internship
+    cadence: weekly
   # Athens universities and tech communities (city-scoped to Athens, weekly).
   - kind: rss
     name: NTUA Career Office — Seminars & Schools (Athens)
     url: https://career-net.ntua.gr/category/seminars/feed/
     type: workshop
+    city: athens
+    topicFilter: true
+    cadence: weekly
+  - kind: rss
+    name: NTUA Career Office — Entrepreneurship (Athens)
+    url: https://career-net.ntua.gr/category/business/feed/
+    type: competition
     city: athens
     topicFilter: true
     cadence: weekly
@@ -251,4 +268,68 @@ sources:
     url: https://www.meetup.com/aws-user-group-athens/events/ical/
     type: meetup
     city: athens
+    cadence: weekly
+  - kind: ics
+    name: Angular Athens Meetup
+    url: https://www.meetup.com/angular-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: weekly
+  # Other Greek cities (gated on activeCities: run only when ≥ 1 onboarded user lives there).
+  - kind: rss
+    name: AUTh ECE Events (Thessaloniki)
+    url: https://ece.auth.gr/category/nea/ekdiloseis/feed/
+    type: conference
+    city: thessaloniki
+    topicFilter: true
+    cadence: weekly
+  - kind: ics
+    name: Thessaloniki DevOps Meetup
+    url: https://www.meetup.com/thessaloniki-devops-meetup/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: ics
+    name: PyThess — Python Thessaloniki
+    url: https://www.meetup.com/pythess/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: rss
+    name: UPatras CEID Events (Patras)
+    url: https://www.ceid.upatras.gr/category/ekdiloseis/feed/
+    type: conference
+    city: patras
+    topicFilter: true
+    cadence: weekly
+  - kind: ics
+    name: DevStaff — Crete Developers (Heraklion)
+    url: https://www.meetup.com/devstaff/events/ical/
+    type: meetup
+    city: heraklion
+    cadence: weekly
+  - kind: ics
+    name: Larissa Developers Meetup
+    url: https://www.meetup.com/larissa-developers-meetup/events/ical/
+    type: meetup
+    city: larissa
+    cadence: weekly
+  - kind: rss
+    name: UTH Digital Systems Events (Larissa)
+    url: https://ds.uth.gr/category/%ce%b1%ce%bd%ce%b1%ce%ba%ce%bf%ce%b9%ce%bd%cf%8e%cf%83%ce%b5%ce%b9%cf%82/%ce%b5%ce%ba%ce%b4%ce%b7%ce%bb%cf%8e%cf%83%ce%b5%ce%b9%cf%82-%ce%b4%cf%81%ce%b1%cf%83%cf%84%ce%b7%cf%81%ce%b9%cf%8c%cf%84%ce%b7%cf%84%ce%b5%cf%82/feed/
+    type: conference
+    city: larissa
+    topicFilter: true
+    cadence: weekly
+  - kind: ics
+    name: Ioannina Technology Meetup
+    url: https://www.meetup.com/ioannina-technology-meetup-group/events/ical/
+    type: meetup
+    city: ioannina
+    cadence: weekly
+  - kind: ics
+    name: "Hack The Box Meetup: Volos"
+    url: https://www.meetup.com/hack-the-box-meetup-volos-gr/events/ical/
+    type: meetup
+    city: volos
     cadence: weekly

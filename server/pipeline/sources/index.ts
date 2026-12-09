@@ -68,8 +68,11 @@ export function buildSources(
   const cities = activeCities.some((city) => city.id === home.id)
     ? activeCities
     : [home, ...activeCities];
+  const activeCityIds = new Set(cities.map((city) => city.id));
   return config.sources.flatMap((source: SourceConfig): Source[] => {
     const zone = "city" in source && source.city !== undefined ? cityById(source.city) : undefined;
+    // Only scout city-scoped sources for active cities (cities with ≥ 1 user, plus Athens always).
+    if (zone !== undefined && !activeCityIds.has(zone.id)) return [];
     const topicFilter = "topicFilter" in source && source.topicFilter === true;
     const scoped = (inner: Source): Source =>
       withCadence(

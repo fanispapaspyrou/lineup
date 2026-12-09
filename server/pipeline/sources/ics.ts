@@ -98,6 +98,42 @@ export function icsText(event: IcsEvent, name: string): string | null {
   return text.trim() === "" ? null : text;
 }
 
+/** Calendar-level display name (`X-WR-CALNAME` or `NAME` on `VCALENDAR`), if any. */
+export function icsCalendarName(text: string): string | null {
+  if (!/^\s*BEGIN:VCALENDAR/i.test(text)) return null;
+  const lines = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n[ \t]/g, "")
+    .split("\n");
+  let depth = 0;
+  let fallback: string | null = null;
+  for (const line of lines) {
+    const property = parseLine(line);
+    if (property === null) continue;
+    const upper = property.value.trim().toUpperCase();
+    if (property.name === "BEGIN") {
+      if (upper !== "VCALENDAR") depth++;
+      continue;
+    }
+    if (property.name === "END") {
+      if (depth > 0) depth--;
+      continue;
+    }
+    if (depth > 0) continue;
+    if (property.name === "X-WR-CALNAME" || property.name === "NAME") {
+      const value = cleanText(
+        property.value.replace(/\\([\\;,nN])/g, (_, char: string) =>
+          char === "n" || char === "N" ? "\n" : char,
+        ),
+      );
+      if (value === "") continue;
+      if (property.name === "X-WR-CALNAME") return value;
+      fallback ??= value;
+    }
+  }
+  return fallback;
+}
+
 /** The ORGANIZER's display name (CN), if any. */
 export function icsOrganiser(event: IcsEvent): string | null {
   const name = event.get("ORGANIZER")?.[0]?.params["CN"];
@@ -202,9 +238,9 @@ export class IcsSource implements Source {
   }
 
   async fetch(): Promise<SourceResult> {
-    const events = parseIcs(await fetchFeed(this.http, this.config.url)).filter(
-      (event) => !isCancelled(event),
-    );
+    const raw = await fetchFeed(this.http, this.config.url);
+    const calendarName = icsCalendarName(raw);
+    const events = parseIcs(raw).filter((event) => !isCancelled(event));
     const items: SourceItem[] = [];
     const warnings: string[] = [];
     let unreadable = 0;
@@ -230,7 +266,7 @@ export class IcsSource implements Source {
         sourceId: event.get("UID")?.[0]?.value.trim() || url,
         url,
         title,
-        organiser: icsOrganiser(event),
+        organiser: icsOrganiser(event) ?? calendarName,
         type: guessType(title) ?? this.config.type ?? "other",
         startDate: start,
         endDate: end,
