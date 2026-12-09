@@ -111,11 +111,16 @@ export interface UserScore {
   score: number;
   /** "Why it fits you"; null for heuristic scores ("Quick match"). */
   reason: string | null;
-  /** The five 0–2 rubric parts; null for heuristic scores or legacy rows. */
+  /** The four rubric parts and eligibility; null for heuristic scores or legacy rows. */
   parts?: ScoreParts | null;
   model: ScoreModel;
   /** The profile hash the score was made for; another hash means stale. */
   profileHash: string;
+  /**
+   * Hash of the event's card when it was scored (eventHash in scoring/match.ts): another hash
+   * means the event's facts changed since. Null for rows scored before it was recorded.
+   */
+  eventHash?: string | null;
   scoredAt: string;
 }
 

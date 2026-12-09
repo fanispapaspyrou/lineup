@@ -14,6 +14,8 @@ import type { PublicEvent, Store, UserEventStatus, UserScore } from "../store/st
 import { heuristicScore, inWindow, isCandidate, tierFor } from "./match.js";
 import {
   eventCard,
+  eventHash,
+  isFreshScore,
   SCORING_SYSTEM,
   scoreOutputSchema,
   scoringPrompt,
@@ -24,9 +26,9 @@ import {
   type ValidScore,
 } from "./prompt.js";
 
-/** Medium batches: fast, cheap (< $0.01 per 100 events) and small enough for focused rubric scoring. */
+/** Medium batches: fast, cheap (< $0.02 per 100 events) and small enough for focused rubric scoring. */
 export const BATCH_SIZE = 20;
-/** POST /score scores the top 50 unscored candidates in 3 batches of 20. */
+/** POST /score scores the top 50 unscored or stale candidates in 3 batches (20, 20, 10). */
 export const TOP_CANDIDATES = 50;
 /** 500 interactive event scores/day per user (25 calls × 20); cron runs are counted separately. */
 export const DAILY_SCORE_CALLS = 25;
@@ -183,15 +185,19 @@ async function scoreUserOnce(
     store.linkEventIdsFor(userId),
     store.sourceEventIdsFor(userId),
   ]);
-  const fresh = new Set(
+  const mine = new Map(
     existing
-      .filter((score) => score.model === "haiku" && score.profileHash === profile.profileHash)
-      .map((score) => score.eventId),
+      .filter((score) => score.profileHash === profile.profileHash)
+      .map((score) => [score.eventId, score]),
   );
   // Only the top `limit`: a weak event the LLM keeps dropping must not pull in deeper ones.
+  // Stale scores (the event's facts changed since) are scored again.
   const todo = candidatesFor(profile, events, statuses, now, links, sourceLinks)
     .slice(0, limit)
-    .filter((candidate) => !fresh.has(candidate.event.id));
+    .filter(
+      (candidate) =>
+        !isFreshScore(mine.get(candidate.event.id), profile.profileHash, candidate.event),
+    );
   if (todo.length === 0) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };
   return scoreCandidates(deps, userId, profile, todo, {
     taste: tasteFrom(events, statuses),
@@ -213,10 +219,7 @@ export async function scoreLinkEvent(
   if (profile === null) return { status: "not_onboarded", llmScored: 0, heuristic: 0, notes: [] };
   const existing = await deps.store.scoresFor(userId);
   const fresh = existing.some(
-    (score) =>
-      score.eventId === event.id &&
-      score.model === "haiku" &&
-      score.profileHash === profile.profileHash,
+    (score) => score.eventId === event.id && isFreshScore(score, profile.profileHash, event),
   );
   if (fresh) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };
   const tier = tierFor(event, profile.cityId);
@@ -296,10 +299,16 @@ async function scoreCandidates(
       });
       usage = response.usage;
       const hasHomeCity = profile.cityId !== null;
+      const willingToTravel = profile.formats.includes("travel");
       const cardsById = new Map(
         cards.map((card) => [
           card.id,
-          { tier: card.tier, travel_support: card.travel_support, hasHomeCity },
+          {
+            tier: card.tier,
+            travel_support: card.travel_support,
+            hasHomeCity,
+            willingToTravel,
+          },
         ]),
       );
       valid = validateScores(response.text, new Set(ids), cardsById);
@@ -366,6 +375,7 @@ async function scoreCandidates(
           parts: null,
           model: "heuristic",
           profileHash: profile.profileHash,
+          eventHash: eventHash(candidate.event),
           scoredAt,
         }
       : {
@@ -375,18 +385,26 @@ async function scoreCandidates(
           parts: llm.parts,
           model: "haiku",
           profileHash: profile.profileHash,
+          eventHash: eventHash(candidate.event),
           scoredAt,
         };
   });
-  // Another instance may have LLM-scored some of these meanwhile: never downgrade those to heuristic.
-  const freshNow = new Set(
+  // Never downgrade an LLM score to heuristic (another instance may have scored it meanwhile, or
+  // this was a stale score the LLM didn't redo). A stale one keeps its score and reason but takes
+  // this attempt's time, so the feed waits QUICK_MATCH_RETRY_MS before asking again.
+  const llmNow = new Map(
     (await store.scoresFor(userId))
       .filter((score) => score.model === "haiku" && score.profileHash === profile.profileHash)
-      .map((score) => score.eventId),
+      .map((score) => [score.eventId, score]),
   );
   await store.saveScores(
     userId,
-    rows.filter((row) => row.model === "haiku" || !freshNow.has(row.eventId)),
+    rows.flatMap((row) => {
+      if (row.model === "haiku") return [row];
+      const kept = llmNow.get(row.eventId);
+      if (kept === undefined) return [row];
+      return kept.eventHash === row.eventHash ? [] : [{ ...kept, scoredAt }];
+    }),
   );
   const capped = notes.includes("daily scoring cap reached");
   if (notes.length > 0) console.warn(`scoring ${userId}: ${notes.join("; ")}`);
