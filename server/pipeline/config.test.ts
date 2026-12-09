@@ -27,6 +27,19 @@ describe("parseScoutConfig", () => {
     });
     expect(config.keywords.include).toContain("robotics");
     expect(config.dateWindowDays).toBe(180);
+    // The broad all-field feeds read only posts that name a tech topic.
+    expect(
+      config.sources.filter((s) => "topicFilter" in s && s.topicFilter).map((s) => s.kind),
+    ).toEqual(["rss", "rss"]);
+    expect(config.keywords.topics).toContain("software");
+    expect(config.keywords.topics).not.toContain("fellowship");
+  });
+
+  it("refuses a topic-filtered feed without topics (it would drop every post)", () => {
+    const feed = `sources:\n  - {kind: rss, name: Broad, url: "https://example.org/feed", topicFilter: true}\n`;
+    expect(() => parseScoutConfig(base + feed)).toThrow(/topicFilter.*topics is empty/);
+    const withTopics = `eventTypes: [hackathon]\nkeywords: {include: [AI], topics: [software]}\n`;
+    expect(parseScoutConfig(withTopics + feed).keywords.topics).toEqual(["software"]);
   });
 
   it("fills limit defaults when the block is missing", () => {
@@ -100,5 +113,18 @@ describe("parseScoutConfig", () => {
         `${base}sources: [{kind: rss, url: "https://a.org/f", name: A, city: atlantis}]\n`,
       ),
     ).toThrow(/unknown city id/);
+  });
+});
+
+describe("buildSources", () => {
+  it("carries the topic filter and cadence onto the built adapters", async () => {
+    const { buildSources } = await import("./sources/index.js");
+    const config = parseScoutConfig(await readFile("config/sources.yaml", "utf8"));
+    const offline = (): Promise<never> => Promise.reject(new Error("offline"));
+    const http = { getJson: offline, getText: offline };
+    const built = buildSources(config, http, () => new Date(), [], null);
+    const broad = built.filter((source) => source.topicFilter === true);
+    expect(broad.map((source) => source.cadence)).toEqual(["weekly", "weekly"]);
+    expect(built.find((source) => source.name === "devpost")?.topicFilter).toBeUndefined();
   });
 });

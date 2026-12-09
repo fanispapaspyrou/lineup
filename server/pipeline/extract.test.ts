@@ -3,8 +3,11 @@ import { LlmBudget, monthStart } from "./enrich.js";
 import {
   cleanTags,
   decideStatus,
+  ENUM_SUPPORT,
   evidenceMatchesDate,
   linkIsTrusted,
+  numbersSupported,
+  yearIsShown,
   parseExtraction,
   parseLocal,
   validateExtraction,
@@ -646,5 +649,149 @@ describe("LLM cost and caps", () => {
     expect(monthStart(new Date("2026-12-31T23:59:00Z")).toISOString()).toBe(
       "2026-12-01T00:00:00.000Z",
     );
+  });
+});
+
+describe("dates quoted without a year", () => {
+  const yearless = (html: string, url = "https://hack.devpost.com/") =>
+    validateExtraction(
+      extraction({
+        start: { value: "2027-03-03", evidence: "March 3-5", confidence: "high" },
+        end: { value: "2027-03-05", evidence: "March 3-5", confidence: "high" },
+      }),
+      event,
+      readPage(url, html),
+    );
+
+  it("rejects them when the page never shows the year (last year's page rolled forward)", () => {
+    const stale = yearless("<h1>AI Hackathon</h1><p>March 3-5</p><p>© 2025 Org</p>");
+    expect(stale.update.startsAt).toBe(event.startsAt);
+    expect(stale.update.unverifiedFields).toContain("dates");
+    // Not worth a paid re-check: a better model can't find a year the page doesn't have.
+    expect(stale.weak).not.toContain("dates");
+  });
+
+  it("accepts them when the page, its URL or the listing title shows the year", () => {
+    const inText = yearless("<h1>AI Hackathon 2027</h1><p>March 3-5</p>");
+    expect(inText.update.startsAt).toBe("2027-03-03T00:00:00.000Z");
+    expect(inText.update.unverifiedFields).not.toContain("dates");
+    const inUrl = yearless("<h1>AI Hackathon</h1><p>March 3-5</p>", "https://ai.example.org/2027/");
+    expect(inUrl.update.startsAt).toBe("2027-03-03T00:00:00.000Z");
+    expect(yearIsShown("Runs March 3, 2027", "2027-03-03", "")).toBe(true);
+    expect(yearIsShown("Runs March 3", "2027-03-03", "AI Hackathon 2027")).toBe(true);
+    expect(yearIsShown("Runs March 3", "2027-03-03", "Prices from €2027 · 12027 seats")).toBe(
+      false,
+    );
+  });
+
+  it("accepts a neighbouring year: December deadlines for January events, dates across new year", () => {
+    // MLH-style page: only the event's year is shown, the deadline is the December before.
+    expect(
+      yearIsShown("Apply by December 7", "2026-12-07", "Hack Canada 2027 · January 8-10"),
+    ).toBe(true);
+    expect(yearIsShown("Dec 28 – Jan 3", "2027-01-03", "© 2026 Org")).toBe(true);
+    expect(yearIsShown("March 3", "2027-03-03", "Last edition: 15.03.2026")).toBe(true);
+    expect(yearIsShown("March 3", "2027-03-03", "Academic year 2026/27")).toBe(true);
+    expect(yearIsShown("Deadline 20/02/27", "2027-02-20", "")).toBe(true);
+    // Two years off is still a stale page.
+    expect(yearIsShown("March 3", "2027-03-03", "© 2025 Org")).toBe(false);
+  });
+
+  it("treats a year-less deadline the same way", () => {
+    const deadline = validateExtraction(
+      extraction({
+        apply_deadline: {
+          value: "2027-01-20",
+          evidence: "Apply by January 20",
+          confidence: "high",
+        },
+      }),
+      event,
+      readPage("https://hack.devpost.com/", "<p>Apply by January 20</p><p>© 2024 Org</p>"),
+    );
+    expect(deadline.update.applyDeadline).toBeNull();
+    expect(deadline.update.unverifiedFields).toContain("deadline");
+  });
+});
+
+describe("quotes must state the value they are given for", () => {
+  const pageWith = (text: string) => readPage("https://hack.devpost.com/", `<p>${text}</p>`);
+
+  it("doesn't take open registration from a quote about applications", () => {
+    const text = "Applications close on 3 March 2027 for all teams.";
+    const result = validateExtraction(
+      extraction({ access: { value: "open", evidence: text, confidence: "high" } }),
+      event,
+      pageWith(text),
+    );
+    expect(result.update.accessType).toBe(event.accessType);
+    expect(result.update.unverifiedFields).toContain("access");
+    expect(result.weak).toContain("access");
+  });
+
+  it("keeps each access value only with its own wording", () => {
+    const { access } = ENUM_SUPPORT;
+    expect(access.open("register for free on our website")).toBe(true);
+    expect(access.open("anyone can join")).toBe(true);
+    expect(access.open("apply to join the cohort")).toBe(false);
+    expect(access.application("apply to join the cohort")).toBe(true);
+    expect(access.application("register for free")).toBe(false);
+    expect(access.invite("by invitation only")).toBe(true);
+    expect(access.open("εγγραφη δωρεαν")).toBe(true);
+    expect(access.application("υποβολη αιτησης εως")).toBe(true);
+    // Luma's host approval and Devpost's public listing.
+    expect(access.application("your registration is subject to host approval")).toBe(true);
+    expect(access.open("your registration is subject to host approval")).toBe(false);
+    expect(access.open("online public $ 30,000 in cash")).toBe(true);
+    expect(access.open("who can participate: above legal age of majority")).toBe(true);
+    // Registration wording doesn't make a selective event open.
+    expect(access.open("registration closes dec 7; selected applicants will be notified")).toBe(
+      false,
+    );
+  });
+
+  it("checks attendance, participation and skill level wording", () => {
+    const { attendance, participation, skill_level: skill } = ENUM_SUPPORT;
+    expect(attendance.online("join us on zoom")).toBe(true);
+    expect(attendance.online("technopolis athens")).toBe(false);
+    expect(attendance.in_person("technopolis athens pireos 100")).toBe(true);
+    expect(attendance.in_person("fully online event")).toBe(false);
+    expect(attendance.hybrid("in person in athens and online")).toBe(true);
+    expect(participation.team("teams of 2 to 4")).toBe(true);
+    expect(participation.solo("teams of 2 to 4")).toBe(false);
+    expect(participation.either("join solo or as a team")).toBe(true);
+    expect(skill.beginner("no prior experience needed")).toBe(true);
+    expect(skill.advanced("no prior experience needed")).toBe(false);
+    expect(skill.all("open to all levels")).toBe(true);
+    expect(skill.all("everyone is welcome regardless of experience")).toBe(true);
+    expect(attendance.online("held on google meet")).toBe(true);
+    expect(attendance.online("digital event hosted on discord")).toBe(true);
+    expect(participation.either("teams of 1-4 people")).toBe(true);
+    expect(participation.either("teams of 2-4 people")).toBe(false);
+  });
+
+  it("needs every number of a free-text value in its quote", () => {
+    expect(numbersSupported("$25,000 in prizes", "Win from a $25k prize pool")).toBe(true);
+    expect(numbersSupported("€10.000", "Prizes worth 10,000 euros")).toBe(true);
+    expect(numbersSupported("$50k", "$50,000 in prizes")).toBe(true);
+    expect(numbersSupported("Ages 15-25", "open to people aged 15 to 25")).toBe(true);
+    expect(numbersSupported("$100,000 in prizes", "Prizes for the top three teams")).toBe(false);
+    expect(numbersSupported("Free", "register for free")).toBe(true);
+    // Paraphrases of small numbers, years and "M"/spaced thousands are fine.
+    expect(numbersSupported("1st place: $5,000", "First place: $5,000")).toBe(true);
+    expect(numbersSupported("$1M in prizes", "$1,000,000 in prizes")).toBe(true);
+    expect(numbersSupported("Teams of up to 4", "teams of up to four people")).toBe(true);
+    expect(numbersSupported("€25 000", "€25,000 for the winners")).toBe(true);
+    expect(numbersSupported("Submit by Jan 25, 2027", "Submit your project on Devpost")).toBe(true);
+    expect(numbersSupported("€500 stipend", "a monthly stipend is provided")).toBe(false);
+
+    const text = "Prizes for the top three teams, plus mentoring.";
+    const invented = validateExtraction(
+      extraction({ prizes: { value: "$100,000", evidence: text, confidence: "high" } }),
+      event,
+      pageWith(text),
+    );
+    expect(invented.update.prizes).toBe(event.prizes);
+    expect(invented.update.unverifiedFields).toContain("prizes");
   });
 });

@@ -71,6 +71,66 @@ keywords:
     - διαγωνισμός
   # Spam and off-topic terms.
   exclude: [crypto trading, forex, NFT, casino, betting, MLM]
+  # Tech topics only (no opportunity types): a post from a broad feed (topicFilter: true) must name
+  # one in its title, categories or text before it is read. Broad feeds list fellowships and
+  # scholarships in every field, so "fellowship" alone says nothing about tech.
+  topics:
+    - AI
+    - artificial intelligence
+    - machine learning
+    - deep learning
+    - ML
+    - LLM
+    - GenAI
+    - generative AI
+    - software
+    - developer
+    - developers
+    - software development
+    - web development
+    - app development
+    - web
+    - programming
+    - coding
+    - code
+    - computer science
+    - computing
+    - computer
+    - tech
+    - technology
+    - technologies
+    - digital
+    - data science
+    - data
+    - cybersecurity
+    - cyber
+    - robotics
+    - hackathon
+    - startup
+    - startups
+    - entrepreneurship
+    - entrepreneurs
+    - STEM
+    - engineering
+    - ICT
+    - telecommunications
+    - cloud
+    - open source
+    - blockchain
+    - quantum
+    - hardware
+    - electronics
+    - semiconductor
+    - innovation
+    - Google
+    - Microsoft
+    - Meta
+    - Amazon
+    - NVIDIA
+    - τεχνητή νοημοσύνη
+    - πληροφορική
+    - τεχνολογία
+    - καινοτομία
 dateWindowDays: 180
 limits:
   maxLlmCallsPerRun: 150
@@ -94,10 +154,12 @@ sources:
   # Global student opportunity feeds (weekly cadence to keep daily extraction lean).
   - kind: rss
     name: Opportunities for Youth
+    topicFilter: true
     url: https://opportunitiesforyouth.org/feed/
     cadence: weekly
   - kind: rss
     name: Opportunity Desk
+    topicFilter: true
     url: https://opportunitydesk.org/feed/
     cadence: weekly
   - kind: github-list

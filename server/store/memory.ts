@@ -27,6 +27,7 @@ import {
   type Store,
   type UserEventStatus,
   type UserScore,
+  type ScorecardData,
   type UserStore,
   type WatchedSource,
 } from "./store.js";
@@ -545,6 +546,38 @@ export class MemoryStore implements Store {
   recordActivity(userId: string, day: string): Promise<void> {
     this.activity.add(`${userId}|${day}`);
     return Promise.resolve();
+  }
+
+  scorecardSince(since: Date): Promise<ScorecardData> {
+    const sinceIso = since.toISOString();
+    const rows = this.events.filter(
+      (row) => row.event.origin === "scout" && row.firstSeenAt >= sinceIso,
+    );
+    const ids = new Set(rows.map((row) => row.event.id));
+    const statuses: ScorecardData["statuses"] = [];
+    for (const byEvent of this.statuses.values()) {
+      for (const [eventId, status] of byEvent) {
+        if (ids.has(eventId)) statuses.push({ eventId, status });
+      }
+    }
+    return Promise.resolve({
+      events: rows.map(({ event }) => ({
+        id: event.id,
+        source: event.source,
+        canonicalUrl: event.canonicalUrl,
+        status: event.status,
+        unverifiedFields: [...event.unverifiedFields],
+      })),
+      statuses,
+      extractionCalls: this.llmCalls
+        .filter(
+          (call) =>
+            (call.purpose === "extract" || call.purpose === "escalate") &&
+            call.at.toISOString() >= sinceIso,
+        )
+        .map((call) => ({ url: call.url, costUsd: call.costUsd })),
+      health: [...this.health].map(([name, row]) => ({ name, ...row })),
+    });
   }
 
   activitySince(sinceDay: string): Promise<ActivityDay[]> {

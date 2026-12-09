@@ -1,0 +1,47 @@
+{
+  "recordedAt": "2026-12-09T17:09:59.087Z",
+  "event": {
+    "source": "luma",
+    "sourceId": "evt-wuXjDLAHyY5mXQq@events.lu.ma",
+    "canonicalUrl": "https://luma.com/fra45vhm",
+    "dedupeHash": "3c7ea24797545c3852407adbe930947e9a61d64a9b94181e3699f61e5541cc8b",
+    "title": "Athens Data Analytics Meetup & Networking",
+    "organiser": "Personal",
+    "type": "meetup",
+    "startsAt": "2026-12-19T22:00:00.000Z",
+    "endsAt": "2026-12-20T21:59:59.000Z",
+    "timezone": "Europe/Athens",
+    "locationText": "Athens National Garden, Athens 105 57, Greece",
+    "isOnline": false,
+    "scoutedCityId": "athens",
+    "accessType": null,
+    "registerUrl": "https://luma.com/fra45vhm",
+    "prizes": null,
+    "tags": [],
+    "unverifiedFields": ["access", "time"]
+  },
+  "page": {
+    "url": "https://luma.com/fra45vhm",
+    "text": "Athens Data Analytics Meetup & Networking · Luma\nSkip to Content\nDiscover Events\nSign In\nHosted By\nmouad ansm\n20 Going\n[attendee names removed]\nContact the Host\nReport Event\nTech\nAthens Data Analytics Meetup & Networking\nHosted by mouad ansm\nAthens National Garden\nAthens\nRegistration\nSold Out\nThis event is sold out and no longer taking registrations.\nAbout Event\n​ A gathering for data enthusiasts, analysts, and professionals in Athens. We will discuss data analysis trends, tools like SQL, Excel, and Tableau, and share insights while networking.\nLocation\nAthens National Garden\nAthens 105 57, Greece\nHosted By\nmouad ansm\n20 Going\n[attendee names removed]\nContact the Host\nReport Event\nTech\nDiscover Pricing Help\nGet the App\n\nStructured data:\n{\"@context\":\"https://schema.org\",\"@type\":\"Event\",\"@id\":\"https://luma.com/fra45vhm\",\"url\":\"https://luma.com/fra45vhm\",\"name\":\"Athens Data Analytics Meetup & Networking\",\"eventAttendanceMode\":\"https://schema.org/OfflineEventAttendanceMode\",\"eventStatus\":\"https://schema.org/EventScheduled\",\"location\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressCountry\":\"GR\",\"addressLocality\":\"Athens\",\"streetAddress\":\"Athens National Garden\"},\"name\":\"Athens National Garden\",\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":37.9725878,\"longitude\":23.737433},\"latitude\":37.9725878,\"longitude\":23.737433},\"image\":[\"https://images.lumacdn.com/cdn-cgi/image/format=auto,fit=cover,dpr=1,anim=false,background=white,quality=75,width=1920,height=1920/gallery-images/fx/676d2304-1be9-4066-8d9c-d5185af971db\",\"https://images.lumacdn.com/cdn-cgi/image/format=auto,fit=cover,dpr=1,anim=false,background=white,quality=75,width=1200,height=630/event-social/80/077860e6-1806-47c9-b4e5-4b52d0a83b97.png\"],\"description\":\"A gathering for data enthusiasts, analysts, and professionals in Athens. We will discuss data analysis trends, tools like SQL, Excel, and Tableau, and share insights while networking.\",\"startDate\":\"2026-12-20T17:00:00.000+02:00\",\"endDate\":\"2026-12-20T19:00:00.000+02:00\",\"organizer\":[{\"@type\":\"Person\",\"name\":\"mouad ansm\",\"url\":\"https://luma.com/user/usr-BWukxZFyiHXFUUW\",\"image\":\"https://cdn.lu.ma/avatars-default/avatar_33.png\"},{\"@type\":\"Person\",\"name\":\"mouad ansm\",\"url\":\"https://luma.com/user/usr-BWukxZFyiHXFUUW\",\"image\":\"https://cdn.lu.ma/avatars-default/avatar_33.png\"}],\"offers\":[{\"@type\":\"Offer\",\"url\":\"https://luma.com/fra45vhm\",\"name\":\"General Admission\",\"price\":0,\"priceCurrency\":\"usd\",\"availability\":\"https://schema.org/SoldOut\"}]}",
+    "truncated": false,
+    "links": [
+      "https://luma.com/favicon.ico",
+      "https://luma.com/apple-touch-icon.png",
+      "https://luma.com/fra45vhm",
+      "https://luma.com/pwa.webmanifest",
+      "https://luma.com/_next/static/chunks/15mngax83r72h.css",
+      "https://luma.com/fra45vhm#main-content",
+      "https://luma.com/",
+      "https://luma.com/discover",
+      "https://luma.com/fonts/geistmono.css",
+      "https://luma.com/user/usr-BWukxZFyiHXFUUW",
+      "https://luma.com/tech",
+      "https://www.google.com/maps/search/?api=1&query=37.9725878%2C23.737433&query_place_id=ChIJDSQ1vT-9oRQRnAtzDrZWPIw",
+      "https://luma.com/pricing",
+      "https://help.luma.com/",
+      "https://www.instagram.com/luma_hq/",
+      "https://x.com/LumaHQ",
+      "https://luma.com/app"
+    ]
+  }
+}

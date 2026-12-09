@@ -34,6 +34,11 @@ const feedOptions = {
   type: eventTypeSchema.optional(),
   city: cityId.optional(),
   cadence: cadenceSchema,
+  /**
+   * For broad feeds that list opportunities in every field: a post is read (a paid call) only if
+   * its title, categories or text name one of `keywords.topics`. Free, before extraction.
+   */
+  topicFilter: z.boolean().optional(),
 };
 
 /**
@@ -44,6 +49,8 @@ export const scoutConfigSchema = z.strictObject({
   keywords: z.strictObject({
     include: z.array(z.string()).default([]),
     exclude: z.array(z.string()).default([]),
+    /** Tech topics (no opportunity types): what a `topicFilter` feed's post must mention. */
+    topics: z.array(z.string()).default([]),
   }),
   eventTypes: z.array(eventTypeSchema).min(1),
   dateWindowDays: z.number().int().positive().default(180),
@@ -119,6 +126,14 @@ export const scoutConfigSchema = z.strictObject({
 });
 
 export type ScoutConfig = z.infer<typeof scoutConfigSchema>;
+
+/** A `topicFilter` source needs topics to check, or it would drop every post. */
+export function checkTopicFilter(config: ScoutConfig): void {
+  const filtered = config.sources.some((source) => "topicFilter" in source && source.topicFilter);
+  if (filtered && config.keywords.topics.length === 0) {
+    throw new ConfigError("a source has topicFilter: true but keywords.topics is empty");
+  }
+}
 export type SourceConfig = ScoutConfig["sources"][number];
 
 export class ConfigError extends Error {
@@ -142,6 +157,7 @@ export function parseScoutConfig(text: string): ScoutConfig {
   if (!result.success) {
     throw new ConfigError(`Invalid sources config:\n${z.prettifyError(result.error)}`);
   }
+  checkTopicFilter(result.data);
   return result.data;
 }
 
