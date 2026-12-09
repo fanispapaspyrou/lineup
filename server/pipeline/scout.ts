@@ -171,8 +171,8 @@ async function reextractReady(
 /**
  * Ready events to re-extract: events never extracted with the payoff/hands-on ratings first (so
  * repeated runs finish that rollout instead of redoing the same events, including ones whose page
- * had nothing to rate), then, when includeLinks is
- * true, link events (few, often undated), then scout events soonest first.
+ * had nothing to rate), then the longest-ago extracted, then, when includeLinks is true, link
+ * events (few, often undated), then scout events soonest first.
  */
 export async function pickForReextraction(
   store: PipelineDeps["store"],
@@ -186,6 +186,9 @@ export async function pickForReextraction(
       const aRated = a.ratedAt === undefined ? 0 : 1;
       const bRated = b.ratedAt === undefined ? 0 : 1;
       if (aRated !== bRated) return aRated - bRated;
+      // Among rated events, the longest ago first: repeated runs always reach the oldest extractions.
+      const byRated = (a.ratedAt ?? "").localeCompare(b.ratedAt ?? "");
+      if (byRated !== 0) return byRated;
       const aLink = a.origin === "link" ? 0 : 1;
       const bLink = b.origin === "link" ? 0 : 1;
       if (aLink !== bLink) return aLink - bLink;

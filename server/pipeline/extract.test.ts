@@ -635,6 +635,8 @@ describe("tech check, summary and tags", () => {
     expect(prizeCash("$25,000 in AWS credits")).toBeNull();
     expect(prizeCash("$7.5k in prizes")).toBe(7500);
     expect(prizeCash("$1M prize pool")).toBe(1_000_000);
+    expect(prizeCash("Cash prizes of 3.000 €, 2.000 € and 1.000 €")).toBe(3000);
+    expect(prizeCash("1.200 ευρώ cash prize")).toBe(1200);
     expect(prizeCash("3 non-cash prizes")).toBeNull();
 
     const page = readPage(
