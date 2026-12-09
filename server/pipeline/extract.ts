@@ -916,11 +916,12 @@ export function prizeCash(prizes: string | null): number | null {
   if (prizes === null) return null;
   const amounts: number[] = [];
   const pattern =
-    /(?:(?<![\p{L}])([$€£])\s?(?![A-Z]{3}\b)|\b(?:usd|eur|gbp)\s?)(\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+(?:\.\d+)?)(\s?(?:k|m|million)\b)?|(\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+(?:\.\d+)?)(\s?(?:k|m|million)\b)?\s?(?:usd|eur|euros?|gbp|€|£|ευρώ|ευρω)(?![\p{L}])/giu;
+    /(?:(?<![\p{L}])([$€£])\s?(?![A-Z]{3}\b)|\b(?:usd|eur|gbp)\s?)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?(?!\d)|\d+(?:\.\d+)?)(\s?(?:k|m|million)\b)?|(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?(?!\d)|\d+(?:\.\d+)?)(\s?(?:k|m|million)\b)?\s?(?:usd|eur|euros?|gbp|€|£|ευρώ|ευρω)(?![\p{L}])/giu;
   for (const match of prizes.matchAll(pattern)) {
     const after = prizes.slice(match.index + match[0].length);
     if (OTHER_CODE.test(after) || NOT_CASH.test(after)) continue;
-    const raw = match[2] ?? match[4] ?? "";
+    // Cents after a thousands group ("3.000,00", "3,000.00") are dropped.
+    const raw = (match[2] ?? match[4] ?? "").replace(/([.,]\d{3})[.,]\d{2}$/, "$1");
     // "3.000" and "1,200" are thousands (Greek/European and English); "7.5" is a decimal.
     const digits = /[.,]\d{3}$/.test(raw) ? raw.replace(/[.,]/g, "") : raw.replace(/,/g, "");
     const unit = (match[3] ?? match[5] ?? "").trim().toLowerCase();
