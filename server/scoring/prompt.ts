@@ -4,6 +4,7 @@ import { cityById, homeById, homeLabel, type City } from "../../src/shared/citie
 import { matchCity } from "../pipeline/normalize.js";
 import type { Profile } from "../../src/shared/profile.js";
 import type { ScoreParts } from "../../src/shared/api.js";
+import { hasTravelFunding } from "../../src/shared/travel.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, UserScore } from "../store/store.js";
 
@@ -369,7 +370,7 @@ export interface ScoreContext {
  */
 export function logisticsCap(context: ScoreContext | undefined, payoff: number): number {
   if (context === undefined) return PART_MAX.logistics;
-  const funded = context.travel_support !== null;
+  const funded = hasTravelFunding(context.travel_support);
   switch (context.tier) {
     case "local":
     case "online":
@@ -462,7 +463,7 @@ function isAbroadOrdinary(parts: RawScoreParts, context: ScoreContext | undefine
     context !== undefined &&
     context.hasHomeCity !== false &&
     context.tier === "abroad" &&
-    context.travel_support === null &&
+    !hasTravelFunding(context.travel_support) &&
     parts.payoff < 2
   );
 }

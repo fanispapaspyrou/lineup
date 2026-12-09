@@ -143,7 +143,7 @@ Rules:
 - register_steps: one short sentence on how to register or apply.
 - cost, prizes: short phrases as the page states them.
 - eligibility: short phrase as the page states it, explicitly keeping any age limits ("ages 15-25", "18+", "under 25"), student/career stage ("high school", "undergraduates", "Master's/PhD"), or nationality/residency requirements.
-- travel_support: any travel or stay funding the page states — flights, travel stipends, reimbursement, paid accommodation, housing, or stay covered. Short phrase.
+- travel_support: any travel or stay funding the page states — flights, travel stipends, reimbursement, paid accommodation, housing, or stay covered. Short phrase. If the page says there is none (for example no reimbursement, or participants pay for their own travel), set value and evidence to null.
 - is_tech_event: true ONLY if this page is a specific tech/STEM/startup event or opportunity that people can register for or apply to: hackathon, conference, meetup, workshop, competition, fellowship, residency, accelerator, summer school, scholarship/grant, tech internship, or Erasmus+ youth/student programme (software, AI/ML, data, hardware, robotics, security, cloud, web, mobile, developer tools, tech startups or founders, STEM research, product or design for software). Set false if it is NOT a specific opportunity at all (company homepage, product page, blog post, news article, GitHub repo, generic job board, administrative university notice, directory listing many events) OR unrelated to tech/STEM/startups (arts, sports, crypto trading). The evidence is a quote showing what the page is.
 - participation: solo, team (teams required) or either (solo or teams allowed). skill_level: beginner, intermediate, advanced, or all (open to every level), only as the page states it.
 - selectivity: how selective it is, as the page states it ("200 of 2,000 applicants accepted", "50 spots", "invite-only for past finalists"). expected_size: the number of participants or attendees the page states, as an integer.
@@ -811,7 +811,8 @@ export function validateExtraction(
   }
 
   const organiser = short(check("organiser", extraction.organiser, false)) ?? event.organiser;
-  const prizes = short(check("prizes", extraction.prizes, false, true)) ?? event.prizes;
+  const pagePrizes = short(check("prizes", extraction.prizes, false, true));
+  const prizes = pagePrizes ?? event.prizes;
   if (event.prizes !== null) unverified.delete("prizes");
   if (event.organiser !== null) unverified.delete("organiser");
 
@@ -833,7 +834,11 @@ export function validateExtraction(
   else unverified.delete("skill level");
   const selectivity = short(check("selectivity", extraction.selectivity, false, true));
   const perks = short(check("perks", extraction.perks, false, true));
-  const payoff = checkRating(extraction.payoff, foldedPage);
+  // Cash prizes of $3k or more are "strong" in the rubric: at least payoff 2, whatever the model
+  // said (it was inconsistent within that band). The model still decides when something is a 3.
+  const rated = checkRating(extraction.payoff, foldedPage);
+  const payoff =
+    (prizeCash(pagePrizes) ?? 0) >= STRONG_PRIZE_CASH ? Math.max(rated ?? 0, 2) : rated;
   const handsOn = checkRating(extraction.hands_on, foldedPage);
   const expectedSize = checkSize(extraction.expected_size, foldedPage);
   if (expectedSize === "unverified") unverified.add("size");
@@ -892,6 +897,36 @@ export function validateExtraction(
     isTech,
     isTechConfirmed,
   };
+}
+
+/** The rubric's "serious prizes" threshold ($3k-$15k is payoff 2). */
+export const STRONG_PRIZE_CASH = 3000;
+
+/** Amounts that aren't cash: credits, vouchers, licences, "worth of" products. */
+const NOT_CASH = /^[^;,]{0,30}?\b(?:credits?|vouchers?|licen[cs]es?|worth|value|swag|gift cards?)\b/i;
+/** Currency codes after an amount that make it not USD/EUR/GBP ("$5,000 CAD"). */
+const OTHER_CODE = /^\s?(?!usd|eur|gbp)[A-Z]{3}\b/;
+
+/**
+ * The largest cash amount in a page-verified prizes phrase, in USD, EUR or GBP (roughly at par),
+ * or null. Other currencies ("$CAD", "CA$", "5,000 CAD", "SGD", "₹") and non-cash amounts ("$25k
+ * in AWS credits") are skipped, so they never raise payoff.
+ */
+export function prizeCash(prizes: string | null): number | null {
+  if (prizes === null) return null;
+  const amounts: number[] = [];
+  const pattern =
+    /(?:(?<![\p{L}])([$€£])\s?(?![A-Z]{3}\b)|\b(?:usd|eur|gbp)\s?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(\s?(?:k|m|million)\b)?|(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(\s?(?:k|m|million)\b)?\s?(?:usd|eur|euros?|gbp|€|£)(?![\p{L}])/giu;
+  for (const match of prizes.matchAll(pattern)) {
+    const after = prizes.slice(match.index + match[0].length);
+    if (OTHER_CODE.test(after) || NOT_CASH.test(after)) continue;
+    const digits = (match[2] ?? match[4] ?? "").replace(/,/g, "");
+    const unit = (match[3] ?? match[5] ?? "").trim().toLowerCase();
+    const scale = unit === "k" ? 1000 : unit === "" ? 1 : 1_000_000;
+    const value = Number(digits) * scale;
+    if (Number.isFinite(value)) amounts.push(value);
+  }
+  return amounts.length === 0 ? null : Math.max(...amounts);
 }
 
 /** Rating evidence may join several verbatim page excerpts with semicolons or ellipses. */

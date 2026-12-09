@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { CITIES, cityById, homeById } from "../../src/shared/cities.js";
 import { OPPORTUNITY_TYPES, type Profile, type ProfileInput } from "../../src/shared/profile.js";
+import { hasTravelFunding } from "../../src/shared/travel.js";
 import { parseEligibility } from "../pipeline/eligibility.js";
 import { hasOnlyPastYear } from "../pipeline/filter.js";
 import { containsPhrase, locationTier } from "../pipeline/normalize.js";
@@ -23,7 +24,7 @@ export const MAX_HEURISTIC_SCORE = 7;
  * Bump when the scoring method changes (prompt, card, model settings): every user's scores become
  * stale and are re-scored on their next feed visit or cron run. Changes the replay fixture keys.
  */
-export const SCORING_VERSION = 7;
+export const SCORING_VERSION = 8;
 
 /** The fields scoring reads; editing anything else (name, social link) keeps scores fresh. */
 export function profileHash(
@@ -235,7 +236,7 @@ export function heuristicScore(
   score += matches === 0 ? 0 : matches === 1 ? 2 : 3;
   if (tier === "local") score += 2;
   else if (tier === "online" || tier === "country") score += 1;
-  else if (event.travelSupport !== null || profile.formats?.includes("travel") === true) score += 1;
+  else if (hasTravelFunding(event.travelSupport) || profile.formats?.includes("travel") === true) score += 1;
   // Top-payoff programmes get one extra pre-ranker point so a rare internship or fellowship abroad
   // still beats an ordinary but on-topic weekend hackathon abroad into the paid-scoring shortlist.
   // Without a stored rating, programme types count as top payoff and everything else as modest.

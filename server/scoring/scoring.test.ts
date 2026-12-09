@@ -548,6 +548,19 @@ describe("validateScores", () => {
       parts: { fit: 3, payoff: 1, handsOn: 2, logistics: 0, eligible: true },
     });
 
+    // "No travel reimbursement" is not funding: still the ordinary-abroad cap and 0 logistics.
+    const unfunded = validateScores(
+      JSON.stringify({
+        scores: [{ event_id: 4, eligible: true, fit: 3, reason: "Canadian student hackathon" }],
+      }),
+      new Set([4]),
+      new Map([
+        [4, { tier: "abroad", travel_support: "No travel reimbursement", payoff: 1, hands_on: 2 }],
+      ]),
+    );
+    expect(unfunded.get(4)?.score).toBe(ABROAD_ORDINARY_CAP);
+    expect(unfunded.get(4)?.parts.logistics).toBe(0);
+
     // Prestigious funded SF programme (Philoxenia): full 10/10!
     const philoxenia = validateScores(
       JSON.stringify({
