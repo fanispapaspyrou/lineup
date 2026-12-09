@@ -23,7 +23,7 @@ permissions:
 jobs:
   scout:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75 # a manual re-extract run extracts for up to 40 minutes, then scores and sends digests
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

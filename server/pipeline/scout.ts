@@ -75,6 +75,25 @@ async function activeCities(store: Store): Promise<City[]> {
  * One global scouting pass (SPEC "Ingestion"): fetch → normalize → rule filter → dedupe/store →
  * page extraction. Per-user scoring and digests run after it (M2/M5).
  */
+/**
+ * A manual re-extraction run (--reextract N) gets a longer extraction window and N more LLM calls,
+ * so a backfill finishes in a few runs. Escalations and the monthly budget stay as they are.
+ */
+export const REEXTRACT_TIME_BUDGET_MS = 40 * 60_000;
+
+export function runLimits(
+  limits: ScoutConfig["limits"],
+  reextract: number | undefined,
+): { limits: ScoutConfig["limits"]; timeBudgetMs: number } {
+  if (reextract === undefined || reextract <= 0) {
+    return { limits, timeBudgetMs: EXTRACTION_TIME_BUDGET_MS };
+  }
+  return {
+    limits: { ...limits, maxLlmCallsPerRun: limits.maxLlmCallsPerRun + reextract },
+    timeBudgetMs: REEXTRACT_TIME_BUDGET_MS,
+  };
+}
+
 export interface RunOptions {
   /**
    * Re-extract up to this many ready scout events (soonest first) with the current extraction
@@ -180,6 +199,8 @@ export async function runPipeline(
   deps: PipelineDeps,
   options: RunOptions = {},
 ): Promise<RunSummary> {
+  const { limits, timeBudgetMs } = runLimits(deps.config.limits, options.reextract);
+  deps = { ...deps, config: { ...deps.config, limits } };
   const { config, store } = deps;
   const startedAt = deps.now();
   const runId = await store.startRun(startedAt);
@@ -254,7 +275,7 @@ export async function runPipeline(
       }
     }
 
-    const deadlineAt = Date.now() + EXTRACTION_TIME_BUDGET_MS;
+    const deadlineAt = Date.now() + timeBudgetMs;
     await enrichPending(deps, runId, errors, llm, { deadlineAt });
     itemsNew += await pollCustomSources(deps, runId, errors, llm, startedAt, deadlineAt);
     if (options.reextract !== undefined && options.reextract > 0) {
