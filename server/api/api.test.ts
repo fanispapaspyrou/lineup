@@ -3,6 +3,7 @@ import type { DigestResponse, FeedResponse, MeResponse } from "../../src/shared/
 import type { MailMessage } from "../digest/mailer.js";
 import { handleApi, type ApiContext } from "./router.js";
 import { createReplayServices, lazyServices } from "./services.js";
+import { latestAuthMail, linkToken, replayAuthCall, signUpConfirmed } from "./test-auth.js";
 
 /** A fresh replay app per test: seeded events a–f, recorded scoring, offline auth. */
 function replayContext(): ApiContext {
@@ -28,12 +29,8 @@ async function call(
   return { status: response.status, body: await response.json() };
 }
 
-async function signUp(ctx: ApiContext, email: string): Promise<string> {
-  const { status, body } = await call(ctx, "POST", "/__test/auth/signup", {
-    body: { email, password: "correct-horse" },
-  });
-  expect(status).toBe(200);
-  return (body as { accessToken: string }).accessToken;
+function signUp(ctx: ApiContext, email: string): Promise<string> {
+  return signUpConfirmed(ctx, email);
 }
 
 const alex = {
@@ -227,15 +224,127 @@ describe("API in replay mode", () => {
     expect(blocked.body).toMatchObject({ error: "scoring_cap_reached" });
   });
 
-  it("refuses duplicate sign-ups and wrong passwords", async () => {
+  it("needs the emailed link before the first sign-in", async () => {
+    const ctx = replayContext();
+    const redirectTo = "http://localhost:5173/signin";
+    const signup = await replayAuthCall(ctx, "signup", {
+      email: "Alex@example.test",
+      password: "correct-horse",
+      redirectTo,
+    });
+    expect(signup.body).toEqual({ status: "check-email" });
+    const early = await replayAuthCall(ctx, "signin", {
+      email: "alex@example.test",
+      password: "correct-horse",
+    });
+    expect(early.body).toEqual({ error: "email_not_confirmed" });
+
+    // Resend issues a fresh link; either one confirms, and each works once.
+    await replayAuthCall(ctx, "resend", { email: "alex@example.test", redirectTo });
+    const mail = await latestAuthMail(ctx, "alex@example.test");
+    expect(mail.kind).toBe("signup");
+    expect(mail.link.startsWith(`${redirectTo}#`)).toBe(true);
+    const verified = await replayAuthCall(ctx, "verify", { token: linkToken(mail) });
+    expect(verified.body).toMatchObject({ type: "signup", user: { email: "alex@example.test" } });
+    const reused = await replayAuthCall(ctx, "verify", { token: linkToken(mail) });
+    expect(reused.body).toEqual({ error: "invalid_link" });
+
+    const signin = await replayAuthCall(ctx, "signin", {
+      email: "alex@example.test",
+      password: "correct-horse",
+    });
+    expect(typeof signin.body.accessToken).toBe("string");
+  });
+
+  it("answers sign-up and reset alike whether or not the email has an account", async () => {
     const ctx = replayContext();
     await signUp(ctx, "alex@example.test");
-    const again = await call(ctx, "POST", "/__test/auth/signup", {
-      body: { email: "Alex@example.test", password: "correct-horse" },
+    const redirectTo = "http://localhost:5173/reset-password";
+    const before = ((await replayAuthCall(ctx, "mail")).body.messages as unknown[]).length;
+    const again = await replayAuthCall(ctx, "signup", {
+      email: "alex@example.test",
+      password: "another-pass",
+      redirectTo,
     });
-    expect(again.body).toEqual({ error: "email_taken" });
-    const wrong = await call(ctx, "POST", "/__test/auth/signin", {
-      body: { email: "alex@example.test", password: "nope-nope" },
+    expect(again.body).toEqual({ status: "check-email" });
+    const unknown = await replayAuthCall(ctx, "recover", {
+      email: "nobody@example.test",
+      redirectTo,
+    });
+    expect(unknown.body).toEqual({ ok: true });
+    // A confirmed account gets no second confirmation, and no one gets a reset they can't use.
+    expect(((await replayAuthCall(ctx, "mail")).body.messages as unknown[]).length).toBe(before);
+    // The original password still works: a repeat sign-up never changes it.
+    const signin = await replayAuthCall(ctx, "signin", {
+      email: "alex@example.test",
+      password: "correct-horse",
+    });
+    expect(typeof signin.body.accessToken).toBe("string");
+  });
+
+  it("resets a password through the emailed link", async () => {
+    const ctx = replayContext();
+    await signUp(ctx, "alex@example.test");
+    await replayAuthCall(ctx, "recover", {
+      email: "alex@example.test",
+      redirectTo: "http://localhost:5173/reset-password",
+    });
+    const mail = await latestAuthMail(ctx, "alex@example.test");
+    expect(mail.kind).toBe("recovery");
+    const { body } = await replayAuthCall(ctx, "verify", { token: linkToken(mail) });
+    const token = body.accessToken as string;
+    const weak = await replayAuthCall(ctx, "password", { password: "short" }, token);
+    expect(weak.body).toEqual({ error: "weak_password" });
+    expect((await replayAuthCall(ctx, "password", { password: "new-horse-staple" })).status).toBe(
+      401,
+    );
+    const stale = await replayAuthCall(
+      ctx,
+      "password",
+      { password: "new-horse-staple" },
+      "replay.x",
+    );
+    expect(stale.body).toEqual({ error: "invalid_link" });
+    expect(
+      (await replayAuthCall(ctx, "password", { password: "new-horse-staple" }, token)).body,
+    ).toEqual({ ok: true });
+
+    const old = await replayAuthCall(ctx, "signin", {
+      email: "alex@example.test",
+      password: "correct-horse",
+    });
+    expect(old.body).toEqual({ error: "invalid_credentials" });
+    const fresh = await replayAuthCall(ctx, "signin", {
+      email: "alex@example.test",
+      password: "new-horse-staple",
+    });
+    expect(typeof fresh.body.accessToken).toBe("string");
+  });
+
+  it("refuses short passwords, bad emails and odd redirects", async () => {
+    const ctx = replayContext();
+    const redirectTo = "http://localhost:5173/signin";
+    const short = await replayAuthCall(ctx, "signup", {
+      email: "alex@example.test",
+      password: "seven77",
+      redirectTo,
+    });
+    expect(short.body).toEqual({ error: "weak_password" });
+    const email = await replayAuthCall(ctx, "signup", {
+      email: "not-an-email",
+      password: "correct-horse",
+      redirectTo,
+    });
+    expect(email.body).toEqual({ error: "invalid_email" });
+    const redirect = await replayAuthCall(ctx, "signup", {
+      email: "alex@example.test",
+      password: "correct-horse",
+      redirectTo: "javascript:alert(1)",
+    });
+    expect(redirect.body).toEqual({ error: "invalid_redirect" });
+    const wrong = await replayAuthCall(ctx, "signin", {
+      email: "alex@example.test",
+      password: "nope-nope",
     });
     expect(wrong.body).toEqual({ error: "invalid_credentials" });
   });
@@ -250,6 +359,9 @@ describe("API in live mode", () => {
     expect((await call(ctx, "POST", "/__test/auth/signup", { body: {} })).status).toBe(404);
     expect((await call(ctx, "GET", "/__test/llm-calls")).status).toBe(404);
     expect((await call(ctx, "GET", "/__test/outbox")).status).toBe(404);
+    for (const action of ["signin", "resend", "recover", "verify", "password"])
+      expect((await call(ctx, "POST", `/__test/auth/${action}`, { body: {} })).status).toBe(404);
+    expect((await call(ctx, "GET", "/__test/auth/mail")).status).toBe(404);
   });
 });
 

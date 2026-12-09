@@ -14,6 +14,7 @@ import {
   postSource,
   putMe,
   replayAuth,
+  replayAuthMail,
   replayLlmCalls,
   replayOutbox,
   unsubscribe,
@@ -114,15 +115,17 @@ function replayOnly(handler: Handler): Handler {
   return (request, ctx, params) =>
     ctx.mode === "replay" ? handler(request, ctx, params) : json({ error: "not_found" }, 404);
 }
+for (const action of ["signup", "signin", "resend", "recover", "verify", "password"] as const) {
+  route(
+    "POST",
+    `/__test/auth/${action}`,
+    replayOnly(async (request, ctx) => replayAuth(request, await ctx.services(), action)),
+  );
+}
 route(
-  "POST",
-  "/__test/auth/signup",
-  replayOnly(async (request, ctx) => replayAuth(request, await ctx.services(), "signup")),
-);
-route(
-  "POST",
-  "/__test/auth/signin",
-  replayOnly(async (request, ctx) => replayAuth(request, await ctx.services(), "signin")),
+  "GET",
+  "/__test/auth/mail",
+  replayOnly(async (_request, ctx) => replayAuthMail(await ctx.services())),
 );
 route(
   "GET",

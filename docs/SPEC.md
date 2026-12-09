@@ -9,15 +9,15 @@ An installable PWA for ambitious tech people (students, builders, founders, engi
 ## Users
 
 - **Primary:** students, builders, founders and engineers who want a few strong events and not a firehose. They sign up in under 30 seconds and come back via digest emails.
-- **Demo audience:** meetup attendees signing up live on their phones. So sign-up must not depend on sending email.
+- **Demo audience:** meetup attendees signing up live on their phones. (For the demo, sign-up didn't depend on sending email. Since then email sign-up requires a confirmed address; see Auth.)
 
 ## Core flow (the one that must work)
 
-Landing → Sign up (Google or email+password) → 30-second onboarding (city, optional age, formats, interests, goals, optional social link, Who's Going opt-in) → **loading skeletons while `POST /api/score` runs, LLM scores filled in within ~4 s** → act on events (Save / Going / Dismiss / Add to calendar) → paste a link to add an event → receive a digest of 8+/10 matches.
+Landing → Sign up (Google, or email+password then the confirmation link) → 30-second onboarding (city, optional age, formats, interests, goals, optional social link, Who's Going opt-in) → **loading skeletons while `POST /api/score` runs, LLM scores filled in within ~4 s** → act on events (Save / Going / Dismiss / Add to calendar) → paste a link to add an event → receive a digest of 8+/10 matches.
 
 ## In scope (Monday MVP)
 
-1. **Auth + onboarding.** Supabase Auth with Google OAuth and email/password (email confirmation **off**, so nothing is rate-limited at the demo). The Google OAuth consent screen is published **without a custom logo**: for basic `openid/email/profile` scopes that goes live instantly, while uploading a logo triggers Google's manual verification (days). Onboarding is one screen with these fields:
+1. **Auth + onboarding.** Supabase Auth with Google OAuth and email/password. **Email confirmation is on** (it was off for the demo): an email sign-up gets no session until the emailed link is opened, so no one can register, or receive digests at, an address they don't control. Auth email (confirmation, password reset, "password changed" notice) goes through **Resend as Supabase's custom SMTP**, configured in the Supabase dashboard (its key never sits in `config.jsonc`), with branded templates in `supabase/templates/`. Passwords are 8+ characters; `secure_password_change` is on. Sign-up, resend and reset answer the same whether or not an email has an account. Flows: sign-up → "Check your inbox" (resend after 60 s) → the link lands on `/signin`, which moves on to the app; signing in unconfirmed offers "Resend confirmation email"; "Forgot password?" → `/forgot-password` → the emailed link lands on `/reset-password` (signed in by the link) → new password. Expired or reused links explain themselves on the page they land on. The Google OAuth consent screen is published **without a custom logo**: for basic `openid/email/profile` scopes that goes live instantly, while uploading a logo triggers Google's manual verification (days). Onboarding is one screen with these fields:
    - display name (prefilled from Google or the email's local part; shown in Who's Going);
    - optional age (13–100; used to filter out age-limited opportunities you aren't eligible for);
    - city: **Athens** plus "Other / anywhere" (currently focused on Athens);
@@ -68,7 +68,7 @@ Telegram/Discord bots; in-app chat; AI chatbot for adding events (URL input only
 - **Curated city (`src/shared/cities.ts`):** focused on **Athens** (with lat/lng, country, IANA zone and metro aliases) plus "Other / anywhere". `luma-nearby` always runs for Athens (and any future curated city with ≥ 1 user).
 - **Location tier computed per user at scoring time:** `online` / `local` (event city or nearest scouted city = user's city) / `country` / `abroad`, using the ported `normalize.ts` logic with the user's city as "home".
 - **GitHub Actions cron** (daily 05:17 UTC + backup 15:47 UTC, `concurrency: scout`): ingest → score new events for all onboarded users → send due digests. Free, and the same pattern as `events_agent`.
-- **Resend for email; Google OAuth + email/password for auth:** email sending is never on the sign-up path.
+- **Resend for email; Google OAuth + email/password for auth:** Resend sends digests over REST and, as Supabase's SMTP, the auth emails (confirmation, reset).
 - **No Telegram, no Worker, no Turso:** the bot, webhook, reminders and libSQL store are not ported.
 
 ## Ingestion (global, cron/CLI)
@@ -132,7 +132,7 @@ Telegram/Discord bots; in-app chat; AI chatbot for adding events (URL input only
 
 ## API (all under `/api`, JSON, JWT bearer)
 
-`GET /me` (includes `age` and `scoringCapped`), `PUT /me` (onboarding + settings; saves and returns, never calls the LLM; returns `429 scoring_cap_reached` when capped and changing scoring fields to an uncached hash) · `POST /score` (background scoring of the top 50 unscored for the current profile) · `GET /feed?type=&format=&min=&view=` (returns `scoringPending`, `scoringState`, and `unscoredCount`) · `POST /events/:id/status` · `POST /events/dismissed/clear` (moves all dismissed events to `hidden`) · `POST /events/from-url` (answers newline-delimited JSON: a line per stage, Fetching → Reading → Scoring, then the result; 10/day per user, one at a time per user, returns `score_cap` when daily scoring cap is hit) · `GET /events/:id/goers` · `GET /sources` (user's watched sources + read-only summary of global curated feeds) · `POST /sources` (adds a watched source via SSRF-guarded fetch + deterministic feed detection or Haiku `source_check`; max 3/user, 5 checks/day) · `DELETE /sources/:id` (removes one watched source for the caller) · `POST /digest/send-now` (3/hour, one at a time per user) · `GET|POST /unsubscribe?token=` (HMAC-signed, no auth; POST is the mail client's one-click) · replay mode only: `POST /__test/auth/signup`, `POST /__test/auth/signin` (offline email/password accounts for E2E; the browser uses them instead of supabase-js when built with `LINEUP_MODE=replay`), `GET /__test/outbox`, `GET /__test/llm-calls`.
+`GET /me` (includes `age` and `scoringCapped`), `PUT /me` (onboarding + settings; saves and returns, never calls the LLM; returns `429 scoring_cap_reached` when capped and changing scoring fields to an uncached hash) · `POST /score` (background scoring of the top 50 unscored for the current profile) · `GET /feed?type=&format=&min=&view=` (returns `scoringPending`, `scoringState`, and `unscoredCount`) · `POST /events/:id/status` · `POST /events/dismissed/clear` (moves all dismissed events to `hidden`) · `POST /events/from-url` (answers newline-delimited JSON: a line per stage, Fetching → Reading → Scoring, then the result; 10/day per user, one at a time per user, returns `score_cap` when daily scoring cap is hit) · `GET /events/:id/goers` · `GET /sources` (user's watched sources + read-only summary of global curated feeds) · `POST /sources` (adds a watched source via SSRF-guarded fetch + deterministic feed detection or Haiku `source_check`; max 3/user, 5 checks/day) · `DELETE /sources/:id` (removes one watched source for the caller) · `POST /digest/send-now` (3/hour, one at a time per user) · `GET|POST /unsubscribe?token=` (HMAC-signed, no auth; POST is the mail client's one-click) · replay mode only: `POST /__test/auth/{signup,signin,resend,recover,verify,password}` and `GET /__test/auth/mail` (offline email/password accounts with confirmation and reset for E2E; auth emails land in the replay mailbox as links carrying a one-time `#replay_token=`; the browser uses them instead of supabase-js when built with `LINEUP_MODE=replay`), `GET /__test/outbox`, `GET /__test/llm-calls`.
 
 ## External services
 
@@ -169,7 +169,7 @@ Telegram/Discord bots; in-app chat; AI chatbot for adding events (URL input only
   - missing `RESEND_API_KEY` / `RESEND_FROM` / `UNSUBSCRIBE_SECRET` disables digests only (Send now answers 503, the cron skips the step); the rest of the app runs;
   - send errors are recorded as `failed` and retried by the next cron;
   - "Send digest now" is limited to 3/hour per user; a send the mail service refused (`failed`) doesn't count.
-- **Auth:** expired JWT → 401 → the client refreshes the session or shows sign-in. Google OAuth must be **published** (not in Testing) so any Google account can sign in, and published **without a custom logo** so no verification review is triggered.
+- **Auth:** expired JWT → 401 → the client refreshes the session or shows sign-in. An expired or reused email link → the page it lands on says so and offers a new one. Without the Resend SMTP, Supabase's built-in mailer allows only 2 auth emails an hour, so SMTP must be configured before confirmations go live. Google OAuth must be **published** (not in Testing) so any Google account can sign in, and published **without a custom logo** so no verification review is triggered.
 - **Over budget:** extraction stops for the run, scoring falls back to the heuristic, add-by-link returns "Lineup is at its AI budget today; try later". Each case is logged once.
 
 ## Risks
@@ -210,7 +210,7 @@ Fixtures: 6 ready events in MemoryStore, with recorded scoring responses for pro
 Plus one recorded page + extraction for `https://example.test/events/robotics-summit`.
 
 1. Open `/` → landing shows the headline and a "Get started" button → click it.
-2. Sign up with email `alex@example.test` / password → onboarding: city Athens, formats local + online, interests AI and robotics, goals "Win a robotics competition this year", social `https://github.com/alex`, Who's Going **on** → Continue.
+2. Sign up with email `alex@example.test` / password → "Check your inbox" → open the confirmation link from `/__test/auth/mail` → onboarding: city Athens, formats local + online, interests AI and robotics, goals "Win a robotics competition this year", social `https://github.com/alex`, Who's Going **on** → Continue.
 3. The feed shows loading skeletons while `POST /api/score` runs, then the strong lineup shows (a), (b), (c) in that order by score, while (e) (score 2) sits under the collapsed "Show 1 lower-scored event (under 6)" toggle; (d) and (f) are absent. Card (a) shows "9", its "Why it fits you" text, and expands its 4 sub-scores on "Why this score?". Card (b) shows "Application required", its deadline and its results date.
 4. Filter "8+ only" → only (a) and (b) remain. Clear the filter. Profile-disabled format chips (Travel) are hidden.
 5. Click "Add to calendar" on (b) → menu offers a pre-filled **Google Calendar** link (`action=TEMPLATE`) and **Apple / Outlook (.ics)**, which downloads a `.ics` file containing `SUMMARY:` with (b)'s title and the correct `DTSTART`. Clicking **Ask AI** offers pre-filled **Open in ChatGPT** / **Open in Claude** links and **Copy prompt (Gemini / any AI)**.
