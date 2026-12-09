@@ -7,6 +7,11 @@ on:
     - cron: "17 5 * * *"
     - cron: "47 15 * * *" # backup run
   workflow_dispatch:
+    inputs:
+      reextract:
+        description: "Also re-extract up to N ready events (npm run scout -- --reextract N); empty for a normal run"
+        required: false
+        default: ""
 
 concurrency:
   group: scout
@@ -26,8 +31,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run scout
+      - name: npm run scout
+        run: |
+          if [ -z "$REEXTRACT" ]; then
+            npm run scout
+          elif [[ "$REEXTRACT" =~ ^[1-9][0-9]{0,2}$ ]]; then
+            npm run scout -- --reextract "$REEXTRACT"
+          else
+            echo "reextract must be a whole number from 1 to 999" >&2
+            exit 1
+          fi
         env:
+          # Passed through env, never interpolated into the script: inputs are untrusted text.
+          REEXTRACT: ${{ inputs.reextract || '' }}
           LINEUP_MODE: live
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
