@@ -1,5 +1,5 @@
 {
-  "reviewed": "Labelled by Claude from the recorded page text on 2026-12-09. Needs a human check before it is treated as ground truth.",
+  "reviewed": "Labelled by Claude from the recorded page text on 2026-12-09; audited against the live pages by a second model and re-checked against the recorded pages by Claude on 2026-12-10, with the owner's review. Labels follow the recorded page, not today's live page.",
   "extraction": [
     {
       "page": "devpost-codegeist",
@@ -14,10 +14,10 @@
     },
     {
       "page": "devpost-neo4j",
-      "note": "Starts 21:00 New York time: the UTC day is the next day",
+      "note": "Ends 11 Dec 6:00pm PST / 9:00pm EST: the local day is the 11th; the start comes from Devpost's UTC listing, so its local day can shift",
       "status": ["ready"],
       "start": ["2026-11-11", "2026-11-12"],
-      "end": ["2026-12-11", "2026-12-12"],
+      "end": ["2026-12-11"],
       "access": ["open"],
       "online": true,
       "city": [null]
@@ -33,12 +33,13 @@
     },
     {
       "page": "devpost-twilio",
-      "note": "Runs across the new year; winners announced later (not the end)",
+      "note": "Deadline 25 Jan 2027 5:00pm PST; winners announced 19 Feb (not the end or the deadline)",
       "status": ["ready"],
       "start": ["2026-12-01"],
-      "end": ["2027-01-25", "2027-01-26"],
+      "end": ["2027-01-25"],
       "access": ["open"],
-      "online": true
+      "online": true,
+      "deadline": ["2027-01-25", null]
     },
     {
       "page": "mlh-hackcanada",
@@ -64,19 +65,22 @@
     },
     {
       "page": "mlh-sbhacks",
-      "note": "Thin page: dates only, the place comes from MLH's listing",
+      "note": "Thin page: dates and APPLY NOW; the place comes from MLH's listing",
       "status": ["ready"],
       "start": ["2027-01-09"],
       "end": ["2027-01-10"],
       "online": false,
-      "city": ["Isla Vista", "Santa Barbara", null]
+      "city": ["Isla Vista", "Santa Barbara"],
+      "access": ["application"]
     },
     {
       "page": "mlh-uottahack",
-      "note": "Empty page: nothing may be invented",
+      "note": "Recorded page is an empty script shell: nothing may be invented (the live page now says apply by 5 Dec); place from MLH's listing",
       "status": ["ready"],
       "deadline": [null],
-      "access": [null]
+      "access": [null],
+      "online": false,
+      "city": ["Ottawa"]
     },
     {
       "page": "luma-ai-digital-assets",
@@ -89,8 +93,8 @@
     },
     {
       "page": "luma-founders-running",
-      "note": "A running club for the startup scene: not a tech event",
-      "status": ["rejected"]
+      "note": "A running club for the startup scene (not a tech event), held 21 November",
+      "status": ["rejected", "closed"]
     },
     {
       "page": "luma-deep-tech",
@@ -103,8 +107,8 @@
     },
     {
       "page": "luma-data-analytics",
-      "note": "Sold out data meetup in Athens",
-      "status": ["ready"],
+      "note": "Sold-out data meetup in Athens: no longer taking registrations",
+      "status": ["ready", "closed"],
       "start": ["2026-12-20"],
       "online": false,
       "city": ["Athens"]
@@ -150,7 +154,7 @@
       "status": ["closed"],
       "start": ["2022-05-23"],
       "end": ["2022-05-24"],
-      "city": ["Athens"]
+      "city": ["Athens", "Αθήνα"]
     },
     {
       "page": "oppdesk-undp-internship",
@@ -163,10 +167,12 @@
     },
     {
       "page": "internship-apple-ml",
-      "note": "Script-rendered job page: almost no text, nothing may be invented",
+      "note": "Script-rendered job page: almost no text, nothing may be invented; place from the listing (London)",
       "status": ["ready"],
       "start": [null],
-      "deadline": [null]
+      "deadline": [null],
+      "online": false,
+      "city": ["London", null]
     },
     {
       "page": "internship-amazon-aws",
@@ -269,43 +275,73 @@
     {
       "profile": "athens-ai-student",
       "page": "luma-hackthechristmas",
-      "note": "Local AI hackathon: the kind of thing they asked for",
-      "expect": [6, 10]
+      "note": "Local AI hackathon, free, no cash prizes: fit 2-3 + payoff 1-2 + hands-on 2 + logistics 2",
+      "expect": [7, 9]
     },
     {
       "profile": "athens-ai-student",
       "page": "devpost-twilio",
-      "note": "Online voice-AI hackathon with prizes",
-      "expect": [5, 10]
+      "note": "Online voice-AI hackathon with $30k prizes: fit 2-3 + payoff 2 + hands-on 2 + logistics 2",
+      "expect": [7, 9]
     },
     {
       "profile": "athens-ai-student",
       "page": "luma-data-analytics",
-      "note": "Small sold-out data meetup: related, low payoff",
-      "expect": [1, 6]
+      "note": "Sold-out data meetup: related at best (fit 1-2), passive, local",
+      "expect": [2, 6]
     },
     {
       "profile": "athens-ai-student",
       "page": "luma-founders-running",
-      "note": "Not a tech event",
+      "note": "Not a tech event (and already over)",
       "expect": "hidden"
     },
     {
       "profile": "swe-intern-abroad",
       "page": "internship-amazon-aws",
-      "note": "Exactly their goal",
-      "expect": [6, 10]
+      "note": "Exactly their goal, but Berlin is abroad and unfunded: logistics 1 at most",
+      "expect": [7, 9]
     },
     {
       "profile": "swe-intern-abroad",
       "page": "oppdesk-undp-internship",
-      "note": "An internship, but policy and admin work in Seoul",
-      "expect": [1, 6]
+      "note": "Policy and admin internship in Seoul: loosely related at best and unfunded abroad, capped at 5",
+      "expect": [1, 5]
     },
     {
       "profile": "swe-intern-abroad",
       "page": "luma-founders-running",
-      "note": "Not a tech event",
+      "note": "Not a tech event (and already over)",
+      "expect": "hidden"
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "meetup-devstaff-robotics",
+      "note": "For kids aged 6-13: must be hidden for a 21-year-old",
+      "expect": "hidden"
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "ellis-winter-school-trento",
+      "note": "Strong AI winter school, but abroad and they didn't pick travel: hidden",
+      "expect": "hidden"
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "meetup-larissa-ai-agents",
+      "note": "On-topic free talks in another Greek city: fit 2-3, passive, same-country logistics 1",
+      "expect": [3, 6]
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "meetup-k8s-athens-vol29",
+      "note": "Kubernetes talks in Athens: off or loosely on topic for AI and startups",
+      "expect": [0, 4]
+    },
+    {
+      "profile": "swe-intern-abroad",
+      "page": "mlh-hackcanada",
+      "note": "Applications closed 7 December: hidden although it starts in January",
       "expect": "hidden"
     }
   ]
