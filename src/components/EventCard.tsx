@@ -12,6 +12,7 @@ import { buildAskAiPrompt, chatGptUrl, claudeUrl, type AskAiProfile } from "../l
 import { TYPE_LABEL } from "../lib/feed-query.ts";
 import { formatDay, formatEventDates, formatPlace, safeHttpUrl } from "../lib/format.ts";
 import { googleCalendarUrl, googleDeadlineCalendarUrl } from "../lib/ics.ts";
+import { isPartTimeRole } from "../shared/part-time.ts";
 import { hasTravelFunding } from "../shared/travel.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import {
@@ -140,12 +141,14 @@ function ScoreBreakdown({
   score,
   tier,
   travelSupport,
+  partTime,
   id,
 }: {
   parts: ScoreParts;
   score: number;
   tier: FeedEvent["tier"];
   travelSupport: string | null;
+  partTime: boolean;
   id: string;
 }) {
   const rawSum = parts.fit + parts.payoff + parts.handsOn + parts.logistics;
@@ -156,9 +159,11 @@ function ScoreBreakdown({
       ? "Capped at 2 because the topic is outside your interests."
       : parts.fit === 1 && rawSum > score
         ? "Capped at 5 because the topic is only loosely related to your interests."
-        : abroadOrdinary && rawSum > score
-          ? "Capped at 5: long-distance travel without funding needs standout payoff."
-          : null;
+        : tier === "abroad" && partTime && rawSum > score
+          ? "Capped at 5: a part-time role abroad is practical only if you already live there."
+          : abroadOrdinary && rawSum > score
+            ? "Capped at 5: long-distance travel without funding needs standout payoff."
+            : null;
   return (
     <div
       id={id}
@@ -596,6 +601,11 @@ export function EventCard({
                 score={event.score}
                 tier={event.tier}
                 travelSupport={event.travelSupport}
+                partTime={isPartTimeRole(event.type, [
+                  event.title,
+                  event.summary,
+                  event.eligibility,
+                ])}
               />
             )}
           </div>

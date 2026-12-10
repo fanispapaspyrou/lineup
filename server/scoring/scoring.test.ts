@@ -32,6 +32,7 @@ import {
   scoringPrompt,
   SCORING_SYSTEM,
   OFF_TOPIC_CAP,
+  PART_TIME_ABROAD_CAP,
   scoringUrl,
   totalScore,
   validateScores,
@@ -253,17 +254,30 @@ describe("tierFor", () => {
     // A suburb the aliases don't list is still the scouting city.
     expect(
       tierFor(
-        event({ ...scouted, locationText: "Zografou, Greece", city: "Zografou", country: "Greece" }),
+        event({
+          ...scouted,
+          locationText: "Zografou, Greece",
+          city: "Zografou",
+          country: "Greece",
+        }),
         "athens",
       ),
     ).toBe("local");
     expect(
-      tierFor(event({ ...scouted, locationText: "Μαρούσι", city: "Μαρούσι", country: "Ελλάδα" }), "athens"),
+      tierFor(
+        event({ ...scouted, locationText: "Μαρούσι", city: "Μαρούσι", country: "Ελλάδα" }),
+        "athens",
+      ),
     ).toBe("local");
     // Another curated city or another country is not.
     expect(
       tierFor(
-        event({ ...scouted, locationText: "Thessaloniki, Greece", city: "Thessaloniki", country: "Greece" }),
+        event({
+          ...scouted,
+          locationText: "Thessaloniki, Greece",
+          city: "Thessaloniki",
+          country: "Greece",
+        }),
         "athens",
       ),
     ).toBe("country");
@@ -275,7 +289,10 @@ describe("tierFor", () => {
     ).toBe("abroad");
     // A foreign city with no country is not pulled into the scouting city.
     expect(
-      tierFor(event({ ...scouted, locationText: "Berlin", city: "Berlin", country: null }), "athens"),
+      tierFor(
+        event({ ...scouted, locationText: "Berlin", city: "Berlin", country: null }),
+        "athens",
+      ),
     ).not.toBe("local");
     expect(
       tierFor(event({ ...scouted, locationText: "Venue", city: null, country: null }), "athens"),
@@ -585,7 +602,9 @@ describe("validateScores", () => {
         ],
       }),
       new Set([2]),
-      new Map([[2, { tier: "abroad", travel_support: "Accommodation covered", payoff: 3, hands_on: 2 }]]),
+      new Map([
+        [2, { tier: "abroad", travel_support: "Accommodation covered", payoff: 3, hands_on: 2 }],
+      ]),
     );
     expect(philoxenia.get(2)?.score).toBe(10);
 
@@ -605,7 +624,9 @@ describe("validateScores", () => {
         ],
       }),
       new Set([3]),
-      new Map([[3, { tier: "abroad", travel_support: null, hasHomeCity: false, payoff: 1, hands_on: 2 }]]),
+      new Map([
+        [3, { tier: "abroad", travel_support: null, hasHomeCity: false, payoff: 1, hands_on: 2 }],
+      ]),
     );
     expect(anywhereUser.get(3)).toEqual({
       score: 7,
@@ -630,7 +651,11 @@ describe("validateScores", () => {
     });
     const asked = new Set([1]);
     const shared = { travel_support: null, payoff: 2, hands_on: 1, willingToTravel: true };
-    const local = validateScores(response, asked, new Map([[1, { ...shared, tier: "local" as const }]]));
+    const local = validateScores(
+      response,
+      asked,
+      new Map([[1, { ...shared, tier: "local" as const }]]),
+    );
     const abroad = validateScores(
       response,
       asked,
@@ -1262,6 +1287,33 @@ describe("rules enforced in code", () => {
     expect(logisticsCap(undefined, 0)).toBe(PART_MAX.logistics);
   });
 
+  it("caps part-time and working-student internships abroad at 5, not at home", () => {
+    const parts: RawScoreParts = { eligible: true, fit: 3, payoff: 3, hands_on: 2, logistics: 2 };
+    const role = (summary: string, extra: Record<string, unknown> = {}) => ({
+      tier: "abroad" as const,
+      type: "internship",
+      travel_support: "Relocation support",
+      title: "Software Engineer Intern",
+      summary,
+      ...extra,
+    });
+    const partTime = "Part-time internship in Würselen, about 20hrs per week.";
+    expect(totalScore(parts, role(partTime))).toBe(PART_TIME_ABROAD_CAP);
+    expect(totalScore(parts, role("Paid role.", { title: "Working Student Data Engineer" }))).toBe(
+      PART_TIME_ABROAD_CAP,
+    );
+    expect(totalScore(parts, role("Student worker in Glostrup."))).toBe(PART_TIME_ABROAD_CAP);
+    expect(totalScore(parts, role("Approximately 20 hours/week."))).toBe(PART_TIME_ABROAD_CAP);
+    // Full-time abroad, the same role at home or in the same country, and non-internships keep their score.
+    expect(totalScore(parts, role("12-week full-time summer internship, 40 hours per week."))).toBe(
+      10,
+    );
+    expect(totalScore(parts, role(partTime, { tier: "local", travel_support: null }))).toBe(10);
+    expect(totalScore(parts, role(partTime, { type: "conference" }))).toBe(10);
+    // With no home city nothing is known to be far away.
+    expect(totalScore(parts, role(partTime, { hasHomeCity: false }))).toBe(10);
+  });
+
   it("lowers logistics for cost and an imminent deadline", () => {
     const context = {
       tier: "local" as const,
@@ -1308,7 +1360,18 @@ describe("rules enforced in code", () => {
     const local = validateScores(
       response,
       new Set([1]),
-      new Map([[1, { tier: "local" as const, travel_support: null, type: "fellowship", payoff: null, hands_on: null }]]),
+      new Map([
+        [
+          1,
+          {
+            tier: "local" as const,
+            travel_support: null,
+            type: "fellowship",
+            payoff: null,
+            hands_on: null,
+          },
+        ],
+      ]),
     );
     // 3 fit + 2 neutral programme payoff + 1 neutral hands-on + 2 logistics.
     expect(local.get(1)?.score).toBe(8);
