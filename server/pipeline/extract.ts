@@ -1026,9 +1026,16 @@ export function validateExtraction(raw: Extraction, event: StoredEvent, page: Pa
     accessType = access.value;
     unverified.delete("access");
   } else if (access.state === "unconfirmed") {
-    // Like dates: an unconfirmed answer fills a gap but never replaces access the source listed
-    // (Devpost's invite-only flag) or an earlier verified answer. A disagreement is flagged.
-    accessType ??= access.value;
+    // An unconfirmed answer may only make access stricter: it fills a gap or tightens a value that
+    // is itself a guess (Devpost lists every hackathon "open", flagged), never loosens one ("invite"
+    // stays invite) and never replaces one an earlier check verified.
+    const guessed = accessType === null || event.unverifiedFields.includes("access");
+    if (
+      guessed &&
+      (accessType === null || ACCESS_STRICTNESS[access.value] > ACCESS_STRICTNESS[accessType])
+    ) {
+      accessType = access.value;
+    }
     unverified.add("access");
   } else if (access.state === "unverified") {
     unverified.add("access");
@@ -1306,6 +1313,9 @@ type EnumCheck<T> =
  * Short quotes that still state an access value in its own words: Devpost's "Public" label, an
  * "Apply" or "Invite only" button. Other enums ("Online", "Teams") need a longer quote.
  */
+/** How restrictive each access type is: an unconfirmed answer may only move up. */
+const ACCESS_STRICTNESS: Record<AccessType, number> = { open: 0, application: 1, invite: 2 };
+
 const SHORT_ACCESS_WORDING: Record<AccessType, Stems> = {
   open: [...OPEN_STRONG, "public"],
   application: APPLY,
@@ -1351,6 +1361,39 @@ function checkEnum<T extends string>(
  * Where a validated event goes next (SPEC "Ingestion" step 4). `unusedEndsAt` (see Validated)
  * closes an undated event whose own, year-less dates are past.
  */
+/**
+ * When an undated event closes, from page dates whose year the page never shows (`unusedEndsAt`,
+ * in the year the model gave): once both readings are past, the model's year and the year nearest
+ * today. So "21–22 November" is over on 10 December, while "March 3" on a page last updated in 2024
+ * stays visible (flagged) until the coming March 3 rather than hiding a possible new edition.
+ */
+export function yearlessClosesAt(unusedEndsAt: string, now: Date): string {
+  const given = new Date(unusedEndsAt);
+  if (given >= now) return given.toISOString();
+  const nearest = [-1, 0, 1]
+    .map((shift) => {
+      const year = now.getUTCFullYear() + shift;
+      // 29 February in a year without one is the 28th, not 1 March.
+      const lastDay = new Date(Date.UTC(year, given.getUTCMonth() + 1, 0)).getUTCDate();
+      const date = new Date(given);
+      date.setUTCFullYear(year, given.getUTCMonth(), Math.min(given.getUTCDate(), lastDay));
+      return date;
+    })
+    .reduce((best, date) =>
+      Math.abs(date.getTime() - now.getTime()) < Math.abs(best.getTime() - now.getTime())
+        ? date
+        : best,
+    );
+  return nearest.toISOString();
+}
+
+/** The closing time to store for an undated event with year-less page dates; null otherwise. */
+export function undatedClosesAt(validated: Validated, now: Date): string | null {
+  return validated.update.endsAt === null && validated.unusedEndsAt !== null
+    ? yearlessClosesAt(validated.unusedEndsAt, now)
+    : null;
+}
+
 export function decideStatus(
   update: Pick<ExtractionUpdate, "endsAt" | "applyDeadline">,
   isTech: boolean,
@@ -1360,7 +1403,13 @@ export function decideStatus(
   const nowIso = now.toISOString();
   if (!isTech) return "rejected";
   if (update.endsAt !== null && update.endsAt < nowIso) return "closed";
-  if (update.endsAt === null && unusedEndsAt !== null && unusedEndsAt < nowIso) return "closed";
+  if (
+    update.endsAt === null &&
+    unusedEndsAt !== null &&
+    yearlessClosesAt(unusedEndsAt, now) < nowIso
+  ) {
+    return "closed";
+  }
   // Registration or application closed, whatever the access type.
   if (update.applyDeadline !== null && update.applyDeadline < nowIso) return "closed";
   return "ready";

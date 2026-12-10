@@ -268,15 +268,18 @@ export interface Store {
   /**
    * Writes extracted fields and the resulting status, if the event is still pending extraction.
    * Marks the event rated now, unless `keepRatedAt` (revalidation re-checks an old answer: it isn't
-   * a new extraction, so --reextract's oldest-first order must not change).
+   * a new extraction, so --reextract's oldest-first order must not change). `closesAt` (undated
+   * events only, from year-less page dates) replaces the stored closing time; null clears it.
    */
   applyExtraction(
     eventId: number,
     update: ExtractionUpdate,
     status: EventStatus,
     now: Date,
-    options?: { keepRatedAt?: boolean },
+    options?: { keepRatedAt?: boolean; closesAt?: string | null },
   ): Promise<void>;
+  /** Closes ready events whose stored `closesAt` has passed; returns how many. */
+  closeExpired(now: Date): Promise<number>;
   /** Moves an event to the back of the extraction queue (its page or call failed, not counted). */
   deferExtraction(eventId: number, now: Date): Promise<void>;
   /** Counts an unusable LLM answer for the event; after `maxAttempts` it becomes extraction_failed. */

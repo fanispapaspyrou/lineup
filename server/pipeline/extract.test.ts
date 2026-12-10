@@ -16,6 +16,8 @@ import {
   type Extraction,
   checkedSummary,
   dateQuoteVerdict,
+  undatedClosesAt,
+  yearlessClosesAt,
   MAX_SUMMARY_CHARS,
 } from "./extract.js";
 import { costUsd, HAIKU, SONNET, worstCaseCostUsd } from "./llm.js";
@@ -1139,20 +1141,60 @@ describe("real extractions the checks used to drop", () => {
   });
 
   it("closes an undated event whose own year-less dates are past, and keeps future ones open", () => {
-    const yearless = (value: string) =>
+    // `now` is 1 Dec 2026.
+    const yearless = (value: string, quote: string) =>
       validateExtraction(
-        extraction({
-          start: { value, evidence: "Tuesday, 3 March", confidence: "high" },
-          end: none,
-        }),
+        extraction({ start: { value, evidence: quote, confidence: "high" }, end: none }),
         undated,
-        pageWith("<h1>AI Night</h1><p>Tuesday, 3 March</p><p>© 2024 Org</p>"),
+        pageWith(`<h1>AI Night</h1><p>${quote}</p><p>© 2024 Org</p>`),
       );
-    const past = yearless("2026-03-03");
+    // Ten days ago in any reading: over.
+    const past = yearless("2026-11-21", "Saturday, 21 November");
     expect(past.update.startsAt).toBeNull();
     expect(decideStatus(past.update, true, now, past.unusedEndsAt)).toBe("closed");
-    const future = yearless("2027-03-03");
+    const future = yearless("2027-03-03", "Tuesday, 3 March");
     expect(decideStatus(future.update, true, now, future.unusedEndsAt)).toBe("ready");
+    // The model read last March, but the nearest March 3 is three months ahead: a stale page may
+    // still describe a coming edition, so it stays visible (flagged, undated) rather than hidden.
+    const ambiguous = yearless("2026-03-03", "Tuesday, 3 March");
+    expect(ambiguous.update.unverifiedFields).toContain("dates");
+    expect(decideStatus(ambiguous.update, true, now, ambiguous.unusedEndsAt)).toBe("ready");
+    // It still closes later, once the coming March 3 is over (stored; the scout closes it then).
+    expect(undatedClosesAt(ambiguous, now)).toBe("2027-03-03T23:59:59.000Z");
+    expect(undatedClosesAt(future, now)).toBe("2027-03-03T23:59:59.000Z");
+    // 29 February read into a year without one is the 28th.
+    expect(yearlessClosesAt("2024-02-29T23:59:59.000Z", new Date("2026-12-10T12:00:00Z"))).toBe(
+      "2027-02-28T23:59:59.000Z",
+    );
+  });
+
+  it("lets an unconfirmed access answer tighten listed access, never loosen it", () => {
+    const access = (value: "open" | "application" | "invite", listed: StoredEvent["accessType"]) =>
+      validateExtraction(
+        extraction({
+          access: { value, evidence: "Build AI agents over one weekend", confidence: "high" },
+        }),
+        { ...undated, accessType: listed, unverifiedFields: ["access"] },
+        pageWith("<h1>Agents Hack</h1><p>Build AI agents over one weekend</p>"),
+      ).update;
+    // Devpost lists every hackathon as open (a guess): the page may say it screens entrants.
+    expect(access("application", "open").accessType).toBe("application");
+    // But a value an earlier check verified (not flagged) is never replaced by an unconfirmed one.
+    const verifiedOpen = validateExtraction(
+      extraction({
+        access: {
+          value: "application",
+          evidence: "Build AI agents over one weekend",
+          confidence: "high",
+        },
+      }),
+      { ...undated, accessType: "open", unverifiedFields: [] },
+      pageWith("<h1>Agents Hack</h1><p>Build AI agents over one weekend</p>"),
+    ).update;
+    expect(verifiedOpen.accessType).toBe("open");
+    expect(access("open", "invite").accessType).toBe("invite");
+    expect(access("open", null).accessType).toBe("open");
+    expect(access("application", "open").unverifiedFields).toContain("access");
   });
 
   it("keeps a year-less multi-day event open until its last day", () => {

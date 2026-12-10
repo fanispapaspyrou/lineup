@@ -35,6 +35,8 @@ import {
 
 interface EventRow {
   event: StoredEvent;
+  /** Pipeline only (see Store.applyExtraction). */
+  closesAt?: string | null;
   extractAttempts: number;
   firstSeenAt: string;
   updatedAt: string;
@@ -189,15 +191,29 @@ export class MemoryStore implements Store {
     update: ExtractionUpdate,
     status: EventStatus,
     now: Date,
-    options: { keepRatedAt?: boolean } = {},
+    options: { keepRatedAt?: boolean; closesAt?: string | null } = {},
   ): Promise<void> {
     const row = this.find(eventId);
     if (row?.event.status === "pending_extraction") {
       const rated = options.keepRatedAt === true ? {} : { ratedAt: now.toISOString() };
       Object.assign(row.event, structuredClone(update), { status, ...rated });
+      if (options.closesAt !== undefined) row.closesAt = options.closesAt;
       row.updatedAt = now.toISOString();
     }
     return Promise.resolve();
+  }
+
+  closeExpired(now: Date): Promise<number> {
+    let closed = 0;
+    for (const row of this.events) {
+      const at = row.closesAt ?? null;
+      if (row.event.status === "ready" && at !== null && at < now.toISOString()) {
+        row.event.status = "closed";
+        row.updatedAt = now.toISOString();
+        closed++;
+      }
+    }
+    return Promise.resolve(closed);
   }
 
   deferExtraction(eventId: number, now: Date): Promise<void> {
