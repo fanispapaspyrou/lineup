@@ -88,6 +88,21 @@ export function AppHome() {
   const [enabledTypes, setEnabledTypes] = useState<string[] | undefined>(undefined);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [scoring, setScoring] = useState(false);
+  // When the first scoring started: the scoring board resumes from here after a view switch.
+  const [scoringSince, setScoringSince] = useState<number | null>(null);
+  // Cards rise in only when the list first appears, never on a re-sort (that is FLIP's slide).
+  const [listEntered, setListEntered] = useState(false);
+  const listShown = load.state === "ready" && load.events.length > 0;
+  useEffect(() => {
+    if (!listShown || listEntered) return;
+    const timer = window.setTimeout(() => {
+      setListEntered(true);
+    }, 800);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [listShown, listEntered]);
+
   const [scoreAttempted, setScoreAttempted] = useState(false);
   // Per-filter view state: automatically resets whenever queryKey changes (zero setState-in-effect).
   const [viewUi, setViewUi] = useState<{
@@ -263,6 +278,7 @@ export function AppHome() {
         scoredOnce.current = true;
         setScoreAttempted(true);
         setScoring(true);
+        setScoringSince(Date.now());
         try {
           const result = await api<ScoreResponse>("/score", { method: "POST" });
           const next = await fetchFeed();
@@ -657,7 +673,7 @@ export function AppHome() {
             </p>
           )}
           {load.state === "ready" && waitingForScores && (
-            <ScoringStage count={load.unscoredCount} />
+            <ScoringStage count={load.unscoredCount} since={scoringSince} />
           )}
           {load.state === "loading" && (
             <ol className="flex flex-col" aria-label="Loading your lineup" aria-busy="true">
@@ -737,7 +753,7 @@ export function AppHome() {
             <>
               <ol
                 ref={listRef}
-                className={`lineup-print flex flex-col transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
+                className={`${listEntered ? "" : "lineup-print "}flex flex-col transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
                 aria-label={
                   query.view === "all" ? "Events, best match first" : `${viewLabel} events`
                 }
