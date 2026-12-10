@@ -4,6 +4,7 @@ import { cityById, homeById, homeLabel, type City } from "../../src/shared/citie
 import { matchCity } from "../pipeline/normalize.js";
 import type { Profile } from "../../src/shared/profile.js";
 import type { ScoreParts } from "../../src/shared/api.js";
+import { isPartTimeRole } from "../../src/shared/part-time.js";
 import { hasTravelFunding } from "../../src/shared/travel.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, UserScore } from "../store/store.js";
@@ -343,11 +344,13 @@ export interface ValidScore {
 /**
  * An off-topic event (fit 0) never scores above 2 and a loosely related one (fit 1) above 5, so
  * only a real topic match reaches 6+ however good the payoff and logistics; an ordinary abroad
- * event without travel funding caps at 5.
+ * event without travel funding caps at 5, and so does a part-time or working-student internship
+ * abroad (practical only for someone who already lives there).
  */
 export const OFF_TOPIC_CAP = 2;
 export const LOOSE_FIT_CAP = 5;
 export const ABROAD_ORDINARY_CAP = 5;
+export const PART_TIME_ABROAD_CAP = 5;
 
 export interface RawScoreParts extends Record<ScorePart, number> {
   eligible: boolean;
@@ -366,6 +369,9 @@ export interface ScoreContext {
   hasHomeCity?: boolean;
   /** Whether the person chose "willing to travel"; unknown counts as willing. */
   willingToTravel?: boolean;
+  /** Read for part-time and working-student roles. */
+  title?: string;
+  summary?: string | null;
 }
 
 /**
@@ -391,7 +397,8 @@ export function logisticsCap(context: ScoreContext | undefined, payoff: number):
 
 /** Currency marks that make a number a price. Other currencies are ignored (not judged). */
 const CURRENCY_BEFORE = /(?:[$€£]|\b(?:usd|eur|gbp|chf))\s?$/i;
-const CURRENCY_AFTER = /^\s?(?:[$€£]|(?:usd|eur|euros?|dollars?|gbp|pounds?|chf|ευρώ|ευρω)(?![\p{L}]))/iu;
+const CURRENCY_AFTER =
+  /^\s?(?:[$€£]|(?:usd|eur|euros?|dollars?|gbp|pounds?|chf|ευρώ|ευρω)(?![\p{L}]))/iu;
 /** Words that mark an amount as money the participant receives or doesn't pay. */
 const NOT_A_FEE =
   /\b(?:value|worth|waived|reimburs\w*|stipend|covered|grant|prize|award|refund\w*|scholarship|(?<!self[- ])funded|paid to)\b[^;,.]*$/i;
@@ -473,6 +480,16 @@ function isAbroadOrdinary(parts: RawScoreParts, context: ScoreContext | undefine
   );
 }
 
+/** A part-time or working-student internship abroad: only for people who already live there. */
+export function isPartTimeAbroad(context: ScoreContext | undefined): boolean {
+  return (
+    context !== undefined &&
+    context.hasHomeCity !== false &&
+    context.tier === "abroad" &&
+    isPartTimeRole(context.type, [context.title, context.summary])
+  );
+}
+
 /** The model's parts with the logistics cap applied: what is stored and shown. */
 export function cappedParts(parts: RawScoreParts, context?: ScoreContext): RawScoreParts {
   return { ...parts, logistics: Math.min(parts.logistics, logisticsCap(context, parts.payoff)) };
@@ -486,6 +503,7 @@ export function totalScore(parts: RawScoreParts, context?: ScoreContext): number
   if (capped.fit === 0) total = Math.min(total, OFF_TOPIC_CAP);
   else if (capped.fit === 1) total = Math.min(total, LOOSE_FIT_CAP);
   if (isAbroadOrdinary(capped, context)) total = Math.min(total, ABROAD_ORDINARY_CAP);
+  if (isPartTimeAbroad(context)) total = Math.min(total, PART_TIME_ABROAD_CAP);
   return total;
 }
 
