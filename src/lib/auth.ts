@@ -25,6 +25,8 @@ export interface AuthClient {
   signUp(email: string, password: string): Promise<SignUpResult>;
   signIn(email: string, password: string): Promise<void>;
   signInWithGoogle(): Promise<void>;
+  /** Signs in with an ID token from Google's button on our page (and the raw nonce behind it). */
+  signInWithGoogleIdToken(token: string, nonce: string): Promise<void>;
   /** Sends the sign-up confirmation email again (Supabase allows one a minute). */
   resendConfirmation(email: string): Promise<void>;
   /** Emails a reset link when the address has an account; succeeds the same way when it doesn't. */
@@ -226,6 +228,15 @@ class SupabaseAuthClient implements AuthClient {
     if (error !== null) throw new AuthFailure(error.code ?? error.message);
   }
 
+  async signInWithGoogleIdToken(token: string, nonce: string): Promise<void> {
+    const { error } = await this.client.auth.signInWithIdToken({
+      provider: "google",
+      token,
+      nonce,
+    });
+    if (error !== null) throw new AuthFailure(error.code ?? error.message);
+  }
+
   async refresh(): Promise<Session | null> {
     const { data, error } = await this.client.auth.refreshSession();
     return error === null ? this.toSession(data.session) : null;
@@ -335,6 +346,10 @@ class ReplayAuthClient implements AuthClient {
   }
 
   signInWithGoogle(): Promise<void> {
+    return Promise.reject(new AuthFailure("offline"));
+  }
+
+  signInWithGoogleIdToken(): Promise<void> {
     return Promise.reject(new AuthFailure("offline"));
   }
 

@@ -4,10 +4,10 @@ import {
   Button,
   ErrorText,
   FieldLabel,
-  GoogleMark,
   inputClass,
   Masthead,
 } from "../components/ui.tsx";
+import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
 import { useSession } from "../lib/session-context.ts";
 import { useEmailCooldown } from "../lib/use-cooldown.ts";
@@ -201,6 +201,17 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
     }
   };
 
+  const googleToken = async (token: string, nonce: string) => {
+    setError(null);
+    setBusy("google");
+    try {
+      await auth.signInWithGoogleIdToken(token, nonce);
+      void navigate("/app", { replace: true });
+    } catch (caught) {
+      fail(caught);
+    }
+  };
+
   const google = async () => {
     setError(null);
     setBusy("google");
@@ -226,10 +237,12 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
       }
     >
       {linkError !== null && <ErrorText>{linkError}</ErrorText>}
-      <Button variant="ghost" type="button" onClick={() => void google()} disabled={busy !== null}>
-        <GoogleMark />
-        {busy === "google" ? "Opening Google…" : "Continue with Google"}
-      </Button>
+      <GoogleSignIn
+        busy={busy === "google"}
+        disabled={busy !== null}
+        onRedirect={() => void google()}
+        onCredential={(token, nonce) => void googleToken(token, nonce)}
+      />
 
       <div className="flex items-center gap-4 text-muted" aria-hidden="true">
         <span className="h-px flex-1 bg-ink/20" />
