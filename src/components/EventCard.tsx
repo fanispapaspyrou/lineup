@@ -154,9 +154,11 @@ function ScoreBreakdown({
     ? "Scored 0 because eligibility doesn't match your profile."
     : parts.fit === 0 && rawSum > score
       ? "Capped at 2 because the topic is outside your interests."
-      : abroadOrdinary && rawSum > score
-        ? "Capped at 5: long-distance travel without funding needs standout payoff."
-        : null;
+      : parts.fit === 1 && rawSum > score
+        ? "Capped at 5 because the topic is only loosely related to your interests."
+        : abroadOrdinary && rawSum > score
+          ? "Capped at 5: long-distance travel without funding needs standout payoff."
+          : null;
   return (
     <div
       id={id}
