@@ -39,7 +39,13 @@ import {
   type RawScoreParts,
   type ScorePart,
 } from "./prompt.js";
-import { DAILY_SCORE_CALLS, scoreAllUsers, scoreUser, tasteFrom } from "./score-user.js";
+import {
+  candidatesFor,
+  DAILY_SCORE_CALLS,
+  scoreAllUsers,
+  scoreUser,
+  tasteFrom,
+} from "./score-user.js";
 
 const now = new Date("2026-12-05T10:00:00.000Z");
 
@@ -360,6 +366,32 @@ describe("heuristicScore", () => {
     expect(best).toBe(7);
     // No stored payoff yet: an ordinary event counts as modest payoff (+1).
     expect(heuristicScore(event({ tags: [], title: "Mixer" }), profile, "abroad", now)).toBe(2);
+  });
+
+  it("keeps ranking past the displayed cap, so a local event isn't lost among online ones", () => {
+    // Both reach the displayed 7; the online one starts sooner. Before the fix the tie went to
+    // the earlier date, and adding Online pushed nearby 8s out of the first scoring batch.
+    const local = event({
+      id: 1,
+      tags: ["ai", "robotics"],
+      payoff: 3,
+      startsAt: "2026-12-20T08:00:00.000Z",
+      endsAt: null,
+    });
+    const online = event({
+      id: 2,
+      tags: ["ai", "robotics"],
+      payoff: 3,
+      isOnline: true,
+      city: null,
+      country: null,
+      locationText: "Online",
+      startsAt: "2026-12-12T08:00:00.000Z",
+      endsAt: null,
+    });
+    const [first, second] = candidatesFor(profile, [online, local], new Map(), now);
+    expect([first?.heuristic, second?.heuristic]).toEqual([7, 7]);
+    expect(first?.event.id).toBe(1);
   });
 
   it("ranks high-payoff opportunities above ordinary events in the same place", () => {

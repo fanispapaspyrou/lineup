@@ -11,7 +11,7 @@ import {
 } from "../pipeline/llm.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, Store, UserEventStatus, UserScore } from "../store/store.js";
-import { heuristicScore, inWindow, isCandidate, tierFor } from "./match.js";
+import { heuristicScore, inWindow, isCandidate, preRank, tierFor } from "./match.js";
 import {
   eventCard,
   eventHash,
@@ -89,12 +89,25 @@ export interface ScoreResult {
 export interface Candidate {
   event: PublicEvent;
   tier: LocationTier;
+  /** The 0–7 "Quick match" shown when the LLM didn't score it. */
   heuristic: number;
+  /** Uncapped pre-rank: which candidates get AI-scored first. */
+  rank: number;
 }
 
-/** Sort order for unscored events: heuristic score, then soonest, then oldest id. */
+export function toCandidate(
+  event: PublicEvent,
+  profile: Pick<Profile, "interests" | "formats">,
+  tier: LocationTier,
+  now: Date,
+): Candidate {
+  const rank = preRank(event, profile, tier, now);
+  return { event, tier, heuristic: heuristicScore(event, profile, tier, now), rank };
+}
+
+/** Sort order for unscored events: pre-rank, then soonest, then oldest id. */
 export function byHeuristic(a: Candidate, b: Candidate): number {
-  if (a.heuristic !== b.heuristic) return b.heuristic - a.heuristic;
+  if (a.rank !== b.rank) return b.rank - a.rank;
   const aStart = a.event.startsAt ?? "9999";
   const bStart = b.event.startsAt ?? "9999";
   if (aStart !== bStart) return aStart < bStart ? -1 : 1;
@@ -125,7 +138,7 @@ export function candidatesFor(
       ? status === undefined && event.status === "ready" && inWindow(event, now)
       : isCandidate(event, profile, tier, status, now);
     if (!visible) continue;
-    candidates.push({ event, tier, heuristic: heuristicScore(event, profile, tier, now) });
+    candidates.push(toCandidate(event, profile, tier, now));
   }
   // Events the user pasted themselves always rank ahead of the heuristic cut so they get AI-scored first.
   return candidates.sort((a, b) => {
@@ -223,7 +236,7 @@ export async function scoreLinkEvent(
   );
   if (fresh) return { status: "fresh", llmScored: 0, heuristic: 0, notes: [] };
   const tier = tierFor(event, profile.cityId);
-  const candidate = { event, tier, heuristic: heuristicScore(event, profile, tier, deps.now()) };
+  const candidate = toCandidate(event, profile, tier, deps.now());
   const [events, statuses] = await Promise.all([
     deps.store.readyEvents(deps.now()),
     deps.store.statusesFor(userId),
