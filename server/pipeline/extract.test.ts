@@ -5,6 +5,7 @@ import {
   decideStatus,
   ENUM_SUPPORT,
   evidenceMatchesDate,
+  hybridNeedsPresence,
   linkIsTrusted,
   numbersSupported,
   yearIsShown,
@@ -1267,5 +1268,120 @@ describe("real extractions the checks used to drop", () => {
     expect(participation.either("1 to 4 members per team")).toBe(true);
     expect(participation.either("teams compete for the 1 500 prize")).toBe(false); // "$1,500"
     expect(participation.either("teams register by december 1 2026")).toBe(false);
+  });
+});
+
+describe("hybrid attendance", () => {
+  // Quotes taken from live pages that were shown as "online" before this rule.
+  const HYBRID_HTML = `<html><body>
+<h1>Opportunity</h1>
+<p>Runs 10 December 2026, 10:00 to 12 December 2026, 18:00 (Athens time, Europe/Athens).</p>
+<p>Anyone can join &amp; register for free. <a href="https://forms.example.org/x">Sign up</a></p>
+<p>A hybrid working model, combining collaboration in the Katowice office with the flexibility of remote work.</p>
+<p>Round 1 – Idea Submission (Online | 10–20 January 2027); Round 3 – Grand Finale (Offline | Gurugram)</p>
+<p>The hackathon follows a hybrid format.</p>
+<p>Online idea submission; offline 24-hour grand finale at PICT, Pune</p>
+<p>Join the largest challenge-driven in-person &amp; online hackathon</p>
+<p>This will be a hybrid event hosted in the Coherent Solution Bulgaria Office.</p>
+<p>Shortlisted teams demo them live at the finale in Mumbai.</p>
+</body></html>`;
+  const hybridPage = readPage("https://hack.devpost.com/", HYBRID_HTML);
+  const hybrid = (evidence: string) => ({
+    value: "hybrid" as const,
+    evidence,
+    confidence: "high" as const,
+  });
+  const run = (type: StoredEvent["type"], overrides: Partial<Extraction>) =>
+    validateExtraction(extraction(overrides), { ...event, type }, hybridPage).update.isOnline;
+
+  it("places a hybrid internship at its office: the person has to live there", () => {
+    const quote =
+      "A hybrid working model, combining collaboration in the Katowice office with the flexibility of remote work.";
+    expect(run("internship", { attendance: hybrid(quote) })).toBe(false);
+  });
+
+  it("places a hybrid contest with an on-site final at its venue", () => {
+    expect(
+      run("hackathon", {
+        attendance: hybrid(
+          "Round 1 – Idea Submission (Online | 10–20 January 2027); Round 3 – Grand Finale (Offline | Gurugram)",
+        ),
+      }),
+    ).toBe(false);
+    // The on-site final is only in the location, not in the attendance quote.
+    expect(
+      run("hackathon", {
+        attendance: hybrid("The hackathon follows a hybrid format"),
+        location: {
+          value: "Online idea submission; offline 24-hour grand finale at PICT, Pune",
+          evidence: "Online idea submission; offline 24-hour grand finale at PICT, Pune",
+          confidence: "high",
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("places it on site even when the quote doesn't confirm hybrid, but only from a page quote", () => {
+    // "finale in Mumbai" doesn't say hybrid (unconfirmed); dropping "online" only tightens.
+    expect(run("hackathon", { attendance: hybrid("demo them live at the finale in Mumbai") })).toBe(
+      false,
+    );
+    // A quote that isn't on the page, or a low-confidence one, changes nothing.
+    expect(run("hackathon", { attendance: hybrid("Grand finale in Mumbai, on site") })).toBe(true);
+    expect(
+      run("hackathon", {
+        attendance: { ...hybrid("demo them live at the finale in Mumbai"), confidence: "low" },
+      }),
+    ).toBe(true);
+  });
+
+  it("tells on-site rounds from other hybrid wording", () => {
+    const needs = (type: string, quote: string, location: string | null = null) =>
+      hybridNeedsPresence(type, [quote, location]);
+    expect(needs("hackathon", "ROUND 2 – OFFLINE HACKATHON")).toBe(true);
+    expect(needs("hackathon", "demo them live at the finale in Mumbai")).toBe(true);
+    expect(
+      needs(
+        "hackathon",
+        "Round 1 – Idea Submission (Online | 10–20 January 2027); Round 3 – Grand Finale (Offline | Gurugram)",
+      ),
+    ).toBe(true);
+    expect(needs("internship", "Hybrid: 3 days onsite", "Basel")).toBe(true);
+    // Fully joinable online, or an on-site part that isn't a final or later round.
+    expect(needs("conference", "Hybrid: offline in Athens and online via Zoom")).toBe(false);
+    expect(needs("conference", "Main stage in person and online")).toBe(false);
+    expect(needs("meetup", "Roundtable in person and on Zoom")).toBe(false);
+    expect(needs("hackathon", "Hybrid hackathon: join online or in person, finals included")).toBe(
+      false,
+    );
+    expect(needs("hackathon", "Grand finale streamed online via YouTube")).toBe(false);
+    expect(needs("hackathon", "Round 1 and round 2 can be attended in person or online")).toBe(
+      false,
+    );
+    expect(
+      needs("hackathon", "Online idea submission followed by an offline hackathon at PICT, Pune"),
+    ).toBe(false);
+    expect(
+      needs("scholarship", "Hybrid info sessions; final round of applications closes in May"),
+    ).toBe(false);
+    expect(needs("conference", "Υβριδική εκδήλωση, τελική προθεσμία εγγραφής 1 Δεκεμβρίου")).toBe(
+      false,
+    );
+  });
+
+  it("keeps hybrid events that can be joined fully online as online", () => {
+    expect(
+      run("hackathon", {
+        attendance: hybrid("Join the largest challenge-driven in-person & online hackathon"),
+      }),
+    ).toBe(true);
+    // An office as the venue of a hybrid conference doesn't mean it's a job.
+    expect(
+      run("conference", {
+        attendance: hybrid(
+          "This will be a hybrid event hosted in the Coherent Solution Bulgaria Office.",
+        ),
+      }),
+    ).toBe(true);
   });
 });

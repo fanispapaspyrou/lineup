@@ -518,6 +518,50 @@ const ONLINE: Stems = [
 ];
 const IN_PERSON: Stems = ["in person", "on site", "onsite", "venue", "δια ζωσης"];
 const HYBRID: Stems = ["hybrid", "υβριδικ"];
+/** A final or a later round: "Grand Finale", "finals", "Round 2", "second phase". Folded. */
+const LATER_ROUND: Stems = [
+  "finale",
+  "finals",
+  "final round",
+  "grand final",
+  "round 2",
+  "round 3",
+  "round two",
+  "round three",
+  "second round",
+  "2nd round",
+  "phase 2",
+  "phase two",
+  "second phase",
+];
+/** Wording that puts a round on site. Folded. */
+const ON_SITE: Stems = ["offline", "on site", "onsite", "in person", "venue", "δια ζωσης"];
+/** "finale in Mumbai", "finals at PICT": a final with a place. Folded. */
+const FINAL_AT_PLACE =
+  /(?:^| )(?:grand )?final(?:e|s)? (?:(?:is|will be|held|takes place) )?(?:at|in) /;
+
+/**
+ * Whether a hybrid opportunity still needs the person on site, so it is placed at its city
+ * like an in-person event instead of counting as online: a hybrid internship (office days plus
+ * home days: you have to live there) or a contest whose final or later round is held on site.
+ * Each clause is judged alone ("Round 1 online; Grand Finale offline in Pune"), and one that also
+ * speaks of online ("finale streamed online", "rounds in person or online") never counts, so a
+ * hybrid that can be joined fully online stays online. `texts` are the attendance quote and the
+ * verified location.
+ */
+export function hybridNeedsPresence(type: string, texts: readonly (string | null)[]): boolean {
+  if (type === "internship") return true;
+  return texts
+    .filter((text) => text !== null)
+    .flatMap((text) => text.split(/[;\n]|[.,]\s/))
+    .map((clause) => foldText(clause))
+    .some(
+      (clause) =>
+        hasStem(clause, LATER_ROUND) &&
+        (hasStem(clause, ON_SITE) || FINAL_AT_PLACE.test(clause)) &&
+        !hasStem(clause, ONLINE),
+    );
+}
 const TEAM: Stems = ["team", "group", "ομαδ"];
 const SOLO: Stems = ["individual", "solo", "alone", "on your own", "single", "ατομικ"];
 
@@ -916,14 +960,22 @@ export function validateExtraction(raw: Extraction, event: StoredEvent, page: Pa
   // Attendance decides the location tier (local events rank higher), so only a verified one counts.
   const attendance = checkEnum(extraction.attendance, foldedPage, ENUM_SUPPORT.attendance);
   const attendanceUnclear = attendance.state === "unverified" || attendance.state === "unconfirmed";
-  let isOnline = event.isOnline;
-  if (attendance.state === "verified") isOnline = attendance.value !== "in_person";
-  else if (attendanceUnclear) unverified.add("location");
   const city = check("city", extraction.city);
   const country = check("country", extraction.country);
   unverified.delete("city");
   unverified.delete("country");
   const locationValue = short(check("location", extraction.location, { numbers: true }));
+  // Hybrid is online only when it can be joined fully online. One that still needs the person on
+  // site is placed at its city even from an unconfirmed quote that is on the page: dropping an
+  // "online" claim only makes the event harder to reach, like an unconfirmed access value.
+  const hybridOnSite =
+    extraction.attendance.value === "hybrid" &&
+    extraction.attendance.confidence !== "low" &&
+    evidenceOnPage(extraction.attendance.evidence, foldedPage, MIN_CRITICAL_QUOTE) &&
+    hybridNeedsPresence(event.type, [extraction.attendance.evidence, locationValue]);
+  let isOnline = event.isOnline;
+  if (hybridOnSite) isOnline = false;
+  else if (attendance.state === "verified") isOnline = attendance.value !== "in_person";
   const locationText = locationValue ?? event.locationText;
   const tierInput =
     city !== null || country !== null
