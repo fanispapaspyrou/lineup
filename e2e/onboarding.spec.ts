@@ -115,18 +115,29 @@ test("edits the profile from the feed and saves without changes", async ({ page 
   await expect(page.getByLabel("Your goal", { exact: true })).toHaveValue(
     "Ship a robot this spring",
   );
-  // Curated Greek cities, the Greece-wide home, and "Other / anywhere".
+  // Curated Greek cities, the Greece-wide home, and "Other / anywhere"; only Athens is out of beta.
   await expect(page.locator("#cityId option")).toHaveText([
     "Athens",
-    "Thessaloniki",
-    "Patras",
-    "Heraklion",
-    "Ioannina",
-    "Larissa",
-    "Volos",
-    "Elsewhere in Greece",
+    "Thessaloniki (beta)",
+    "Patras (beta)",
+    "Heraklion (beta)",
+    "Ioannina (beta)",
+    "Larissa (beta)",
+    "Volos (beta)",
+    "Elsewhere in Greece (beta)",
     "Other / anywhere",
   ]);
+});
+
+test("marks every city except Athens as beta in the city picker", async ({ page }) => {
+  await onboardAlex(page, `alex+beta${String(Date.now())}@example.test`);
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  const city = page.getByLabel("Your city", { exact: true });
+  await expect(city.locator("option[value=athens]")).toHaveText("Athens");
+  await expect(city.locator("option[value=thessaloniki]")).toHaveText("Thessaloniki (beta)");
+  await expect(page.getByText(/is in beta/)).toHaveCount(0);
+  await city.selectOption("thessaloniki");
+  await expect(page.getByText("Thessaloniki is in beta", { exact: false })).toBeVisible();
 });
 
 test("locks matching preferences when the daily AI re-scoring limit is reached", async ({

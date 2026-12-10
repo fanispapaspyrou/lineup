@@ -17,6 +17,16 @@ export interface City {
   countrywide?: boolean;
 }
 
+/**
+ * Homes with full local coverage. Every other home is in beta: few local sources yet, so the
+ * lineup there leans on online and travel picks.
+ */
+const FULL_COVERAGE = new Set(["athens"]);
+
+export function isBetaHome(home: City): boolean {
+  return !FULL_COVERAGE.has(home.id);
+}
+
 /** How a home reads in a sentence: "Athens, Greece", or "Greece (outside the listed cities)". */
 export function homeLabel(home: City): string {
   return home.countrywide === true

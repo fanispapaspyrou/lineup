@@ -9,7 +9,7 @@ import { ChevronIcon } from "../components/icons.tsx";
 import { Button, Masthead, mastLinkClass } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
 import { flyIntoCards, type Landing } from "../lib/poster.ts";
-import { homeById } from "../shared/cities.ts";
+import { homeById, isBetaHome } from "../shared/cities.ts";
 import { copyPrompt, type AskAiProfile } from "../lib/ask-ai.ts";
 import { auth } from "../lib/auth.ts";
 import {
@@ -571,6 +571,12 @@ export function AppHome() {
       : 0;
   const overnightSuffix =
     extraUnscored > 0 ? ` · ${String(extraUnscored)} more checked overnight` : "";
+  const home = profile?.cityId == null ? undefined : homeById(profile.cityId);
+  // Only people looking for nearby events need to know local coverage is thin.
+  const betaHome =
+    home !== undefined && isBetaHome(home) && profile?.formats.includes("local") === true
+      ? home
+      : undefined;
   const statusLine =
     scoring || waitingForScores
       ? "Scoring your top events…"
@@ -642,6 +648,12 @@ export function AppHome() {
               )}
               {statusLine}
             </p>
+            {betaHome !== undefined && (
+              <p className="text-sm text-muted">
+                {betaHome.countrywide === true ? "Outside Athens" : betaHome.name} is in beta: few
+                local sources yet, so nearby events are thin.
+              </p>
+            )}
           </div>
 
           <AddByLink onAdded={addedByLink} />
