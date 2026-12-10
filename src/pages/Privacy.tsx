@@ -5,7 +5,7 @@ import { Masthead } from "../components/ui.tsx";
 // when a feature changes what data Lineup collects or who processes it, update this page too.
 
 const CONTACT_EMAIL = "fpapaspyrou2008@gmail.com";
-const UPDATED = "9 December 2026";
+const UPDATED = "10 December 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -98,7 +98,11 @@ export function Privacy() {
               train its models on this API data by default.
             </li>
             <li>Resend: sending digest emails.</li>
-            <li>Google: sign-in, only if you choose "Continue with Google".</li>
+            <li>
+              Google: the sign-in and sign-up pages load Google's sign-in button from Google, so
+              Google sees that you opened them. Google only shares your name and email with us if
+              you choose "Continue with Google".
+            </li>
             <li>
               GitHub Actions: runs the daily job that finds new events, scores them for every user
               and sends digests, so it handles profiles and email addresses while it runs.
