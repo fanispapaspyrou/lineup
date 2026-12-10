@@ -1,13 +1,15 @@
 import { InstallApp } from "../components/InstallApp.tsx";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { AddByLink } from "../components/AddByLink.tsx";
 import { EventCard, EventCardSkeleton } from "../components/EventCard.tsx";
-import { ScoringStage } from "../components/ScoringStage.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
+import { PosterStage } from "../components/PosterStage.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
 import { Button, Masthead, mastLinkClass } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
+import { flyIntoCards, type Landing } from "../lib/poster.ts";
+import { homeById } from "../shared/cities.ts";
 import { copyPrompt, type AskAiProfile } from "../lib/ask-ai.ts";
 import { auth } from "../lib/auth.ts";
 import {
@@ -28,10 +30,21 @@ import type {
   FeedEvent,
   FeedResponse,
   MeResponse,
+  PosterTitle,
   ScoreResponse,
   ScoringState,
   UserEventStatus,
 } from "../shared/api.ts";
+
+/** The scoring poster's place line: "Athens · Online". */
+function posterPlace(profile: AskAiProfile | null): string {
+  const home = profile?.cityId == null ? undefined : homeById(profile.cityId);
+  const parts = [
+    home === undefined ? "Your lineup" : home.countrywide === true ? home.country : home.name,
+  ];
+  if (profile?.formats.includes("online") === true) parts.push("Online");
+  return parts.join(" · ");
+}
 
 /** Default "For you" cutoff: strong matches stay up front; lower scores sit behind a toggle. */
 const STRONG_MIN_SCORE = 6;
@@ -88,8 +101,15 @@ export function AppHome() {
   const [enabledTypes, setEnabledTypes] = useState<string[] | undefined>(undefined);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [scoring, setScoring] = useState(false);
-  // When the first scoring started: the scoring board resumes from here after a view switch.
-  const [scoringSince, setScoringSince] = useState<number | null>(null);
+  // The first scoring as a poster: the titles it bills, when it started, and whether the scores
+  // have landed (then it re-bills the real lineup and hands off to the cards).
+  const [poster, setPoster] = useState<{
+    titles: PosterTitle[];
+    since: number;
+    landed: boolean;
+  } | null>(null);
+  // Where the poster left each title, for the cards' titles to fly from once the list mounts.
+  const landing = useRef<Map<number, Landing> | null>(null);
   // Cards rise in only when the list first appears, never on a re-sort (that is FLIP's slide).
   const [listEntered, setListEntered] = useState(false);
   const listShown = load.state === "ready" && load.events.length > 0;
@@ -158,6 +178,21 @@ export function AppHome() {
   const listRef = useFlip<HTMLOListElement>(
     load.state === "ready" ? load.events.map((event) => event.id).join(",") : "",
   );
+
+  const posterShown = poster !== null && query.view === "all";
+  // The poster handed off: fly each card title in from where the poster billed it.
+  useLayoutEffect(() => {
+    const spots = landing.current;
+    const list = listRef.current;
+    if (posterShown || !listShown || spots === null || list === null) return;
+    landing.current = null;
+    flyIntoCards(list, spots);
+  }, [posterShown, listShown, listRef]);
+  const posterDone = useCallback((spots: Map<number, Landing>) => {
+    landing.current = spots;
+    setListEntered(true);
+    setPoster(null);
+  }, []);
 
   const showToast = (message: string, action?: Toast["action"]) => {
     setToast((previous) => ({
@@ -278,16 +313,21 @@ export function AppHome() {
         scoredOnce.current = true;
         setScoreAttempted(true);
         setScoring(true);
-        setScoringSince(Date.now());
+        if (feed.events.length === 0)
+          setPoster({ titles: feed.preview, since: Date.now(), landed: false });
         try {
           const result = await api<ScoreResponse>("/score", { method: "POST" });
           const next = await fetchFeed();
+          if (next !== null && next.events.length > 0)
+            setPoster((current) => (current === null ? null : { ...current, landed: true }));
+          else setPoster(null);
           if (result.capped === true && next !== null) {
             setLoad((current) =>
               current.state === "ready" ? { ...current, scoringState: "capped" } : current,
             );
           }
         } catch {
+          setPoster(null);
           // Leave the loading skeletons behind and surface a clear retry banner instead of spinning forever.
           if (alive()) {
             setLoad((current) =>
@@ -667,15 +707,22 @@ export function AppHome() {
               </div>
             )}
 
-          {onlyLowerAvailable && (
+          {onlyLowerAvailable && !posterShown && (
             <p className="mb-4 rounded-control border border-ink/20 bg-card px-4 py-3 text-muted">
               No 6+ matches right now — showing the {String(lowerScored.length)} closest below 6.
             </p>
           )}
-          {load.state === "ready" && waitingForScores && (
-            <ScoringStage count={load.unscoredCount} since={scoringSince} />
+          {load.state === "ready" && posterShown && (
+            <PosterStage
+              titles={poster.titles}
+              since={poster.since}
+              count={load.unscoredCount}
+              place={posterPlace(profile)}
+              final={poster.landed ? (onlyLowerAvailable ? lowerScored : featured) : null}
+              onDone={posterDone}
+            />
           )}
-          {load.state === "loading" && (
+          {(load.state === "loading" || (waitingForScores && !posterShown)) && (
             <ol className="flex flex-col" aria-label="Loading your lineup" aria-busy="true">
               <EventCardSkeleton />
               <EventCardSkeleton />
@@ -749,7 +796,7 @@ export function AppHome() {
             </div>
           )}
 
-          {load.state === "ready" && load.events.length > 0 && (
+          {load.state === "ready" && load.events.length > 0 && !posterShown && (
             <>
               <ol
                 ref={listRef}

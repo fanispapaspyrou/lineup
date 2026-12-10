@@ -1027,6 +1027,9 @@ describe("buildFeed", () => {
     expect(quick.unscoredCount).toBe(3);
     expect(quick.scoringPending).toBe(true);
     expect(quick.scoringState).toBe("pending");
+    // The poster bills the candidates being checked, best guess first.
+    expect(quick.preview.map((title) => title.id).sort()).toEqual([1, 2, 3]);
+    expect(quick.preview.find((title) => title.id === 3)?.title).toBe("Design night");
 
     const scored = [1, 2, 3].map((eventId) => ({
       eventId,
@@ -1048,6 +1051,7 @@ describe("buildFeed", () => {
     expect(feed.items.map((item) => item.event.id)).toEqual([3, 2]);
     expect(feed.scoringPending).toBe(false);
     expect(feed.unscoredCount).toBe(0);
+    expect(feed.preview).toEqual([]);
     // A recent Quick match waits; an old one is retried quietly.
     const quickRow = (scoredAt: string) =>
       [1, 2, 3].map((eventId) => ({
