@@ -75,6 +75,8 @@ export const scoutConfigSchema = z.strictObject({
         // Every public Luma event near each active city (cities with ≥ 1 user; Athens always).
         z.strictObject({ kind: z.literal("luma-nearby"), cadence: cadenceSchema }),
         z.strictObject({ kind: z.literal("hacktrack"), cadence: cadenceSchema }),
+        // Upcoming capture-the-flag security competitions from CTFtime's public API.
+        z.strictObject({ kind: z.literal("ctftime"), cadence: cadenceSchema }),
         // A site with no feed: the links on a listing page that match `linkPattern`.
         z.strictObject({
           kind: z.literal("page"),
@@ -186,6 +188,7 @@ const BUILTIN_LABELS: Record<string, string> = {
   devpost: "Devpost Hackathons",
   mlh: "Major League Hacking (MLH)",
   hacktrack: "HackTrack Europe",
+  ctftime: "CTFtime (security competitions)",
   "luma-nearby": "Luma Local Events",
 };
 

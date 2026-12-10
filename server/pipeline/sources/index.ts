@@ -3,6 +3,7 @@ import type { ScoutConfig, SourceConfig } from "../config.js";
 import type { Renderer } from "../firecrawl.js";
 import type { Http } from "../http.js";
 import { AwesomeMlssSource } from "./awesome-mlss.js";
+import { CtftimeSource } from "./ctftime.js";
 import { DevelopersEventsSource } from "./developers-events.js";
 import { DevpostSource } from "./devpost.js";
 import { GithubListSource } from "./github-list.js";
@@ -107,6 +108,8 @@ export function buildSources(
         );
       case "hacktrack":
         return [withCadence(new HackTrackSource(http, home), source.cadence)];
+      case "ctftime":
+        return [withCadence(new CtftimeSource(http, now), source.cadence)];
       case "page":
         return [scoped(new PageSource(http, source, renderer))];
       case "github-list":

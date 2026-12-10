@@ -41,6 +41,7 @@ export const DEFAULT_GLOBAL_SOURCES: readonly GlobalSourceSummary[] = [
   { name: "Devpost Hackathons", kind: "devpost", cadence: "daily" },
   { name: "Major League Hacking (MLH)", kind: "mlh", cadence: "daily" },
   { name: "HackTrack Europe", kind: "hacktrack", cadence: "daily" },
+  { name: "CTFtime (security competitions)", kind: "ctftime", cadence: "daily" },
   { name: "Luma Local Events", kind: "luma-nearby", cadence: "daily" },
   { name: "AUEB Events (Athens)", kind: "page", cadence: "daily", cityId: "athens" },
   { name: "Opportunity Desk", kind: "rss", cadence: "weekly" },

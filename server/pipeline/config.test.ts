@@ -12,6 +12,7 @@ describe("parseScoutConfig", () => {
       "devpost",
       "mlh",
       "hacktrack",
+      "ctftime",
       "luma-nearby",
       "page",
       "rss",
