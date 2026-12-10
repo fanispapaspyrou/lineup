@@ -167,6 +167,8 @@ sources:
   - kind: devpost
   - kind: mlh
   - kind: hacktrack
+  # Capture-the-flag security competitions (mostly online, many open to school students).
+  - kind: ctftime
   # One per active city (≥ 1 onboarded user), Athens always.
   - kind: luma-nearby
   # Default Athens university events source (city-scoped to Athens).

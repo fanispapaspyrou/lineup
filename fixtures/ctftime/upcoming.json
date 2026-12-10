@@ -1,0 +1,162 @@
+[
+  {
+    "organizers": [
+      {
+        "id": 62713,
+        "name": "Cryptonite"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3367/",
+    "ctf_id": 663,
+    "weight": 59.0,
+    "duration": {
+      "hours": 0,
+      "days": 2
+    },
+    "live_feed": "",
+    "logo": "https://ctftime.org//media/events/nitectf_logo.png",
+    "id": 3367,
+    "title": "niteCTF 2026",
+    "start": "2026-12-11T12:00:00+00:00",
+    "participants": 330,
+    "location": "",
+    "finish": "2026-12-13T12:00:00+00:00",
+    "description": "niteCTF, hosted by Cryptonite, is designed to help students explore new & diverse areas of cybersecurity while providing a platform for experienced players to sharpen their skills. The CTF features a wide range of challenges spanning multiple domains including Hardware Security, Cryptography, Web Exploitation, Digital Forensics, Binary Exploitation, Reverse Engineering, and more!\r\n\r\nJoin the official discord for updates: https://discord.gg/jw8bdf3Hw4\r\n\r\n~ hosted by <a href=\"https://cryptonitemit.in\" target=\"_blank\">Cryptonite</a>\r\n\r\nPrize Sponsor: <a href=\"http://dfsec.com\" target=\"_blank\">Daf",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "1st - $300 + IDA Pro Expert-2 Licence\r\n\r\n2nd - $200+ IDA Pro Expert-2 Licence\r\n\r\n3rd - $100\r\n\r\nHuman-only leaderboard 1st place - $100 + 1 IDA Pro Expert-2 Licence\r\n\r\nTotal Prize Pool - $1500+",
+    "format_id": 1,
+    "onsite": false,
+    "restrictions": "Open",
+    "url": "https://nitectf.cryptonitemit.in/",
+    "public_votable": true
+  },
+  {
+    "organizers": [
+      {
+        "id": 417627,
+        "name": "L3m0n CTF"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3532/",
+    "ctf_id": 1468,
+    "weight": 0.0,
+    "duration": {
+      "hours": 0,
+      "days": 1
+    },
+    "live_feed": "https://ctftime.org/live/3532/",
+    "logo": "https://ctftime.org//media/events/logo_5.jpeg",
+    "id": 3532,
+    "title": "L3m0n CTF 2026 (Finals)",
+    "start": "2026-12-12T04:30:00+00:00",
+    "participants": 8,
+    "location": "Amrita Vishwa Vidhyapeetham, Ettimadai Campus, Coimbatore",
+    "finish": "2026-12-13T04:30:00+00:00",
+    "description": "TIFAC-CORE, Amrita Vishwa Vidyapeetham, Coimbatore, invites you to \"L3m0n CTF 2026\", our annual flagship Capture The Flag competition!\r\n\r\n- Challenges across Web, Pwn, Cryptography, AI/LLM, Forensics, OSINT and more.\r\n\r\n- Top teams have been invited to the on-campus finals at Coimbatore to be held from December 12th to 13th, 2026. \r\n(4:30 AM – 4:30 AM GMT)",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "1st Place:\r\n3-months CyberDefenders Pro Subscription (1)\r\n$500 TrainSec course voucher (1)\r\n.xyz domains (4)\r\nCRTP voucher worth $249 (1)\r\n3-months Caido license (4)\r\n6-months TryHackMe Premium (4)\r\n1-month JSMON Pro (2)\r\nISO-27001 certification voucher by HackHalt (1)\r\nkWAPTA certification voucher by KnightsquadAcademy (1)\r\nkMAPTA certification voucher by KnightsquadAcademy (1)\r\n12-months SkillBit Pro subscription (4)\r\n\r\n\r\n2nd Place:\r\n2-months CyberDefenders Pro Subscription (1)\r\n$300 TrainSec course voucher (1)\r\n.xyz domains (4)\r\n2-months Caido license (4)\r\n3-months TryHackMe Premium (4)\r\n1-month JSMON Pro (2)\r\nISO-27001 certification voucher by HackHalt (1)\r\nkWAPTA certification voucher by KnightsquadAcademy (1)\r\n9-months SkillBit Pro subscription (4)\r\n\r\n\r\n3rd Place:\r\n1-month CyberDefenders Pro Subscription (1)\r\n$150 TrainSec course voucher (1)\r\n.xyz domains (4)\r\n1-month Caido license (4)\r\n1-month TryHackMe Premium (4)\r\n1-month JSMON Pro (2)\r\nISO-27001 certification voucher by HackHalt (1)\r\nkWAPTA certification voucher by KnightsquadAcademy (1)\r\n6-months SkillBit Pro subscription (4)\r\n\r\n\r\n4th Place:\r\n$100 TrainSec course voucher (1)\r\n1-month JSMON Pro (2)\r\nISO-27001 certification voucher by HackHalt (1)\r\n3-months SkillBit Pro subscription (4)\r\n\r\n\r\n5th Place:\r\n$100 TrainSec course voucher (1)\r\n1-month JSMON Pro (2)\r\nISO-27001 certification voucher by HackHalt (1)\r\n1-month SkillBit Pro subscription (4)\r\n\r\n\r\n6th-10th Places:\r\n$100 TrainSec course voucher (1)",
+    "format_id": 1,
+    "onsite": true,
+    "restrictions": "Open",
+    "url": "https://l3m0nctf.xyz/",
+    "public_votable": false
+  },
+  {
+    "organizers": [
+      {
+        "id": 5084,
+        "name": "Securinets"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3520/",
+    "ctf_id": 105,
+    "weight": 0.0,
+    "duration": {
+      "hours": 11,
+      "days": 1
+    },
+    "live_feed": "",
+    "logo": "https://ctftime.org//media/events/logo_141.png",
+    "id": 3520,
+    "title": "Securinets CTF Finals 2026",
+    "start": "2026-12-19T08:00:00+00:00",
+    "participants": 0,
+    "location": "INSAT University, Tunis, Tunisia",
+    "finish": "2026-12-20T19:00:00+00:00",
+    "description": "Securinets CTF Finals 2026 is the on-site final of Securinets CTF, organized by Securinets INSAT, Tunisia's first cybersecurity association (founded in 2003). It takes place at INSAT, Tunis, on December 19–20, 2026.\r\n\r\n20 teams of 4 players qualified from Securinets CTF Quals 2026: the top 10 of the MENA bracket and the top 10 of the international bracket. The quals, held online on October 17–18, 2026, gathered 2,715 players in 1,072 teams from 88 countries.\r\n\r\nFormat: this year's finals come with a brand-new format. We are keeping the details under wraps for now, so stay tuned!\r\n\r\nSponsored b",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "To be announced",
+    "format_id": 1,
+    "onsite": true,
+    "restrictions": "Prequalified",
+    "url": "https://ctf.securinets.tn/",
+    "public_votable": false
+  },
+  {
+    "organizers": [
+      {
+        "id": 190074,
+        "name": "OteriHack"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3505/",
+    "ctf_id": 1740,
+    "weight": 0,
+    "duration": {
+      "hours": 8,
+      "days": 0
+    },
+    "live_feed": "",
+    "logo": "",
+    "id": 3505,
+    "title": "OTERIA Cyber Cup #4",
+    "start": "2026-12-12T09:00:00+00:00",
+    "participants": 12,
+    "location": "France, Gennevilliers",
+    "finish": "2026-12-12T17:00:00+00:00",
+    "description": "# OTERIA Cyber ​​Cup #4\r\n\r\nRejoignez-nous le 12 décembre 2026 pour la quatrième édition de l'OTERIA Cyber ​​Cup, une compétition de type « Capture The Flag » (CTF) destinée aux étudiants, organisée par l'OTERIA Cyber ​​School à Gennevilliers, en France.\r\n\r\nDétails de l'événement\r\n- Date : 12 décembre 2026\r\n- Lieu : OTERIA Cyber ​​School, 1 Rue du 19 Mars 1962, 92230 Gennevilliers, France\r\n- Format : CTF de type « Jeopardy » (à confirmer)\r\n- Durée : 6 heures\r\n- Participation : Gratuite\r\n- Éligibilité : Étudiants, du lycée jusqu'au niveau Master (Bac à Bac+5)\r\n- Taille des équipes : 4 étudiants ",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "1st place: 500€ + goodies\r\n\r\n2nd place: 300€ + goodies\r\n\r\n3rd place: 150€ + goodies\r\n\r\nTop 10 teams: Direct admission interview eligibility at OTERIA, without a technical test.",
+    "format_id": 1,
+    "onsite": true,
+    "restrictions": "Academic",
+    "url": "https://www.oteria-cyber-cup.fr/",
+    "public_votable": false
+  },
+  {
+    "organizers": [
+      {
+        "id": 379530,
+        "name": "vianu_hack"
+      }
+    ],
+    "ctftime_url": "https://ctftime.org/event/3524/",
+    "ctf_id": 1458,
+    "weight": 0,
+    "duration": {
+      "hours": 0,
+      "days": 1
+    },
+    "live_feed": "",
+    "logo": "https://ctftime.org//media/events/315871f5-7f2b-499a-9cef-228c39dc20d2.png",
+    "id": 3524,
+    "title": "SecurITy Challenge - VianuCTF 2026 Qualifiers",
+    "start": "2026-12-12T10:00:00+00:00",
+    "participants": 0,
+    "location": "",
+    "finish": "2026-12-13T10:00:00+00:00",
+    "description": "SecurITy Challenge - VianuCTF 2026 is a cybersecurity competition for students, organized by the “Tudor Vianu” National College of Computer Science in Bucharest, Romania, together with the Vianu Cybersecurity Club.\r\n\r\nThe event promotes cybersecurity education by helping students develop the technical skills and knowledge needed to stay safe in the digital world, while also sparking interest in the field among young people.\r\n\r\nParticipants will tackle complex cybersecurity scenarios, think critically, and craft effective solutions to protect systems and data.\r\n\r\nCTF Format: Jeopardy\r\n\r\nThe con",
+    "format": "Jeopardy",
+    "is_votable_now": false,
+    "prizes": "",
+    "format_id": 1,
+    "onsite": false,
+    "restrictions": "Individual",
+    "url": "https://vianuhack.club/",
+    "public_votable": false
+  }
+]
