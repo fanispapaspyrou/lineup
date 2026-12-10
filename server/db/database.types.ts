@@ -134,6 +134,7 @@ export type Database = {
           first_seen_at: string
           hands_on: number | null
           rated_at: string | null
+          closes_at: string | null
           id: number
           is_online: boolean
           listing_text: string | null
@@ -183,6 +184,7 @@ export type Database = {
           first_seen_at?: string
           hands_on?: number | null
           rated_at?: string | null
+          closes_at?: string | null
           id?: never
           is_online?: boolean
           listing_text?: string | null
@@ -231,6 +233,7 @@ export type Database = {
           first_seen_at?: string
           hands_on?: number | null
           rated_at?: string | null
+          closes_at?: string | null
           id?: never
           is_online?: boolean
           listing_text?: string | null

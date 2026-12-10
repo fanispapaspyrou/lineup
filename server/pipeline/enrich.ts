@@ -3,6 +3,7 @@ import type { ScoutConfig } from "./config.js";
 import {
   buildPrompt,
   decideStatus,
+  undatedClosesAt,
   extractionSchema,
   parseExtraction,
   validateExtraction,
@@ -506,6 +507,7 @@ export async function enrichPending(
     const status = decideStatus(validated.update, validated.isTech, now(), validated.unusedEndsAt);
     await store.applyExtraction(event.id, validated.update, status, now(), {
       keepRatedAt: revalidate,
+      closesAt: undatedClosesAt(validated, now()),
     });
     stats.extracted++;
   }

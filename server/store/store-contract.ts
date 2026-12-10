@@ -491,6 +491,24 @@ export function storeContract(
       ]);
     });
 
+    it("closes ready events once their stored closing time passes", async () => {
+      const store = await open();
+      const id = await store.insertIfNew(scouted(), now);
+      if (id === null) throw new Error("insert failed");
+      await store.applyExtraction(id, update(), "ready", now, { closesAt: later.toISOString() });
+      expect(await store.closeExpired(now)).toBe(0);
+      expect((await store.getEvent(id))?.status).toBe("ready");
+      expect(await store.closeExpired(new Date(later.getTime() + 1000))).toBe(1);
+      expect((await store.getEvent(id))?.status).toBe("closed");
+      // A later extraction with real dates clears it (null), so nothing closes it this way.
+      const other = await store.insertIfNew(scouted(), now);
+      if (other === null) throw new Error("insert failed");
+      await store.applyExtraction(other, update(), "ready", now, { closesAt: now.toISOString() });
+      await store.requeueForExtraction([other], now);
+      await store.applyExtraction(other, update(), "ready", now, { closesAt: null });
+      expect(await store.closeExpired(later)).toBe(0);
+    });
+
     it("rolls up the first high score per user/event with the current reaction for stats", async () => {
       const store = await open();
       const { userId, accessToken } = await newUser();

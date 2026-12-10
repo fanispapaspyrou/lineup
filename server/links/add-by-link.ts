@@ -2,6 +2,7 @@ import { monthStart } from "../pipeline/enrich.js";
 import {
   buildPrompt,
   decideStatus,
+  undatedClosesAt,
   extractionSchema,
   parseExtraction,
   validateExtraction,
@@ -382,7 +383,9 @@ async function addByLinkUnbounded(
     // Linked at once: if the next write never happens (timeout, crash), a re-paste finds it.
     await store.addUserLink(userId, id, deps.now());
   }
-  await store.applyExtraction(id, validated.update, status, deps.now());
+  await store.applyExtraction(id, validated.update, status, deps.now(), {
+    closesAt: undatedClosesAt(validated, deps.now()),
+  });
   const stored = await store.getEvent(id);
   if (stored === null) return fail("unreadable");
   return settle(deps, mine, stored, onStage, created);

@@ -348,6 +348,14 @@ export async function runPipeline(
     } else if (options.revalidate === true) {
       await revalidateReady(deps, runId, errors, llm, startedAt, deadlineAt);
     }
+    // Undated events whose year-less page dates have now passed (SPEC Ingestion step 4).
+    // Housekeeping: a failure here is reported, never allowed to stop scoring or digests.
+    try {
+      const expired = await deps.store.closeExpired(deps.now());
+      if (expired > 0) errors.push(`closed ${String(expired)} undated events whose dates passed`);
+    } catch (error) {
+      errors.push(`closing expired undated events failed: ${String(error)}`);
+    }
     if (deps.firecrawl !== undefined) errors.push(...deps.firecrawl.budget.notes());
   } catch (error) {
     errors.push(`pipeline: ${message(error)}`);

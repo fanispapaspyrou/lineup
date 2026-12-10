@@ -475,7 +475,7 @@ export class SupabaseStore implements Store {
     update: ExtractionUpdate,
     status: EventStatus,
     now: Date,
-    options: { keepRatedAt?: boolean } = {},
+    options: { keepRatedAt?: boolean; closesAt?: string | null } = {},
   ): Promise<void> {
     check(
       "apply extraction",
@@ -508,6 +508,7 @@ export class SupabaseStore implements Store {
           payoff: update.payoff,
           hands_on: update.handsOn,
           ...(options.keepRatedAt === true ? {} : { rated_at: now.toISOString() }),
+          ...(options.closesAt === undefined ? {} : { closes_at: options.closesAt }),
           min_age: update.minAge,
           max_age: update.maxAge,
           audience: update.audience,
@@ -561,6 +562,19 @@ export class SupabaseStore implements Store {
     if (options.includeLinks !== true) query = query.eq("origin", "scout");
     const rows = checkData("requeue for extraction", await query.select("id"));
     return rows.map((row) => row.id);
+  }
+
+  async closeExpired(now: Date): Promise<number> {
+    const rows = checkData(
+      "close expired",
+      await this.db
+        .from("events")
+        .update({ status: "closed", updated_at: now.toISOString() })
+        .eq("status", "ready")
+        .lt("closes_at", now.toISOString())
+        .select("id"),
+    );
+    return rows.length;
   }
 
   async restoreReady(eventIds: readonly number[], now: Date): Promise<void> {
