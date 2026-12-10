@@ -572,7 +572,11 @@ export function AppHome() {
   const overnightSuffix =
     extraUnscored > 0 ? ` · ${String(extraUnscored)} more checked overnight` : "";
   const home = profile?.cityId == null ? undefined : homeById(profile.cityId);
-  const betaHome = home !== undefined && isBetaHome(home) ? home : undefined;
+  // Only people looking for nearby events need to know local coverage is thin.
+  const betaHome =
+    home !== undefined && isBetaHome(home) && profile?.formats.includes("local") === true
+      ? home
+      : undefined;
   const statusLine =
     scoring || waitingForScores
       ? "Scoring your top events…"
