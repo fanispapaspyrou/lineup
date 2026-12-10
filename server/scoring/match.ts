@@ -221,11 +221,11 @@ export function interestMatches(
 }
 
 /**
- * Free 0–7 score from interest overlap, location tier, the event-level payoff rating and how soon
- * the event is. Picks which candidates get AI-scored first, and is the "Quick match" when the LLM
- * is down or over budget.
+ * Free pre-rank from interest overlap, location tier, the event-level payoff rating and how soon
+ * the event is. Uncapped: it picks which candidates get AI-scored first, so it must keep
+ * separating events that would all show as 7 (most strong candidates do).
  */
-export function heuristicScore(
+export function preRank(
   event: PublicEvent,
   profile: Pick<Profile, "interests"> & { formats?: readonly string[] },
   tier: LocationTier,
@@ -236,7 +236,8 @@ export function heuristicScore(
   score += matches === 0 ? 0 : matches === 1 ? 2 : 3;
   if (tier === "local") score += 2;
   else if (tier === "online" || tier === "country") score += 1;
-  else if (hasTravelFunding(event.travelSupport) || profile.formats?.includes("travel") === true) score += 1;
+  else if (hasTravelFunding(event.travelSupport) || profile.formats?.includes("travel") === true)
+    score += 1;
   // Top-payoff programmes get one extra pre-ranker point so a rare internship or fellowship abroad
   // still beats an ordinary but on-topic weekend hackathon abroad into the paid-scoring shortlist.
   // Without a stored rating, programme types count as top payoff and everything else as modest.
@@ -244,5 +245,15 @@ export function heuristicScore(
   score += payoff + (payoff === 3 ? 1 : 0);
   if (event.startsAt !== null && Date.parse(event.startsAt) - now.getTime() < 30 * DAY_MS)
     score += 1;
-  return Math.max(0, Math.min(MAX_HEURISTIC_SCORE, score));
+  return Math.max(0, score);
+}
+
+/** The pre-rank capped to 0–7: the "Quick match" shown when the LLM is down or over budget. */
+export function heuristicScore(
+  event: PublicEvent,
+  profile: Pick<Profile, "interests"> & { formats?: readonly string[] },
+  tier: LocationTier,
+  now: Date,
+): number {
+  return Math.min(MAX_HEURISTIC_SCORE, preRank(event, profile, tier, now));
 }

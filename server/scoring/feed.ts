@@ -3,9 +3,15 @@ import type { Profile } from "../../src/shared/profile.js";
 import type { PosterTitle, ScoreParts, ScoringState } from "../../src/shared/api.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, UserEventStatus, UserScore } from "../store/store.js";
-import { heuristicScore, inWindow, isClosingSoon, tierFor } from "./match.js";
+import { inWindow, isClosingSoon, tierFor } from "./match.js";
 import { eventHash } from "./prompt.js";
-import { byHeuristic, candidatesFor, TOP_CANDIDATES, type Candidate } from "./score-user.js";
+import {
+  byHeuristic,
+  candidatesFor,
+  toCandidate,
+  TOP_CANDIDATES,
+  type Candidate,
+} from "./score-user.js";
 
 /** How long a Quick match (LLM down or over budget) waits before the client retries scoring. */
 export const QUICK_MATCH_RETRY_MS = 15 * 60_000;
@@ -123,7 +129,7 @@ export function buildFeed(
       )
       .map((event) => {
         const tier = tierFor(event, profile.cityId);
-        return { event, tier, heuristic: heuristicScore(event, profile, tier, now) };
+        return toCandidate(event, profile, tier, now);
       })
       .sort(byHeuristic);
   } else {
