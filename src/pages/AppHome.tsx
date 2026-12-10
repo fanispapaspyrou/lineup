@@ -62,6 +62,8 @@ type Load =
   | { state: "error" }
   | {
       state: "ready";
+      /** The filters this list was loaded for. */
+      key: string;
       events: FeedEvent[];
       refreshing: boolean;
       scoringState: ScoringState;
@@ -175,11 +177,13 @@ export function AppHome() {
   // Bumped when a Going write lands, so open "N going" lists refetch.
   const [goingWrites, setGoingWrites] = useState(0);
 
-  const listRef = useFlip<HTMLOListElement>(
-    load.state === "ready" ? load.events.map((event) => event.id).join(",") : "",
-  );
-
   const posterShown = poster !== null && query.view === "all";
+  // The list's mount after the poster counts as a change, so FLIP records where the cards start.
+  const listRef = useFlip<HTMLOListElement>(
+    load.state === "ready"
+      ? `${posterShown ? "poster" : "list"}:${load.events.map((event) => event.id).join(",")}`
+      : "",
+  );
   // The poster handed off: fly each card title in from where the poster billed it.
   useLayoutEffect(() => {
     const spots = landing.current;
@@ -253,6 +257,7 @@ export function AppHome() {
       if (request !== latestRequest.current) return null;
       setLoad({
         state: "ready",
+        key,
         events: withOverrides(feed.events, view),
         refreshing: false,
         scoringState: feed.scoringState,
@@ -313,7 +318,8 @@ export function AppHome() {
         scoredOnce.current = true;
         setScoreAttempted(true);
         setScoring(true);
-        if (feed.events.length === 0)
+        // Only For you bills a preview: a first load on another view gets no poster.
+        if (feed.events.length === 0 && feed.preview.length > 0)
           setPoster({ titles: feed.preview, since: Date.now(), landed: false });
         try {
           const result = await api<ScoreResponse>("/score", { method: "POST" });
@@ -507,6 +513,7 @@ export function AppHome() {
   const retry = () => {
     scoredOnce.current = false;
     setScoreAttempted(false);
+    setPoster(null);
     setLoad({ state: "loading" });
     setAttempt((count) => count + 1);
   };
@@ -718,7 +725,14 @@ export function AppHome() {
               since={poster.since}
               count={load.unscoredCount}
               place={posterPlace(profile)}
-              final={poster.landed ? (onlyLowerAvailable ? lowerScored : featured) : null}
+              final={
+                // Only a list loaded for these filters: after a view switch the old one lingers.
+                poster.landed && load.key === queryKey && !load.refreshing
+                  ? onlyLowerAvailable
+                    ? lowerScored
+                    : featured
+                  : null
+              }
               onDone={posterDone}
             />
           )}

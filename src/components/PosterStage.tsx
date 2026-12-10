@@ -117,17 +117,23 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
     orderRef.current = order;
   }, [order]);
   const onDoneRef = useRef(onDone);
+  // The parent rebuilds the lineup array on every render: the reveal starts once, when it lands,
+  // and reads the latest lineup from here.
+  const finalRef = useRef(final);
+  const landed = final !== null;
   useLayoutEffect(() => {
     onDoneRef.current = onDone;
+    finalRef.current = final;
   });
 
   const items = () => [...(root.current?.querySelectorAll<HTMLElement>("[data-poster-id]") ?? [])];
 
   // The poster prints: rules and lines drop in, one after another.
+  const print = useRef<gsap.core.Tween | null>(null);
   useGSAP(
     () => {
       if (still) return;
-      gsap.fromTo(
+      print.current = gsap.fromTo(
         ".poster-print",
         { opacity: 0, y: 16, clipPath: "inset(0% 0% 100% 0%)" },
         {
@@ -148,6 +154,8 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
   useEffect(() => {
     if (still || ranked !== null || order.length < 2) return;
     const shuffle = window.setInterval(() => {
+      // A re-bill mid-print would freeze the unprinted acts: finish the print first.
+      print.current?.progress(1);
       before.current = measure(items());
       setOrder((current) => rebill(current));
     }, SHUFFLE_MS);
@@ -207,8 +215,9 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
 
   // The scores landed: the rest leave, the real lineup takes the billing, then hand off.
   useEffect(() => {
-    if (final === null || finished.current) return;
-    const lineup = final.slice(0, BILLED);
+    const scored = finalRef.current;
+    if (!landed || scored === null || finished.current) return;
+    const lineup = scored.slice(0, BILLED);
     const finish = () => {
       if (finished.current) return;
       finished.current = true;
@@ -221,10 +230,13 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
       finish();
       return;
     }
+    print.current?.progress(1);
     const keep = new Set(lineup.map((event) => String(event.id)));
     const leaving = items().filter((element) => !keep.has(element.dataset.posterId ?? ""));
     gsap.to(leaving, { opacity: 0, y: -10, duration: 0.3, stagger: 0.01, ease: "power2.in" });
     const rebilled = gsap.delayedCall(0.35, () => {
+      // A re-bill mid-print would freeze the unprinted acts: finish the print first.
+      print.current?.progress(1);
       before.current = measure(items());
       const line = bar.current;
       settleFrom.current = {
@@ -245,7 +257,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
       rebilled.kill();
       handOff.kill();
     };
-  }, [final, still]);
+  }, [landed, still]);
 
   const tiers: number[][] = [[], [], [], []];
   order.forEach((id, index) => tiers[tierOf(index)]?.push(id));
