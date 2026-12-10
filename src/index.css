@@ -93,8 +93,6 @@
   --animate-toast: toast-in 320ms var(--ease-out);
   --animate-bill: bill-in 520ms var(--ease-out) both;
   /* The scoring line: fast at first, then creeping toward the end until the scores land. */
-  /* A split-flap tile turning over to its next letter. */
-  --animate-flap: flap 140ms var(--ease-out);
   --animate-progress: progress 40s cubic-bezier(0.15, 0.55, 0.3, 1) both;
 }
 
@@ -225,43 +223,71 @@
   }
 }
 
-@keyframes flap {
-  from {
-    transform: perspective(12em) rotateX(-85deg);
-    opacity: 0.3;
-  }
-}
-
-/* The departure board: tiles sized from the board's own width so 20 always fit. */
-.flap-board {
+/* The scoring poster: type sized from the poster's own width, so it bills the same on a 320 px
+   phone and a desktop column. Acts are inline blocks so GSAP can fly them between tiers. */
+.poster {
   container-type: inline-size;
 }
-@utility gap-flap {
-  gap: 0.5cqi;
+.poster-place {
+  font-size: clamp(2rem, 11cqi, 4.5rem);
+  line-height: 0.88;
 }
-@utility flap-tile {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 8.4cqi;
-  overflow: hidden;
-  border-radius: 0.2rem;
-  background: var(--color-ink-soft);
+.poster-act {
+  display: inline-block;
+}
+.poster-t0,
+.poster-t1,
+.poster-t2 {
   font-family: var(--font-display);
-  font-size: 6.4cqi;
+  font-stretch: 75%;
   font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.poster-t0 {
+  font-size: clamp(2.25rem, 12cqi, 5.25rem);
+  line-height: 0.88;
+}
+.poster-t1 {
+  font-size: clamp(1.5rem, 7cqi, 3.25rem);
+  line-height: 0.92;
+}
+.poster-t2 {
+  font-size: clamp(1.125rem, 4.4cqi, 2rem);
   line-height: 1;
-  font-variation-settings: "wdth" 75;
-  box-shadow: inset 0 0 0 1px var(--color-ink);
-  /* The hinge across the middle of each tile. */
-  &::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: 50%;
-    height: 1px;
-    background: color-mix(in oklab, var(--color-ink) 55%, transparent);
-  }
+}
+.poster-t3 {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted-on-ink);
+}
+.poster-name {
+  background: linear-gradient(var(--color-accent), var(--color-accent)) 0 100% / 0% 0.08em no-repeat;
+  transition:
+    color 250ms var(--ease-out),
+    background-size 450ms var(--ease-out);
+}
+/* The act the AI is reading right now: lit and underlined. */
+.is-reading .poster-name {
+  color: var(--color-accent);
+  background-size: 100% 0.08em;
+}
+/* The score stamped on a billed act when the lineup lands. */
+.poster-stamp {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  margin-inline-end: 0.3em;
+  padding-inline: 0.2em;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-ink);
+  font-size: 0.5em;
+  line-height: 1;
+  vertical-align: 0.45em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Placeholder blocks: a light sweep across warm paper instead of a blink. */
@@ -341,8 +367,8 @@
   .skeleton {
     animation: none;
   }
-  .animate-flap {
-    animation: none;
+  .poster-name {
+    transition: none;
   }
   @keyframes progress {
     from {

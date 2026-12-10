@@ -101,6 +101,14 @@ export interface FeedResponse {
   scoringState: ScoringState;
   /** Ready candidates for this view still waiting for an AI score (e.g. beyond the initial 50). */
   unscoredCount: number;
+  /** While the first scoring runs: up to 18 candidates being checked, best guess first. */
+  preview: PosterTitle[];
+}
+
+/** An event title billed on the scoring poster. */
+export interface PosterTitle {
+  id: number;
+  title: string;
 }
 
 export interface EventStatusResponse {

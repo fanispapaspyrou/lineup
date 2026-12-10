@@ -1,6 +1,6 @@
 import { homeById } from "../../src/shared/cities.js";
 import type { Profile } from "../../src/shared/profile.js";
-import type { ScoreParts, ScoringState } from "../../src/shared/api.js";
+import type { PosterTitle, ScoreParts, ScoringState } from "../../src/shared/api.js";
 import type { LocationTier } from "../pipeline/types.js";
 import type { PublicEvent, UserEventStatus, UserScore } from "../store/store.js";
 import { heuristicScore, inWindow, isClosingSoon, tierFor } from "./match.js";
@@ -44,7 +44,12 @@ export interface Feed {
   scoringState: ScoringState;
   /** Matching candidates in this view still waiting for an AI score (never shown as fake scores). */
   unscoredCount: number;
+  /** While the first scoring runs: the candidates being checked, best guess first (the poster). */
+  preview: PosterTitle[];
 }
+
+/** How many candidate titles the scoring poster bills while it waits. */
+export const PREVIEW_TITLES = 18;
 
 /**
  * Nearby is the home city; Travel is anywhere further. For a country-level home ("Elsewhere in
@@ -128,8 +133,7 @@ export function buildFeed(
         : candidates.filter((candidate) => statuses.get(candidate.event.id) === query.view);
   }
 
-  const countrywide =
-    profile.cityId !== null && homeById(profile.cityId)?.countrywide === true;
+  const countrywide = profile.cityId !== null && homeById(profile.cityId)?.countrywide === true;
   const matching = pool.filter(
     (candidate) =>
       (query.type === null || candidate.event.type === query.type) &&
@@ -138,11 +142,14 @@ export function buildFeed(
   );
   let unscoredCount = 0;
   const items: FeedItem[] = [];
+  const preview: PosterTitle[] = [];
   for (const candidate of matching) {
     const score = fresh.get(candidate.event.id);
     const isLink = addedByMe.has(candidate.event.id);
     if (score === undefined) {
       unscoredCount++;
+      if (query.view === "all" && scoringPending && preview.length < PREVIEW_TITLES)
+        preview.push({ id: candidate.event.id, title: candidate.event.title });
       // In "For you", never display fake heuristic numbers: wait for real AI scores (keep newly
       // added links visible as pending so users never lose a link they just pasted).
       if (query.view === "all" && !isLink) continue;
@@ -178,5 +185,5 @@ export function buildFeed(
     if (a.source !== b.source) return a.source === "llm" ? -1 : 1;
     return b.score - a.score;
   });
-  return { items, scoringPending, scoringState, unscoredCount };
+  return { items, scoringPending, scoringState, unscoredCount, preview };
 }
