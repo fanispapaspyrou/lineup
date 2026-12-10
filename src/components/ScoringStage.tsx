@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { EventCardSkeleton } from "./EventCard.tsx";
 
-const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+";
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#*+";
 /** Tiles per row: the longest step label fits. */
 const COLS = 20;
 const TICK_MS = 55;
@@ -147,12 +147,15 @@ export function ScoringStage({ count, since }: { count: number; since: number | 
           </span>
           Now billing · usually under half a minute
         </p>
-        <div className="flap-board flex flex-col gap-flap">
+        <div className="flap-board">
           <p role="status" aria-live="polite" className="sr-only">
-            {label}
+            {label}, step {String(current + 1)} of {String(steps.length)}
           </p>
-          <FlapRow text={pad(label)} />
-          <FlapRow text={second} accentFrom={COLS - time.length} />
+          {/* Inside the board, so the row gap is sized from the board like the tiles. */}
+          <div className="flex flex-col gap-flap">
+            <FlapRow text={pad(label)} />
+            <FlapRow text={second} accentFrom={COLS - time.length} />
+          </div>
         </div>
         <div className="h-1 overflow-hidden rounded-pill bg-ink-soft" aria-hidden="true">
           <div

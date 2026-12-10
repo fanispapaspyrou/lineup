@@ -246,7 +246,7 @@
   height: 8.4cqi;
   overflow: hidden;
   border-radius: 0.2rem;
-  background: linear-gradient(var(--color-ink-soft) 50%, var(--color-ink) 50.5%);
+  background: var(--color-ink-soft);
   font-family: var(--font-display);
   font-size: 6.4cqi;
   font-weight: 800;
