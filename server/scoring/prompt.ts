@@ -372,7 +372,6 @@ export interface ScoreContext {
   /** Read for part-time and working-student roles. */
   title?: string;
   summary?: string | null;
-  eligibility?: string | null;
 }
 
 /**
@@ -487,7 +486,7 @@ export function isPartTimeAbroad(context: ScoreContext | undefined): boolean {
     context !== undefined &&
     context.hasHomeCity !== false &&
     context.tier === "abroad" &&
-    isPartTimeRole(context.type, [context.title, context.summary, context.eligibility])
+    isPartTimeRole(context.type, [context.title, context.summary])
   );
 }
 

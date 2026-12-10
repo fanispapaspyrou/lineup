@@ -601,11 +601,7 @@ export function EventCard({
                 score={event.score}
                 tier={event.tier}
                 travelSupport={event.travelSupport}
-                partTime={isPartTimeRole(event.type, [
-                  event.title,
-                  event.summary,
-                  event.eligibility,
-                ])}
+                partTime={isPartTimeRole(event.type, [event.title, event.summary])}
               />
             )}
           </div>
