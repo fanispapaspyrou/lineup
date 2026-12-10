@@ -92,6 +92,8 @@
   --animate-settle: settle 380ms var(--ease-out);
   --animate-toast: toast-in 320ms var(--ease-out);
   --animate-bill: bill-in 520ms var(--ease-out) both;
+  /* The scoring line: fast at first, then creeping toward the end until the scores land. */
+  --animate-progress: progress 40s cubic-bezier(0.15, 0.55, 0.3, 1) both;
 }
 
 /* Billing type: Bricolage at its condensed width, tight but above the -0.04em floor. */
@@ -212,6 +214,51 @@
   }
 }
 
+@keyframes progress {
+  from {
+    transform: scaleX(0.04);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
+
+/* Placeholder blocks: a light sweep across warm paper instead of a blink. */
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@utility skeleton {
+  background: linear-gradient(100deg, transparent 30%, var(--color-card) 50%, transparent 70%)
+    var(--color-line);
+  background-size: 200% 100%;
+  opacity: 0.6;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* Cards arriving on the bill one after another. No fill after the end: a card's menus must not be
+   clipped or transformed once it has landed. */
+.lineup-print > li {
+  animation: fade-up 420ms var(--ease-out) backwards;
+}
+.lineup-print > li:nth-child(2) {
+  animation-delay: 70ms;
+}
+.lineup-print > li:nth-child(3) {
+  animation-delay: 140ms;
+}
+.lineup-print > li:nth-child(4) {
+  animation-delay: 210ms;
+}
+.lineup-print > li:nth-child(n + 5) {
+  animation-delay: 280ms;
+}
+
 /* Reduced motion: keep the fades that explain a change, drop the movement. */
 @media (prefers-reduced-motion: reduce) {
   @keyframes fade-up {
@@ -249,8 +296,19 @@
     scroll-behavior: auto !important;
   }
   .animate-ping,
-  .animate-pulse {
+  .animate-pulse,
+  .skeleton {
     animation: none;
+  }
+  @keyframes progress {
+    from {
+      transform: scaleX(0.5);
+      opacity: 0.4;
+    }
+    to {
+      transform: scaleX(0.5);
+      opacity: 1;
+    }
   }
   /* Press feedback is a scale: keep the colour change, skip the shrink. */
   button:active,

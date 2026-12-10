@@ -1,7 +1,14 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { ChevronIcon, LinkIcon } from "../components/icons.tsx";
-import { buttonBase, FieldLabel, inputClass, Masthead, mastLinkClass } from "../components/ui.tsx";
+import {
+  buttonBase,
+  FieldLabel,
+  inputClass,
+  Loading,
+  Masthead,
+  mastLinkClass,
+} from "../components/ui.tsx";
 import { api, ApiFailure } from "../lib/api.ts";
 import { auth } from "../lib/auth.ts";
 import { safeHttpUrl } from "../lib/format.ts";
@@ -116,9 +123,7 @@ export function Sources() {
       <div className="min-h-dvh">
         <Masthead to="/app" />
         <main className="mx-auto w-full max-w-2xl px-4 pt-12 sm:px-6">
-          <p className="text-muted" role="status">
-            Loading…
-          </p>
+          <Loading label="Loading…" />
         </main>
       </div>
     );
@@ -309,9 +314,7 @@ export function Sources() {
             Watching
           </h2>
           {loading ? (
-            <p className="text-muted" role="status">
-              Loading your sources…
-            </p>
+            <Loading label="Loading your sources…" />
           ) : loadError !== null ? (
             <div className="flex items-center justify-between gap-4 rounded-card border border-ink/20 bg-card p-4">
               <p className="text-danger">{loadError}</p>

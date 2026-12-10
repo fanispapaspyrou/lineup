@@ -796,14 +796,14 @@ export function EventCardSkeleton() {
   return (
     <li aria-hidden="true" className="flex flex-col gap-4 border-t border-ink/30 py-6">
       <div className="flex gap-3 sm:gap-4">
-        <div className="h-12 w-16 shrink-0 animate-pulse rounded-control bg-line/60 sm:w-24" />
+        <div className="h-12 w-16 shrink-0 skeleton rounded-control sm:w-24" />
         <div className="flex flex-1 flex-col gap-2.5 pt-1">
-          <div className="h-4 w-1/3 animate-pulse rounded-pill bg-line/60" />
-          <div className="h-7 w-4/5 animate-pulse rounded-control bg-line/60" />
-          <div className="h-4 w-1/2 animate-pulse rounded-pill bg-line/60" />
+          <div className="h-4 w-1/3 skeleton rounded-pill" />
+          <div className="h-7 w-4/5 skeleton rounded-control" />
+          <div className="h-4 w-1/2 skeleton rounded-pill" />
         </div>
       </div>
-      <div className="h-12 animate-pulse rounded-control bg-line/40 sm:ml-28" />
+      <div className="h-12 skeleton rounded-control sm:ml-28" />
     </li>
   );
 }

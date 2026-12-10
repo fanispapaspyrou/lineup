@@ -132,3 +132,13 @@ export function GoogleMark() {
     </svg>
   );
 }
+
+/** A short page wait (session, profile, sources): a sweeping line beside what is loading. */
+export function Loading({ label }: { label: string }) {
+  return (
+    <p className="flex animate-rise items-center gap-3 text-muted" role="status">
+      <span aria-hidden="true" className="skeleton h-1.5 w-12 rounded-pill" />
+      {label}
+    </p>
+  );
+}

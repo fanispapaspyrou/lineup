@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { AddByLink } from "../components/AddByLink.tsx";
 import { EventCard, EventCardSkeleton } from "../components/EventCard.tsx";
+import { ScoringStage } from "../components/ScoringStage.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
 import { Button, Masthead, mastLinkClass } from "../components/ui.tsx";
@@ -655,7 +656,10 @@ export function AppHome() {
               No 6+ matches right now — showing the {String(lowerScored.length)} closest below 6.
             </p>
           )}
-          {(load.state === "loading" || waitingForScores) && (
+          {load.state === "ready" && waitingForScores && (
+            <ScoringStage count={load.unscoredCount} />
+          )}
+          {load.state === "loading" && (
             <ol className="flex flex-col" aria-label="Loading your lineup" aria-busy="true">
               <EventCardSkeleton />
               <EventCardSkeleton />
@@ -733,7 +737,7 @@ export function AppHome() {
             <>
               <ol
                 ref={listRef}
-                className={`flex flex-col transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
+                className={`lineup-print flex flex-col transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
                 aria-label={
                   query.view === "all" ? "Events, best match first" : `${viewLabel} events`
                 }
