@@ -178,14 +178,46 @@ const MAX_FIELD_CHARS = 300;
 /** Local time stored for a deadline the page gives as a date only (shown as a date only). */
 const DATE_ONLY_DEADLINE = "23:59:59";
 
-/** Folded quotes shorter than this can't verify access, attendance or dates ("open" proves little). */
+/**
+ * Folded quotes shorter than this can't verify an enum value on their own ("open" proves little);
+ * a shorter one counts only when it is the value's own wording ("Public", "Invite only").
+ */
 const MIN_CRITICAL_QUOTE = 12;
 
-/** The quote must appear on the page as whole words (case, accents and punctuation ignored). */
-function evidenceOnPage(evidence: string | null, foldedPage: string, minLength = 2): boolean {
+/** Shortest folded quote that can state an enum value in its own words ("Apply", "Public"). */
+const MIN_WORDED_QUOTE = 4;
+
+/**
+ * The excerpts of a quote: the prompt lets the model copy several verbatim excerpts joined by
+ * semicolons (or an ellipsis), so each one is checked on its own.
+ */
+function quoteFragments(evidence: string): string[] {
+  return evidence
+    .split(/\s*(?:;+|\.{3}|…)\s*/)
+    .map((fragment) => foldText(fragment))
+    .filter((fragment) => fragment !== "");
+}
+
+/**
+ * Every excerpt of the quote must appear on the page as whole words (case, accents and punctuation
+ * ignored), each at least `fragmentMin` folded characters and together at least `minLength`.
+ */
+function evidenceOnPage(
+  evidence: string | null,
+  foldedPage: string,
+  minLength = 2,
+  fragmentMin = 2,
+): boolean {
   if (evidence === null) return false;
-  const folded = foldText(evidence);
-  return folded.length >= minLength && ` ${foldedPage} `.includes(` ${folded} `);
+  const fragments = quoteFragments(evidence);
+  const padded = ` ${foldedPage} `;
+  return (
+    fragments.length > 0 &&
+    fragments.join(" ").length >= minLength &&
+    fragments.every(
+      (fragment) => fragment.length >= fragmentMin && padded.includes(` ${fragment} `),
+    )
+  );
 }
 
 interface LocalTime {
@@ -205,100 +237,186 @@ export function parseLocal(value: string): LocalTime | null {
   return { date, time: `${hh}:${mm}:00` };
 }
 
-/** English and Greek month-name stems, in order (folded: lowercase, no accents). */
+/**
+ * Month-name stems in order (folded: lowercase, no accents): English, Greek, French, German,
+ * Spanish and Italian. Stems are word prefixes; a stem ending in "$" must be the whole word ("mai"
+ * would otherwise read "main" or "mail" as May).
+ */
 const MONTH_STEMS: readonly (readonly string[])[] = [
-  ["jan", "ιαν"],
-  ["feb", "φεβ"],
+  ["jan", "ιαν", "enero", "genna"],
+  ["feb", "φεβ", "fevr"],
   ["mar", "μαρ"],
-  ["apr", "απρ"],
-  ["may", "μαι", "μαΐ"],
-  ["jun", "ιουν"],
-  ["jul", "ιουλ"],
-  ["aug", "αυγ"],
-  ["sep", "σεπ"],
-  ["oct", "οκτ"],
+  ["apr", "απρ", "avr", "abril"],
+  ["may", "μαι", "μαΐ", "mai$", "maggi"],
+  ["jun", "ιουν", "juin", "giugn"],
+  ["jul", "ιουλ", "juil", "lugli"],
+  ["aug", "αυγ", "aout", "agost"],
+  ["sep", "σεπ", "settem", "setiem"],
+  ["oct", "οκτ", "okt", "ottob"],
   ["nov", "νοε"],
-  ["dec", "δεκ"],
+  ["dec", "δεκ", "dezem", "dicem", "diciem"],
 ];
 
-const DAY_WORD = /^(\d{1,2})(st|nd|rd|th|η|ης)?$/;
+const DAY_WORD = /^(\d{1,2})(st|nd|rd|th|η|ης|er|eme)?$/;
+
+/** Words that may sit between a day and its month: "11 de diciembre", "11th of May", "1 η Νοεμβρίου". */
+const DATE_FILLERS: ReadonlySet<string> = new Set([
+  "de",
+  "del",
+  "di",
+  "of",
+  "the",
+  "η",
+  "ης",
+  "του",
+  "le",
+  "den",
+  "am",
+]);
+
+/**
+ * Words joining the days of one range or list ("21 και 22", "21 and 22", "du 11 au 12", "5, 6 & 7":
+ * punctuation is folded away, so dashes and commas need no entry).
+ */
+const DAY_JOINERS: ReadonlySet<string> = new Set([
+  ...DATE_FILLERS,
+  "and",
+  "to",
+  "until",
+  "till",
+  "through",
+  "thru",
+  "or",
+  "και",
+  "εως",
+  "μεχρι",
+  "et",
+  "au",
+  "und",
+  "bis",
+  "y",
+  "al",
+  "a",
+  "e",
+]);
 
 function monthOf(word: string): number | null {
-  const index = MONTH_STEMS.findIndex((stems) => stems.some((stem) => word.startsWith(stem)));
+  const index = MONTH_STEMS.findIndex((stems) =>
+    stems.some((stem) => (stem.endsWith("$") ? word === stem.slice(0, -1) : word.startsWith(stem))),
+  );
   return index === -1 ? null : index + 1;
 }
+
+function dayOf(word: string | undefined): number | null {
+  const match = word === undefined ? null : DAY_WORD.exec(word);
+  return match === null ? null : Number(match[1]);
+}
+
+/** Index of the next word from `from` in direction `step`, skipping `skip` words; -1 past the end. */
+function nextWord(words: string[], from: number, step: number, skip: ReadonlySet<string>): number {
+  let i = from;
+  while (i >= 0 && i < words.length && skip.has(words[i] ?? "")) i += step;
+  return i >= 0 && i < words.length ? i : -1;
+}
+
+/** ISO-style dates: year first, so the order is certain. */
+const ISO_DATE = /(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/g;
+/** 20/02/2027, 02.20.2027, 20-02-27: day and month in either order. */
+const DMY_DATE = /(?<![\d-])(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})(?![\d-])/g;
+/** 20/02 without a year: slashes only, so times like 10.30 don't count. */
+const DM_DATE = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])/g;
 
 /** Day/month pairs a numeric date in the quote can mean (D/M and M/D are both possible). */
 function numericDayMonths(evidence: string): [number, number][] {
   const pairs: [number, number][] = [];
-  // ISO-style: year first, so the order is certain.
-  for (const m of evidence.matchAll(/(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/g)) {
-    pairs.push([Number(m[3]), Number(m[2])]);
-  }
-  // 20/02/2027, 02.20.2027, 20-02-27: day and month in either order.
-  for (const m of evidence.matchAll(
-    /(?<![\d-])(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})(?![\d-])/g,
-  )) {
+  for (const m of evidence.matchAll(ISO_DATE)) pairs.push([Number(m[3]), Number(m[2])]);
+  for (const m of evidence.matchAll(DMY_DATE)) {
     pairs.push([Number(m[1]), Number(m[3])], [Number(m[3]), Number(m[1])]);
   }
-  // 20/02 without a year: slashes only, so times like 10.30 don't count.
-  for (const m of evidence.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])/g)) {
+  for (const m of evidence.matchAll(DM_DATE)) {
     pairs.push([Number(m[1]), Number(m[2])], [Number(m[2]), Number(m[1])]);
   }
   return pairs;
 }
 
-/** Day numbers the quote ties to `month` by name, reading "March 3" or "3 March" consistently. */
-function namedDays(words: string[], month: number): number[] {
-  const isDay = (word: string | undefined): number | null => {
-    const match = word === undefined ? null : DAY_WORD.exec(word);
-    return match === null ? null : Number(match[1]);
-  };
-  // The quote's style comes from its first month name with a day next to it: is the day written
-  // after it or before it? Month stems are prefixes, so ordinary words ("may", "marketing") also
-  // match; those have no day beside them and are skipped.
+/**
+ * Day numbers the quote ties to each month by name, reading "March 3" or "3 March" consistently,
+ * with ranges and lists ("20 - 22 February", "21 και 22 Νοεμβρίου", "du 11 au 12 décembre").
+ */
+function namedDays(words: string[], used: Set<number>): Map<number, number[]> {
+  const beside = (i: number, step: number): number | null =>
+    dayOf(words[nextWord(words, i + step, step, DATE_FILLERS)]);
+  // The quote's style comes from its first month name with a day next to it: a day written
+  // before it ("30 March – 2 April") means days come first, otherwise they follow ("March 30 –
+  // April 2"). Month stems are prefixes, so ordinary words ("may", "marketing") also match; those
+  // have no day beside them and are skipped.
   const first = words.findIndex(
-    (word, i) => monthOf(word) !== null && (isDay(words[i + 1]) ?? isDay(words[i - 1])) !== null,
+    (word, i) => monthOf(word) !== null && (beside(i, 1) ?? beside(i, -1)) !== null,
   );
-  if (first === -1) return [];
-  const monthFirst = isDay(words[first + 1]) !== null;
-  const step = monthFirst ? 1 : -1;
-  const days: number[] = [];
+  const days = new Map<number, number[]>();
+  if (first === -1) return days;
+  const step = beside(first, -1) !== null ? -1 : 1;
   words.forEach((word, i) => {
-    if (monthOf(word) !== month) return;
-    // The day next to it, plus a range end right after ("February 20 - 22" / "20 - 22 February").
-    const near = isDay(words[i + step]);
-    if (near === null) return;
-    days.push(near);
-    const far = isDay(words[i + 2 * step]);
-    if (far !== null) days.push(far);
+    const month = monthOf(word);
+    if (month === null) return;
+    // The day next to it, then any days joined to it ("20 - 22", "21 και 22", "5, 6 and 7").
+    let at = nextWord(words, i + step, step, DATE_FILLERS);
+    for (let day = dayOf(words[at]); day !== null; day = dayOf(words[at])) {
+      days.set(month, [...(days.get(month) ?? []), day]);
+      used.add(at);
+      at = nextWord(words, at + step, step, DAY_JOINERS);
+    }
   });
   return days;
 }
 
+export type DateVerdict = "match" | "contradicts" | "silent";
+
 /**
- * The quote must state the same day and month (by name, or in a numeric date) and, if it names
- * years, the same year. The following year is accepted only for a range that wraps the year, i.e.
- * when the quote also names an earlier month ("Dec 10 - Jan 15, 2027" quoted for 10 Dec 2026).
+ * What a date quote says about one date:
+ * - "match": the same day and month (by name, or in a numeric date) and, if it names years, the
+ *   same year. The following year is accepted only for a range that wraps the year, i.e. when the
+ *   quote also names an earlier month ("Dec 10 - Jan 15, 2027" quoted for 10 Dec 2026);
+ * - "contradicts": it names another year, or only other dates;
+ * - "silent": it states no date we can read ("Build window: 10:30 AM", "Midnight: hacking
+ *   starts"), or the day loose, not tied to a month ("viernes 11 de diciembre … sábado 12").
  */
-export function evidenceMatchesDate(evidence: string, date: string): boolean {
+export function dateQuoteVerdict(evidence: string, date: string): DateVerdict {
   const [year = 0, month = 0, day = 0] = date.split("-").map(Number);
   // Strip clock times (e.g. "17:30", "18:00:00") before folding so "1η Νοεμβρίου, 17:30" doesn't read "17" as a day.
   const withoutClockTimes = evidence.replace(
     /\b\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?\b/gi,
     " ",
   );
-  const words = foldText(withoutClockTimes).split(" ");
-  const numericMatch = numericDayMonths(evidence).some(([d, m]) => d === day && m === month);
-  const namedMatch = namedDays(words, month).includes(day);
-  if (!numericMatch && !namedMatch) return false;
+  const numeric = numericDayMonths(evidence);
+  // Numeric dates hold no month names: read named dates from the rest, so a day left over belongs
+  // to neither.
+  const words = foldText(
+    withoutClockTimes.replace(ISO_DATE, " ").replace(DMY_DATE, " ").replace(DM_DATE, " "),
+  ).split(" ");
+  const used = new Set<number>();
+  const named = namedDays(words, used);
   const years = [...evidence.matchAll(/(?<!\d)(20\d{2})(?!\d)/g)].map((m) => Number(m[1]));
-  if (years.length === 0 || years.includes(year)) return true;
   const wraps = words.some((word) => {
-    const named = monthOf(word);
-    return named !== null && named < month;
+    const name = monthOf(word);
+    return name !== null && name < month;
   });
-  return wraps && years.includes(year + 1);
+  const yearFits =
+    years.length === 0 || years.includes(year) || (wraps && years.includes(year + 1));
+  if (!yearFits) return "contradicts";
+  const dayFits =
+    numeric.some(([d, m]) => d === day && m === month) || (named.get(month) ?? []).includes(day);
+  if (dayFits) return "match";
+  const readsADate = numeric.length > 0 || named.size > 0;
+  if (!readsADate) return "silent";
+  // The day written loose (not part of a date the quote states) may still belong to it.
+  const loose = words.some((word, i) => !used.has(i) && dayOf(word) === day);
+  return loose ? "silent" : "contradicts";
+}
+
+/** True when the quote states this date (see dateQuoteVerdict). */
+export function evidenceMatchesDate(evidence: string, date: string): boolean {
+  return dateQuoteVerdict(evidence, date) === "match";
 }
 
 /**
@@ -331,6 +449,17 @@ export function yearIsShown(evidence: string, date: string, context: string): bo
   const year = Number(date.slice(0, 4));
   return [year, year - 1, year + 1].some((near) => namesYear(context, near));
 }
+
+/** A team size from one ("1-4", "one to four"): folded quotes read "1-4" as "1 4". */
+const FROM_ONE = String.raw`(?:1|one|ενα)(?:\s*(?:-|–|to|εως|έως)\s*|\s+)(?:\d{1,2}|two|three|four|five|six|δυο|τρια|τεσσερα)(?!\d)`;
+/**
+ * The size must be about teams ("teams of 1-4", "1 to 4 members"), so amounts and dates that fold
+ * to "1 500" or "1 2026" don't count.
+ */
+const SOLO_TEAM_SIZE = new RegExp(
+  String.raw`(?:\b(?:teams?|groups?|ομαδ\S*)\s+(?:\S+\s+){0,3}?${FROM_ONE}|(?<!\d)${FROM_ONE}\s+(?:members|people|persons|participants|hackers|students|μελη|ατομα))`,
+  "i",
+);
 
 /** Word-start stems (folded: lowercase, no accents) that state each enum value. */
 type Stems = readonly string[];
@@ -423,9 +552,7 @@ export const ENUM_SUPPORT: {
     solo: (q) => hasStem(q, SOLO),
     // "Teams of 1-4": a team size starting at one allows going solo.
     either: (q) =>
-      (hasStem(q, TEAM) && hasStem(q, SOLO)) ||
-      hasStem(q, ["either"]) ||
-      /(?<!\d)1\s?(?:-|–|to)\s?\d/.test(q),
+      (hasStem(q, TEAM) && hasStem(q, SOLO)) || hasStem(q, ["either"]) || SOLO_TEAM_SIZE.test(q),
   },
   skill_level: {
     beginner: (q) =>
@@ -601,14 +728,47 @@ const PAGE_ONLY_FIELDS = new Set([
   "perks",
 ]);
 
+/**
+ * Flags that name a shown value (see validateExtraction): with no value, there is nothing to check
+ * on the event page, so the flag is dropped. Date flags ("dates", "end date", "time", "timezone")
+ * and "location" describe how precise the dates and place are and stay; so does "deadline", which
+ * application events need.
+ */
+const FLAGS_FOR_VALUES = [
+  "access",
+  "prizes",
+  "organiser",
+  "steps",
+  "cost",
+  "travel support",
+  "eligibility",
+  "selectivity",
+  "perks",
+  "participation",
+  "skill level",
+  "size",
+  "results date",
+  "summary",
+  "register link",
+] as const;
+
 export interface Validated {
   update: ExtractionUpdate;
-  /** Critical fields (dates, access, deadline) the model was unsure about: worth one Sonnet retry. */
+  /**
+   * Critical fields (dates, access, deadline) the model got wrong or was unsure about: low
+   * confidence, no quote, or a quote that states something else. Worth one Sonnet retry. A quote
+   * that is merely unconfirmed is not: a better model gives the same answer.
+   */
   weak: string[];
   /** False only when the page shows, with a quote, that it is not a tech event. */
   isTech: boolean;
   /** True only when the page confirms, with a quote, that it IS a specific tech event/programme. */
   isTechConfirmed: boolean;
+  /**
+   * End (UTC) of event dates the model stated but that weren't used because the page never shows
+   * their year. They can't be shown, but if even they are past, the event is over (decideStatus).
+   */
+  unusedEndsAt: string | null;
 }
 
 /** Sonnet re-checks weak critical fields only; the per-run cap is applied by the caller. */
@@ -628,74 +788,142 @@ export function cleanTags(fromPage: readonly string[], fromListing: readonly str
 }
 
 /**
- * Checks an extraction against the page and merges it with what the listing said. Verified values
- * replace listing values; anything unclear keeps the listing value (or none) and is flagged.
+ * Checks an extraction against the page and merges it with what the listing said.
+ *
+ * A failed check must never make an event look better than the model said it is, because a
+ * missing value reads as "unknown, assume the best" everywhere downstream (an undated event never
+ * ends, a missing age limit hides nothing). So each value ends up one of:
+ * - verified: its quote is on the page and states it. Used, and its flag cleared.
+ * - unconfirmed: stated with a quote (not low confidence, no invented number) that we couldn't
+ *   confirm, e.g. a paraphrase or wording we don't recognise. Kept and flagged "unverified" for
+ *   fields that restrict or describe the event (dates, deadline, cost, eligibility, steps,
+ *   selectivity, access, participation, skill level); dropped for fields that make it look better
+ *   (prizes, travel support, perks, location, size, ratings), which need a verified quote.
+ * - dropped: low confidence, no quote, a quote that states another value, or a number that is
+ *   nowhere on the page. The listing value (or none) stays and the field is flagged.
  */
-export function validateExtraction(
-  extraction: Extraction,
-  event: StoredEvent,
-  page: Page,
-): Validated {
+/** A blank quote is no quote: the value is unsupported, not merely unconfirmed. */
+function withoutBlankQuotes(extraction: Extraction): Extraction {
+  const out: Record<string, unknown> = { ...extraction };
+  for (const [key, value] of Object.entries(extraction)) {
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "evidence" in value &&
+      typeof value.evidence === "string" &&
+      value.evidence.trim() === ""
+    ) {
+      out[key] = { ...value, evidence: null };
+    }
+  }
+  return out as Extraction;
+}
+
+export function validateExtraction(raw: Extraction, event: StoredEvent, page: Page): Validated {
+  const extraction = withoutBlankQuotes(raw);
   const foldedPage = foldText(page.text);
   const unverified = new Set(event.unverifiedFields);
   const weak: string[] = [];
   // Where a year may show for a date quoted without one: the page, its URL and the listing title.
   const yearContext = `${page.text}\n${page.url}\n${event.title}`;
+  const pageNumbers = new Set([
+    ...numbersIn(page.text),
+    ...thousandsIn(page.text),
+    ...statedNumbers(page.text),
+  ]);
+  /** Every number of 100 or more in the value is somewhere on the page: nothing invented. */
+  const numbersOnPage = (value: string): boolean =>
+    [...statedNumbers(value)].filter(worthChecking).every((number) => pageNumbers.has(number));
 
   /**
-   * Verified value of a field, or null. Records stated-but-unverified fields. Free-text values
-   * (numbers: true) must also have every number of theirs in the quote.
+   * The value of a text field to use, or null; records the field's flag. `lenient` keeps an
+   * unconfirmed value (see above). Free-text values (numbers: true) must also have every number of
+   * theirs in the quote to be verified.
    */
-  const check = (name: string, f: Field, critical: boolean, numbers = false): string | null => {
+  const check = (
+    name: string,
+    f: Field,
+    options: { critical?: boolean; numbers?: boolean; lenient?: boolean } = {},
+  ): string | null => {
     if (f.value === null || f.value.trim() === "") {
       // Only the page states these, so a flag from an earlier extraction is stale (re-extraction).
       if (PAGE_ONLY_FIELDS.has(name)) unverified.delete(name);
       return null;
     }
-    if (
-      f.confidence !== "low" &&
-      evidenceOnPage(f.evidence, foldedPage) &&
-      (!numbers || f.evidence === null || numbersSupported(f.value, f.evidence))
-    ) {
-      unverified.delete(name);
-      return f.value.trim();
+    const value = f.value.trim();
+    if (f.confidence !== "low" && f.evidence !== null) {
+      if (
+        evidenceOnPage(f.evidence, foldedPage) &&
+        (options.numbers !== true || numbersSupported(value, f.evidence))
+      ) {
+        unverified.delete(name);
+        return value;
+      }
+      if (options.lenient === true && numbersOnPage(value)) {
+        unverified.add(name);
+        return value;
+      }
     }
     unverified.add(name);
-    if (critical) weak.push(name);
+    if (options.critical === true) weak.push(name);
     return null;
   };
   const short = (value: string | null): string | null =>
     value === null ? null : value.slice(0, MAX_FIELD_CHARS);
 
-  // Dates: parse, check the quote mentions the same day, and keep start <= end.
-  const checkDate = (name: string, f: Field, critical: boolean): LocalTime | null => {
-    const value = check(name, f, critical);
-    if (value === null) return null;
-    const local = parseLocal(value);
-    if (local === null || f.evidence === null || !evidenceMatchesDate(f.evidence, local.date)) {
+  /** Dates the page never shows the year of: not used, but closes the event if even they are past. */
+  const unusedDates: LocalTime[] = [];
+
+  /**
+   * Dates: a value whose quote states another date or year (or with low confidence, or no quote)
+   * is dropped, and is weak if critical. A quote without a year on a page that never shows the year
+   * (last year's page rolled forward) isn't used either; it isn't weak, since a re-check can't find
+   * a year the page doesn't have. Otherwise the date is used, verified only when its quote is on the
+   * page and states it.
+   */
+  const checkDate = (
+    name: string,
+    f: Field,
+    critical: boolean,
+  ): { local: LocalTime; verified: boolean } | null => {
+    const raw = f.value?.trim() ?? "";
+    if (raw === "") return null;
+    const local = parseLocal(raw);
+    const evidence = f.evidence;
+    if (
+      local === null ||
+      f.confidence === "low" ||
+      evidence === null ||
+      dateQuoteVerdict(evidence, local.date) === "contradicts"
+    ) {
       unverified.add(name);
       if (critical) weak.push(name);
       return null;
     }
-    // A year-less quote on a page that never shows the year: not weak (a re-check can't find a
-    // year the page doesn't have), just unconfirmed.
-    if (!yearIsShown(f.evidence, local.date, yearContext)) {
+    // A year inside the quote counts only if the quote is really on the page: the model mustn't
+    // supply the year itself ("March 3–5, 2027" for a page that reads "March 3–5").
+    const onPage = evidenceOnPage(evidence, foldedPage);
+    if (!yearIsShown(onPage ? evidence : "", local.date, yearContext)) {
       unverified.add(name);
+      unusedDates.push(local);
       return null;
     }
-    return local;
+    const verified = onPage && dateQuoteVerdict(evidence, local.date) === "match";
+    return { local, verified };
   };
 
   // Location first: it decides the fallback time zone.
+  // Attendance decides the location tier (local events rank higher), so only a verified one counts.
   const attendance = checkEnum(extraction.attendance, foldedPage, ENUM_SUPPORT.attendance);
+  const attendanceUnclear = attendance.state === "unverified" || attendance.state === "unconfirmed";
   let isOnline = event.isOnline;
   if (attendance.state === "verified") isOnline = attendance.value !== "in_person";
-  else if (attendance.state === "unverified") unverified.add("location");
-  const city = check("city", extraction.city, false);
-  const country = check("country", extraction.country, false);
+  else if (attendanceUnclear) unverified.add("location");
+  const city = check("city", extraction.city);
+  const country = check("country", extraction.country);
   unverified.delete("city");
   unverified.delete("country");
-  const locationValue = short(check("location", extraction.location, false, true));
+  const locationValue = short(check("location", extraction.location, { numbers: true }));
   const locationText = locationValue ?? event.locationText;
   const tierInput =
     city !== null || country !== null
@@ -708,20 +936,35 @@ export function validateExtraction(
     null;
   // A zone the source itself stated (Luma) beats a guess from the city.
   const sourceZone = event.unverifiedFields.includes("timezone") ? null : event.timezone;
-  if (attendance.state === "unverified") {
+  if (attendanceUnclear) {
     unverified.add("location");
   } else if (attendance.state === "verified" || locationValue !== null) {
     unverified.delete("location");
   }
 
-  const timeZoneValue = check("timezone", extraction.timezone, false);
+  const timeZoneValue = check("timezone", extraction.timezone);
   const zoneVerified = timeZoneValue !== null && isValidTimeZone(timeZoneValue);
   if (timeZoneValue !== null && !zoneVerified) unverified.add("timezone");
   // Unstated zones: the curated city's zone when we know it, else UTC (flagged).
   const timezone = zoneVerified ? timeZoneValue : (sourceZone ?? zoneCity?.timezone ?? "UTC");
 
-  const start = checkDate("dates", extraction.start, true);
-  const end = start === null ? null : checkDate("dates", extraction.end, true);
+  const yearless = unusedDates.length;
+  const startCheck = checkDate("dates", extraction.start, true);
+  // A year-less start still has its end read, so a running multi-day event isn't closed early.
+  const endCheck =
+    startCheck !== null || unusedDates.length > yearless
+      ? checkDate("dates", extraction.end, true)
+      : null;
+  // An unconfirmed page date doesn't replace a date the source itself listed.
+  const start =
+    startCheck !== null && (startCheck.verified || event.startsAt === null)
+      ? startCheck.local
+      : null;
+  const end =
+    start !== null && endCheck !== null && (endCheck.verified || event.endsAt === null)
+      ? endCheck.local
+      : null;
+  const datesVerified = startCheck?.verified === true && (endCheck?.verified ?? true);
   let startsAt = event.startsAt;
   let endsAt = event.endsAt;
   let eventTimezone = event.timezone;
@@ -743,7 +986,8 @@ export function validateExtraction(
       startsAt = from;
       endsAt = to;
       eventTimezone = timezone;
-      unverified.delete("dates");
+      if (datesVerified) unverified.delete("dates");
+      else unverified.add("dates");
       if (end === null) unverified.add("end date");
       if (start.time !== null && end !== null && end.time !== null) unverified.delete("time");
       else unverified.add("time");
@@ -754,9 +998,17 @@ export function validateExtraction(
       unverified.add("dates");
       weak.push("dates");
     }
-  } else if (startsAt === null) {
+  } else if (startsAt === null || startCheck !== null) {
+    // No page date, or one that couldn't replace the listing's.
     unverified.add("dates");
   }
+  // Dates the page never shows the year of, when no other date is known: past means over.
+  const unusedEndsAt =
+    startsAt === null && unusedDates.length > 0
+      ? unusedDates
+          .map((local) => zonedToUtc(local.date, local.time ?? "23:59:59", timezone))
+          .reduce((latest, at) => (at > latest ? at : latest))
+      : null;
   // The dates shown are in eventTimezone; if that isn't the zone the page states, say so.
   if (zoneVerified && eventTimezone !== timezone) unverified.add("timezone");
   // Deadlines are read in the zone the card shows them in (a mismatch is flagged "timezone" above).
@@ -768,11 +1020,16 @@ export function validateExtraction(
   const access =
     page.kind === "listing" && extraction.access.value !== "invite"
       ? ({ state: "absent" } as const)
-      : checkEnum(extraction.access, foldedPage, ENUM_SUPPORT.access);
+      : checkEnum(extraction.access, foldedPage, ENUM_SUPPORT.access, SHORT_ACCESS_WORDING);
   let accessType: AccessType | null = event.accessType;
   if (access.state === "verified") {
     accessType = access.value;
     unverified.delete("access");
+  } else if (access.state === "unconfirmed") {
+    // Like dates: an unconfirmed answer fills a gap but never replaces access the source listed
+    // (Devpost's invite-only flag) or an earlier verified answer. A disagreement is flagged.
+    accessType ??= access.value;
+    unverified.add("access");
   } else if (access.state === "unverified") {
     unverified.add("access");
     weak.push("access");
@@ -781,16 +1038,29 @@ export function validateExtraction(
   // Required for application events; open events may have a registration deadline too.
   // A date-only deadline means the end of that day (stored at :59 seconds, shown as a date only).
   const isApplication = accessType === "application";
-  const deadlineLocal = checkDate("deadline", extraction.apply_deadline, isApplication);
+  // Deadlines restrict (a passed one closes the event), so an unconfirmed one is used, flagged.
+  const deadlineCheck = checkDate("deadline", extraction.apply_deadline, isApplication);
   const applyDeadline =
-    deadlineLocal === null
+    deadlineCheck === null
       ? null
-      : zonedToUtc(deadlineLocal.date, deadlineLocal.time ?? DATE_ONLY_DEADLINE, deadlineZone);
-  const resultsLocal = checkDate("results date", extraction.results_date, false);
+      : zonedToUtc(
+          deadlineCheck.local.date,
+          deadlineCheck.local.time ?? DATE_ONLY_DEADLINE,
+          deadlineZone,
+        );
+  if (deadlineCheck !== null) {
+    if (deadlineCheck.verified) unverified.delete("deadline");
+    else unverified.add("deadline");
+  }
+  const resultsCheck = checkDate("results date", extraction.results_date, false);
   const resultsDate =
-    resultsLocal === null
+    resultsCheck === null
       ? null
-      : zonedToUtc(resultsLocal.date, resultsLocal.time ?? "00:00:00", deadlineZone);
+      : zonedToUtc(resultsCheck.local.date, resultsCheck.local.time ?? "00:00:00", deadlineZone);
+  if (resultsCheck !== null) {
+    if (resultsCheck.verified) unverified.delete("results date");
+    else unverified.add("results date");
+  }
   if (isApplication && applyDeadline === null) unverified.add("deadline");
   if (isApplication && resultsDate === null) unverified.add("results date");
   if (!isApplication) {
@@ -810,30 +1080,42 @@ export function validateExtraction(
     }
   }
 
-  const organiser = short(check("organiser", extraction.organiser, false)) ?? event.organiser;
-  const pagePrizes = short(check("prizes", extraction.prizes, false, true));
+  const organiser = short(check("organiser", extraction.organiser)) ?? event.organiser;
+  const pagePrizes = short(check("prizes", extraction.prizes, { numbers: true }));
   const prizes = pagePrizes ?? event.prizes;
   if (event.prizes !== null) unverified.delete("prizes");
   if (event.organiser !== null) unverified.delete("organiser");
 
-  const registerSteps = short(check("steps", extraction.register_steps, false, true));
-  const cost = short(check("cost", extraction.cost, false, true));
-  const travelSupport = short(check("travel support", extraction.travel_support, false, true));
-  const eligibility = short(check("eligibility", extraction.eligibility, false, true));
+  const describes = { numbers: true, lenient: true };
+  const registerSteps = short(check("steps", extraction.register_steps, describes));
+  const cost = short(check("cost", extraction.cost, describes));
+  const travelSupport = short(
+    check("travel support", extraction.travel_support, { numbers: true }),
+  );
+  // Age and stage limits hide events from people they don't fit: kept even when unconfirmed.
+  const eligibility = short(check("eligibility", extraction.eligibility, describes));
   const parsedEligibility = parseEligibility(eligibility);
 
   const summary = checkedSummary(extraction.summary, page.text, event.title);
   if (summary === null && (extraction.summary?.trim() ?? "") !== "") unverified.add("summary");
   else unverified.delete("summary");
 
-  const participation = checkEnum(extraction.participation, foldedPage, ENUM_SUPPORT.participation);
-  const skillLevel = checkEnum(extraction.skill_level, foldedPage, ENUM_SUPPORT.skill_level);
-  if (participation.state === "unverified") unverified.add("participation");
-  else unverified.delete("participation");
-  if (skillLevel.state === "unverified") unverified.add("skill level");
-  else unverified.delete("skill level");
-  const selectivity = short(check("selectivity", extraction.selectivity, false, true));
-  const perks = short(check("perks", extraction.perks, false, true));
+  // Descriptive enums: an unconfirmed value is kept and flagged.
+  const describedEnum = <T extends string>(name: string, result: EnumCheck<T>): T | null => {
+    if (result.state === "verified" || result.state === "absent") unverified.delete(name);
+    else unverified.add(name);
+    return result.state === "verified" || result.state === "unconfirmed" ? result.value : null;
+  };
+  const participation = describedEnum(
+    "participation",
+    checkEnum(extraction.participation, foldedPage, ENUM_SUPPORT.participation),
+  );
+  const skillLevel = describedEnum(
+    "skill level",
+    checkEnum(extraction.skill_level, foldedPage, ENUM_SUPPORT.skill_level),
+  );
+  const selectivity = short(check("selectivity", extraction.selectivity, describes));
+  const perks = short(check("perks", extraction.perks, { numbers: true }));
   // Cash prizes of $3k or more are "strong" in the rubric: at least payoff 2, whatever the model
   // said (it was inconsistent within that band). The model still decides when something is a 3.
   const rated = checkRating(extraction.payoff, foldedPage);
@@ -860,6 +1142,27 @@ export function validateExtraction(
     extraction.is_tech_event.confidence !== "low" &&
     evidenceOnPage(extraction.is_tech_event.evidence, foldedPage, 4);
 
+  // A flag points at a value to double-check on the event page; with no value it says nothing.
+  const expectedSizeValue = expectedSize === "unverified" ? null : expectedSize;
+  const shown: Record<(typeof FLAGS_FOR_VALUES)[number], unknown> = {
+    access: accessType,
+    prizes,
+    organiser,
+    steps: registerSteps,
+    cost,
+    "travel support": travelSupport,
+    eligibility,
+    selectivity,
+    perks,
+    participation,
+    "skill level": skillLevel,
+    size: expectedSizeValue,
+    "results date": resultsDate,
+    summary,
+    "register link": registerUrl,
+  };
+  for (const name of FLAGS_FOR_VALUES) if (shown[name] === null) unverified.delete(name);
+
   return {
     update: {
       organiser,
@@ -882,10 +1185,10 @@ export function validateExtraction(
       travelSupport,
       eligibility,
       summary,
-      participation: participation.state === "verified" ? participation.value : null,
-      skillLevel: skillLevel.state === "verified" ? skillLevel.value : null,
+      participation,
+      skillLevel,
       selectivity,
-      expectedSize: expectedSize === "unverified" ? null : expectedSize,
+      expectedSize: expectedSizeValue,
       perks,
       payoff,
       handsOn,
@@ -896,6 +1199,7 @@ export function validateExtraction(
     weak: [...new Set(weak)],
     isTech,
     isTechConfirmed,
+    unusedEndsAt,
   };
 }
 
@@ -903,7 +1207,12 @@ export function validateExtraction(
 export const STRONG_PRIZE_CASH = 3000;
 
 /** Amounts that aren't cash: credits, vouchers, licences, "worth of" products. */
-const NOT_CASH = /^[^;,]{0,30}?\b(?:credits?|vouchers?|licen[cs]es?|worth|value|swag|gift cards?)\b/i;
+const NOT_CASH =
+  /^[^;,]{0,30}?\b(?:credits?|vouchers?|licen[cs]es?|worth|value|swag|gift cards?)\b/i;
+/** Where one prize clause ends and the next begins (thousands commas have no space after). */
+const CLAUSE_BREAK = /[;\n]|,\s|\s(?:and|plus|και)\s/i;
+/** Wording that makes a clause's amounts a value rather than cash ("non-cash", "worth", "value"). */
+const VALUE_NOT_CASH = /\b(?:non-cash|worth|valued?)\b/i;
 /** Currency codes after an amount that make it not USD/EUR/GBP ("$5,000 CAD"). */
 const OTHER_CODE = /^\s?(?!usd|eur|gbp)[A-Z]{3}\b/;
 
@@ -920,6 +1229,11 @@ export function prizeCash(prizes: string | null): number | null {
   for (const match of prizes.matchAll(pattern)) {
     const after = prizes.slice(match.index + match[0].length);
     if (OTHER_CODE.test(after) || NOT_CASH.test(after)) continue;
+    // "Prize worth $1,720 or up to $5,380 for a team": a clause about value, not cash. Clauses
+    // end at ";", ", ", "and", "plus", so "$10,000 cash and $20,000 worth of credits" keeps 10,000.
+    const before = prizes.slice(0, match.index).split(CLAUSE_BREAK).at(-1) ?? "";
+    const rest = after.split(CLAUSE_BREAK)[0] ?? "";
+    if (VALUE_NOT_CASH.test(`${before}${match[0]}${rest}`)) continue;
     // Cents after a thousands group ("3.000,00", "3,000.00") are dropped.
     const raw = (match[2] ?? match[4] ?? "").replace(/([.,]\d{3})[.,]\d{2}$/, "$1");
     // "3.000" and "1,200" are thousands (Greek/European and English); "7.5" is a decimal.
@@ -939,7 +1253,9 @@ function ratingEvidenceOnPage(evidence: string | null, foldedPage: string): bool
     .split(/\s*(?:;+|\.{3}|…)\s*/)
     .map((fragment) => fragment.trim())
     .filter((fragment) => fragment !== "");
-  return fragments.length > 0 && fragments.every((fragment) => evidenceOnPage(fragment, foldedPage, 4));
+  return (
+    fragments.length > 0 && fragments.every((fragment) => evidenceOnPage(fragment, foldedPage, 4))
+  );
 }
 
 /**
@@ -978,38 +1294,73 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-type EnumCheck<T> = { state: "verified"; value: T } | { state: "unverified" } | { state: "absent" };
+type EnumCheck<T> =
+  | { state: "verified"; value: T }
+  /** Stated with a quote that we couldn't confirm, and that states no other value. */
+  | { state: "unconfirmed"; value: T }
+  /** Low confidence, no quote, or a quote that states another value. */
+  | { state: "unverified" }
+  | { state: "absent" };
 
 /**
- * An enum value counts when its quote is on the page and, given `supports`, actually states that
- * value (see ENUM_SUPPORT). Without `supports` (the tech check) the quote only has to be there.
+ * Short quotes that still state an access value in its own words: Devpost's "Public" label, an
+ * "Apply" or "Invite only" button. Other enums ("Online", "Teams") need a longer quote.
+ */
+const SHORT_ACCESS_WORDING: Record<AccessType, Stems> = {
+  open: [...OPEN_STRONG, "public"],
+  application: APPLY,
+  invite: INVITE,
+};
+
+/**
+ * An enum value is verified when its quote is on the page and, given `supports`, actually states
+ * that value (see ENUM_SUPPORT); the quote needs MIN_CRITICAL_QUOTE characters unless `short` names
+ * the value's own wording. A quote that states another value instead (and no low confidence or
+ * missing quote) makes it unverified; any other quote leaves it unconfirmed. Without `supports`
+ * (the tech check) the quote only has to be there.
  */
 function checkEnum<T extends string>(
   f: { value: T | null; evidence: string | null; confidence: "high" | "medium" | "low" },
   foldedPage: string,
   supports?: Record<T, (folded: string) => boolean>,
+  short?: Record<T, Stems>,
 ): EnumCheck<T> {
-  if (f.value === null) return { state: "absent" };
-  if (
-    f.confidence !== "low" &&
-    f.evidence !== null &&
-    evidenceOnPage(f.evidence, foldedPage, MIN_CRITICAL_QUOTE) &&
-    (supports === undefined || supports[f.value](foldText(f.evidence)))
-  ) {
-    return { state: "verified", value: f.value };
+  const value = f.value;
+  if (value === null) return { state: "absent" };
+  if (f.confidence === "low" || f.evidence === null) return { state: "unverified" };
+  const quote = foldText(f.evidence);
+  if (supports === undefined) {
+    return evidenceOnPage(f.evidence, foldedPage, MIN_CRITICAL_QUOTE)
+      ? { state: "verified", value }
+      : { state: "unverified" };
   }
-  return { state: "unverified" };
+  const worded = supports[value](quote);
+  const minLength =
+    worded && short !== undefined && hasStem(quote, short[value])
+      ? MIN_WORDED_QUOTE
+      : MIN_CRITICAL_QUOTE;
+  if (worded && evidenceOnPage(f.evidence, foldedPage, minLength))
+    return { state: "verified", value };
+  const statesOther = (Object.keys(supports) as T[]).some(
+    (other) => other !== value && supports[other](quote),
+  );
+  return !worded && statesOther ? { state: "unverified" } : { state: "unconfirmed", value };
 }
 
-/** Where a validated event goes next (SPEC "Ingestion" step 4). */
+/**
+ * Where a validated event goes next (SPEC "Ingestion" step 4). `unusedEndsAt` (see Validated)
+ * closes an undated event whose own, year-less dates are past.
+ */
 export function decideStatus(
   update: Pick<ExtractionUpdate, "endsAt" | "applyDeadline">,
   isTech: boolean,
   now: Date,
+  unusedEndsAt: string | null = null,
 ): EventStatus {
   const nowIso = now.toISOString();
   if (!isTech) return "rejected";
   if (update.endsAt !== null && update.endsAt < nowIso) return "closed";
+  if (update.endsAt === null && unusedEndsAt !== null && unusedEndsAt < nowIso) return "closed";
   // Registration or application closed, whatever the access type.
   if (update.applyDeadline !== null && update.applyDeadline < nowIso) return "closed";
   return "ready";

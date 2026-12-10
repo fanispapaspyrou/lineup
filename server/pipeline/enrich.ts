@@ -147,6 +147,13 @@ export interface EnrichOptions {
    */
   reextractIds?: readonly number[];
   /**
+   * Revalidation: work only these (requeued) events, re-checking their stored answer against the
+   * page as it is now with the current validation rules. Never calls the LLM: an event with no
+   * stored answer for its page is left alone (it goes back to ready unchanged), and weak fields are
+   * not escalated.
+   */
+  revalidateIds?: readonly number[];
+  /**
    * Scoped extraction (e.g. newly discovered custom-source links): work only these pending events,
    * still reusing cached extractions when available.
    */
@@ -289,7 +296,8 @@ export async function enrichPending(
 
   // Bounded so a large backlog is worked through over several runs.
   const reextract = options.reextractIds;
-  const scopedIds = reextract ?? options.onlyIds;
+  const revalidate = options.revalidateIds !== undefined;
+  const scopedIds = reextract ?? options.revalidateIds ?? options.onlyIds;
   const pending =
     scopedIds === undefined
       ? await store.eventsPendingExtraction(startedAt, config.limits.maxLlmCallsPerRun * 2)
@@ -323,6 +331,11 @@ export async function enrichPending(
         page = readPage(event.canonicalUrl, await deps.http.getText(event.canonicalUrl));
       }
     } catch (error) {
+      if (revalidate) {
+        // Revalidation only re-checks: a page that won't load today leaves the event as it was.
+        errors.push(`${label}: page fetch failed, left unchanged: ${message(error)}`);
+        continue;
+      }
       if (error instanceof UnsafeUrlError) {
         errors.push(`${label}: refused unsafe link URL (${error.reason})`);
         if (event.source === "custom") {
@@ -385,6 +398,10 @@ export async function enrichPending(
         outputTokens: cached.outputTokens,
         costUsd: cached.costUsd,
       };
+    } else if (revalidate) {
+      // No stored answer for this page (it changed into listing text, or was never cached).
+      errors.push(`${label}: no stored extraction to revalidate; left unchanged`);
+      continue;
     } else {
       let first: CallResult;
       try {
@@ -435,6 +452,7 @@ export async function enrichPending(
     // 2. One Sonnet escalation for weak critical fields (also for a cached Haiku answer whose
     //    escalation was postponed by a cap or an outage), at most maxEscalationsPerRun per run.
     if (
+      !revalidate &&
       answer.model === HAIKU &&
       worthEscalating(validated) &&
       escalations < config.limits.maxEscalationsPerRun
@@ -485,8 +503,10 @@ export async function enrichPending(
       }
     }
 
-    const status = decideStatus(validated.update, validated.isTech, now());
-    await store.applyExtraction(event.id, validated.update, status, now());
+    const status = decideStatus(validated.update, validated.isTech, now(), validated.unusedEndsAt);
+    await store.applyExtraction(event.id, validated.update, status, now(), {
+      keepRatedAt: revalidate,
+    });
     stats.extracted++;
   }
 

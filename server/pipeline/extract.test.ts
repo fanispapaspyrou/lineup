@@ -15,6 +15,7 @@ import {
   worthEscalating,
   type Extraction,
   checkedSummary,
+  dateQuoteVerdict,
   MAX_SUMMARY_CHARS,
 } from "./extract.js";
 import { costUsd, HAIKU, SONNET, worstCaseCostUsd } from "./llm.js";
@@ -175,20 +176,45 @@ describe("validateExtraction", () => {
     });
   });
 
-  it("drops values whose quote is not on the page, and escalates critical ones", () => {
+  it("keeps and flags values whose quote is not on the page, without a paid re-check", () => {
+    const unconfirmed = extraction({
+      start: { value: "2026-12-11T10:00", evidence: "Starts 11 December", confidence: "high" },
+      cost: { value: "€50", evidence: "Tickets cost €50", confidence: "high" },
+    });
+    const { update, weak } = validateExtraction(unconfirmed, event, page);
+    // A better model would give the same answer: not weak.
+    expect(weak).toEqual([]);
+    // An unconfirmed page date doesn't replace the date the source listed; it stays flagged.
+    expect(update.startsAt).toBe(event.startsAt);
+    // Cost restricts the score: kept, and flagged for the card.
+    expect(update.cost).toBe("€50");
+    expect(update.unverifiedFields).toEqual(expect.arrayContaining(["dates", "time", "cost"]));
+
+    // With no listed date, the unconfirmed page date is used (flagged) rather than none at all.
+    const undated = validateExtraction(
+      unconfirmed,
+      { ...event, startsAt: null, endsAt: null },
+      page,
+    ).update;
+    expect(undated.startsAt).toBe("2026-12-11T08:00:00.000Z");
+    expect(undated.unverifiedFields).toContain("dates");
+  });
+
+  it("drops (and re-checks) values that are low confidence, unquoted or invented", () => {
     const { update, weak } = validateExtraction(
       extraction({
-        start: { value: "2026-12-11T10:00", evidence: "Starts 11 December", confidence: "high" },
-        cost: { value: "€50", evidence: "Tickets cost €50", confidence: "high" },
+        start: { value: "2026-12-11T10:00", evidence: null, confidence: "high" },
+        cost: { value: "€500", evidence: "Tickets cost €500", confidence: "high" },
+        eligibility: { value: "Students", evidence: "Students only", confidence: "low" },
       }),
-      event,
+      { ...event, startsAt: null, endsAt: null },
       page,
     );
     expect(weak).toEqual(["dates"]);
-    // Listing dates stay (date-only, UTC for an online Devpost listing) and remain flagged.
-    expect(update.startsAt).toBe(event.startsAt);
-    expect(update.cost).toBeNull();
-    expect(update.unverifiedFields).toEqual(expect.arrayContaining(["dates", "time", "cost"]));
+    expect(update).toMatchObject({ startsAt: null, cost: null, eligibility: null });
+    // Nothing shown, so nothing to flag but the missing dates.
+    expect(update.unverifiedFields).toContain("dates");
+    expect(update.unverifiedFields).not.toContain("cost");
   });
 
   it("rejects a date whose quote names a different day or year", () => {
@@ -252,9 +278,10 @@ describe("validateExtraction", () => {
     const application = extraction({
       access: { value: "application", evidence: "Apply by 5 December 2026", confidence: "high" },
     });
-    expect(validateExtraction(application, event, page).update.unverifiedFields).toEqual(
-      expect.arrayContaining(["deadline", "results date"]),
-    );
+    // A missing deadline is worth a look on the page; a missing results date shows nothing to check.
+    const missing = validateExtraction(application, event, page).update.unverifiedFields;
+    expect(missing).toContain("deadline");
+    expect(missing).not.toContain("results date");
     const full = validateExtraction(
       {
         ...application,
@@ -392,14 +419,40 @@ describe("review regressions", () => {
     expect(evidenceMatchesDate("20 Φεβρουαρίου 2027", "2027-02-20")).toBe(true);
   });
 
-  it("does not verify access from a one-word quote", () => {
+  it("does not verify access from a vague one-word quote, but keeps it flagged", () => {
     const { update, weak } = validateExtraction(
       extraction({ access: { value: "open", evidence: "join", confidence: "high" } }),
       { ...event, accessType: null },
       page,
     );
-    expect(weak).toContain("access");
-    expect(update.accessType).toBeNull();
+    expect(weak).toEqual([]);
+    expect(update.accessType).toBe("open");
+    expect(update.unverifiedFields).toContain("access");
+  });
+
+  it("verifies access from a short quote in the value's own words (Devpost's 'Public')", () => {
+    const devpost = readPage(
+      "https://hack.devpost.com/",
+      "<p>Online</p><p>Public</p><p>$ 30,000 in cash</p><p>Invite only</p><p>Apply</p>",
+    );
+    const access = (value: "open" | "application" | "invite", evidence: string) =>
+      validateExtraction(
+        extraction({ access: { value, evidence, confidence: "high" } }),
+        { ...event, accessType: null },
+        devpost,
+      ).update;
+    expect(access("open", "Public")).toMatchObject({ accessType: "open" });
+    expect(access("open", "Public").unverifiedFields).not.toContain("access");
+    expect(access("invite", "Invite only").unverifiedFields).not.toContain("access");
+    expect(access("application", "Apply").unverifiedFields).not.toContain("access");
+    // A quote stating another value is a contradiction: dropped and re-checked.
+    const contradicted = validateExtraction(
+      extraction({ access: { value: "open", evidence: "Apply", confidence: "high" } }),
+      { ...event, accessType: null },
+      devpost,
+    );
+    expect(contradicted.update.accessType).toBeNull();
+    expect(contradicted.weak).toEqual(["access"]);
   });
 
   it("keeps the location flag when attendance is unclear, even if the place is verified", () => {
@@ -443,9 +496,10 @@ describe("review regressions", () => {
 
 describe("worthEscalating", () => {
   it("re-checks weak critical fields only", () => {
+    // The quote states another day: the model misread the page, so a re-check can help.
     const weakStart = validateExtraction(
       extraction({
-        start: { value: "2026-12-10T10:00", evidence: "Starts on the tenth", confidence: "high" },
+        start: { value: "2026-12-11T10:00", evidence: "Runs 10 December 2026", confidence: "high" },
       }),
       event,
       page,
@@ -453,6 +507,15 @@ describe("worthEscalating", () => {
     expect(weakStart.weak).toEqual(["dates"]);
     expect(worthEscalating(weakStart)).toBe(true);
     expect(worthEscalating(validateExtraction(extraction(), event, page))).toBe(false);
+    // A quote that just doesn't state the date isn't a misreading: no paid re-check.
+    const silent = validateExtraction(
+      extraction({
+        start: { value: "2026-12-10T10:00", evidence: "Starts on the tenth", confidence: "high" },
+      }),
+      event,
+      page,
+    );
+    expect(worthEscalating(silent)).toBe(false);
   });
 
   it("does not escalate weak non-critical fields (location, results date)", () => {
@@ -522,7 +585,8 @@ describe("tech check, summary and tags", () => {
       page,
     );
     expect(invented.update.summary).toBeNull();
-    expect(invented.update.unverifiedFields).toContain("summary");
+    // Nothing is shown, so there is nothing to flag.
+    expect(invented.update.unverifiedFields).not.toContain("summary");
     expect(
       validateExtraction(extraction({ summary: "An exciting AI hackathon." }), event, page).update
         .summary,
@@ -561,7 +625,7 @@ describe("tech check, summary and tags", () => {
     expect(result.update.unverifiedFields).not.toContain("eligibility");
   });
 
-  it("reads participation, skill level, selectivity, size and perks only with a quote", () => {
+  it("reads participation, skill level, selectivity, size and perks with a quote", () => {
     const detailPage = readPage(
       "https://hack.devpost.com/",
       `<html><body><h1>AI Hackathon</h1>
@@ -617,10 +681,16 @@ describe("tech check, summary and tags", () => {
       event,
       detailPage,
     );
-    expect(unquoted.update).toMatchObject({ participation: null, expectedSize: null, perks: null });
-    expect(unquoted.update.unverifiedFields).toEqual(
-      expect.arrayContaining(["participation", "size", "perks"]),
-    );
+    // Participation only describes the event: kept and flagged. Size and perks make it look better,
+    // so they need a verified quote; dropped, and with nothing shown, not flagged.
+    expect(unquoted.update).toMatchObject({
+      participation: "solo",
+      expectedSize: null,
+      perks: null,
+    });
+    expect(unquoted.update.unverifiedFields).toContain("participation");
+    expect(unquoted.update.unverifiedFields).not.toContain("size");
+    expect(unquoted.update.unverifiedFields).not.toContain("perks");
   });
 
   it("raises payoff to at least 2 for $3k+ verified cash prizes, never for other currencies", () => {
@@ -641,6 +711,17 @@ describe("tech check, summary and tags", () => {
     expect(prizeCash("3,000.00 € grand prize")).toBe(3000);
     expect(prizeCash("$12.50 entry")).toBe(12.5);
     expect(prizeCash("3 non-cash prizes")).toBeNull();
+    // A live Devpost answer: prize value, not cash, so it never raises payoff.
+    expect(
+      prizeCash(
+        "9 non-cash prizes; top overall prize worth $1,720 for a solo winner or up to $5,380 for a team of 4",
+      ),
+    ).toBeNull();
+    expect(prizeCash("$3,600+ in prizes, 1st place $1,000 cash")).toBe(3600);
+    expect(prizeCash("Prizes valued at $8,000; $2,000 cash for the winner")).toBe(2000);
+    // Only the clause that speaks of value is skipped.
+    expect(prizeCash("$10,000 in cash prizes and $20,000 worth of AWS credits")).toBe(10000);
+    expect(prizeCash("Grand prize $5,000 cash, total pool valued at $12,000")).toBe(5000);
 
     const page = readPage(
       "https://hack.devpost.com/",
@@ -682,7 +763,8 @@ describe("tech check, summary and tags", () => {
       extraction({
         payoff: {
           value: 3,
-          evidence: "Teams build a working prototype in 48 hours; Winners receive interviews with sponsor companies.",
+          evidence:
+            "Teams build a working prototype in 48 hours; Winners receive interviews with sponsor companies.",
           confidence: "high",
         },
         hands_on: {
@@ -905,6 +987,243 @@ describe("quotes must state the value they are given for", () => {
       pageWith(text),
     );
     expect(invented.update.prizes).toBe(event.prizes);
-    expect(invented.update.unverifiedFields).toContain("prizes");
+    // Prizes make an event look better: never kept unconfirmed.
+    const listed = validateExtraction(
+      extraction({ prizes: { value: "$100,000", evidence: text, confidence: "high" } }),
+      { ...event, prizes: "Prizes for the top three teams" },
+      pageWith(text),
+    ).update;
+    expect(listed.prizes).toBe("Prizes for the top three teams");
+  });
+});
+
+/**
+ * Real model answers from the live database (December 2026 audit) that the old checks threw away,
+ * so the events looked more open than they were: undated past events stayed in the feed, age
+ * limits and costs vanished, and Sonnet was paid to repeat answers the checks would reject again.
+ */
+describe("real extractions the checks used to drop", () => {
+  const pageWith = (text: string, url = "https://example.org/event") =>
+    readPage(url, `<html><body>${text}</body></html>`);
+  const undated: StoredEvent = { ...event, startsAt: null, endsAt: null, accessType: null };
+
+  it.each([
+    ["στις 21 και 22 Νοεμβρίου 2026", "2026-11-21", "match"],
+    ["στις 21 και 22 Νοεμβρίου 2026", "2026-11-22", "match"],
+    ["on 21 and 22 November 2026", "2026-11-21", "match"],
+    ["du 11 au 13 décembre 2026", "2026-12-11", "match"],
+    ["12. Dezember 2026", "2026-12-12", "match"],
+    ["11th of December 2026", "2026-12-11", "match"],
+    ["την Τρίτη 1 η Νοεμβρίου, στις 17:30-21:00", "2022-11-01", "match"],
+    ["Dec 12 – 13, 2026; Event hours: 8:00 AM to 8:00 PM", "2026-12-12", "match"],
+    [
+      "Del viernes 11 de diciembre a las 15:00 (hora peninsular española) al sábado 12 a las 15:00.",
+      "2026-12-11",
+      "match",
+    ],
+    // The 12th is in the quote but not tied to a month: not stated, not contradicted either.
+    [
+      "Del viernes 11 de diciembre a las 15:00 (hora peninsular española) al sábado 12 a las 15:00.",
+      "2026-12-12",
+      "silent",
+    ],
+    ["Midnight (Fri into Sat): hacking starts", "2026-12-05", "silent"],
+    ["Build window: 10:30 AM to 2:30 PM", "2026-12-09", "silent"],
+    ["Join us on the main stage, 10 main hall", "2026-05-10", "silent"], // "main" isn't May
+    ["Runs 10 December 2026, 10:00", "2026-12-09", "contradicts"],
+    ["Ticket sales end December 10, 2025.", "2026-12-10", "contradicts"],
+    // A day number inside another date is not a loose day: it names that other date.
+    ["Deadline: 2026-11-15", "2026-12-15", "contradicts"],
+    ["12 April 2027", "2027-03-12", "contradicts"],
+    ["12/04/2027", "2027-03-12", "contradicts"],
+    // Ranges across two months, written day-first and month-first.
+    ["30 March – 2 April 2027", "2027-03-30", "match"],
+    ["30 March – 2 April 2027", "2027-04-02", "match"],
+    ["30 March – 2 April 2027", "2027-03-02", "contradicts"],
+    ["March 30 – April 2, 2027", "2027-03-30", "match"],
+    ["March 30 – April 2, 2027", "2027-04-02", "match"],
+  ])("dateQuoteVerdict(%s, %s) → %s", (quote, date, verdict) => {
+    expect(dateQuoteVerdict(quote, date)).toBe(verdict);
+  });
+
+  it("reads 'X και Y' dates, so a past hackathon closes instead of staying undated (Apps4Athens)", () => {
+    const quote = "στις 21 και 22 Νοεμβρίου 2026";
+    const { update, weak } = validateExtraction(
+      extraction({
+        start: { value: "2026-11-21", evidence: quote, confidence: "high" },
+        end: { value: "2026-11-22", evidence: quote, confidence: "high" },
+        timezone: none,
+      }),
+      { ...undated, isOnline: false, locationText: "Athens", scoutedCityId: "athens" },
+      pageWith(
+        `<h1>Apps4Athens 3.0 Gov Hackathon</h1><p>Ο Δήμος Αθηναίων διοργανώνει ${quote} στο Σεράφειο.</p>`,
+      ),
+    );
+    expect(weak).toEqual([]);
+    expect(update.startsAt).toBe("2026-11-20T22:00:00.000Z");
+    expect(update.unverifiedFields).not.toContain("dates");
+    expect(decideStatus(update, true, new Date("2026-12-10T12:00:00Z"))).toBe("closed");
+  });
+
+  it("checks each excerpt of a multi-part quote on its own", () => {
+    const text =
+      "<p>Travel expenses will be reimbursed after the training.</p><p>The organisers will arrange and fully cover accommodation and meals.</p><p>Travel budget €211 to €535 by distance band.</p>";
+    const value =
+      "Travel reimbursed up to Erasmus+ distance-band budget (€211–€535); accommodation and meals covered";
+    const travel = (evidence: string) =>
+      validateExtraction(
+        extraction({ travel_support: { value, evidence, confidence: "high" } }),
+        event,
+        pageWith(text),
+      ).update;
+    // Travel funding raises logistics, so it needs a verified quote: three excerpts, each on the page.
+    const verified = travel(
+      "Travel expenses will be reimbursed after the training; The organisers will arrange and fully cover accommodation and meals; Travel budget €211 to €535 by distance band",
+    );
+    expect(verified.travelSupport).toBe(value);
+    expect(verified.unverifiedFields).not.toContain("travel support");
+    // Amounts the quote doesn't state are invented as far as the check can tell: dropped.
+    const missing = travel(
+      "Travel expenses will be reimbursed after the training; The organisers will arrange and fully cover accommodation and meals",
+    );
+    expect(missing.travelSupport).toBeNull();
+  });
+
+  it("keeps high-school-only and age limits the page paraphrases, so the pre-filter applies", () => {
+    const { update } = validateExtraction(
+      extraction({
+        eligibility: {
+          value: "High school students aged 13 to 18; teams of 2 to 4 members",
+          evidence: "Ages 13 to 18 only",
+          confidence: "high",
+        },
+      }),
+      event,
+      pageWith("<p>Ages 13-18 only. High school students worldwide.</p>"),
+    );
+    expect(update).toMatchObject({ minAge: 13, maxAge: 18, audience: ["high_school"] });
+    expect(update.unverifiedFields).toContain("eligibility");
+  });
+
+  it("keeps a cost the structured data states, flagged, so the cost cap applies (IT-Tage)", () => {
+    const { update } = validateExtraction(
+      extraction({
+        cost: {
+          value: "EUR 1190 (1 day) to EUR 2390 (4 days)",
+          evidence:
+            '"price": "2390", "priceCurrency": "eur"; "itemOffered": "1-TAGES-TICKET", "Description": "IT-Tage 2026", "price": "1190"',
+          confidence: "medium",
+        },
+      }),
+      event,
+      pageWith(
+        '<p>IT-Tage 2026</p><script type="application/ld+json">{"offers":[{"price":"1190","priceCurrency":"EUR"},{"price":"2390","priceCurrency":"EUR"}]}</script>',
+      ),
+    );
+    expect(update.cost).toBe("EUR 1190 (1 day) to EUR 2390 (4 days)");
+  });
+
+  it("reads team sizes like 'one to four' and folded '1-4' as solo or team", () => {
+    const either = (evidence: string) =>
+      validateExtraction(
+        extraction({ participation: { value: "either", evidence, confidence: "high" } }),
+        event,
+        pageWith(`<p>${evidence}</p>`),
+      ).update;
+    expect(either("Teams of 1-4 people.").unverifiedFields).not.toContain("participation");
+    expect(either("Teams can have one to four people.").unverifiedFields).not.toContain(
+      "participation",
+    );
+    // "2-4" states team, not either: a contradiction, so dropped (and nothing left to flag).
+    expect(either("Teams of 2-4 people.").participation).toBeNull();
+  });
+
+  it("closes an undated event whose own year-less dates are past, and keeps future ones open", () => {
+    const yearless = (value: string) =>
+      validateExtraction(
+        extraction({
+          start: { value, evidence: "Tuesday, 3 March", confidence: "high" },
+          end: none,
+        }),
+        undated,
+        pageWith("<h1>AI Night</h1><p>Tuesday, 3 March</p><p>© 2024 Org</p>"),
+      );
+    const past = yearless("2026-03-03");
+    expect(past.update.startsAt).toBeNull();
+    expect(decideStatus(past.update, true, now, past.unusedEndsAt)).toBe("closed");
+    const future = yearless("2027-03-03");
+    expect(decideStatus(future.update, true, now, future.unusedEndsAt)).toBe("ready");
+  });
+
+  it("keeps a year-less multi-day event open until its last day", () => {
+    const { update, unusedEndsAt } = validateExtraction(
+      extraction({
+        start: {
+          value: "2026-11-25",
+          evidence: "Residency: 25 November – 20 December",
+          confidence: "high",
+        },
+        end: {
+          value: "2026-12-20",
+          evidence: "Residency: 25 November – 20 December",
+          confidence: "high",
+        },
+      }),
+      undated,
+      pageWith("<h1>Residency</h1><p>Residency: 25 November – 20 December</p><p>© 2024 Org</p>"),
+    );
+    expect(update.startsAt).toBeNull();
+    expect(decideStatus(update, true, now, unusedEndsAt)).toBe("ready");
+  });
+
+  it("doesn't trust a year the model added to a quote that isn't on the page", () => {
+    const { update, weak } = validateExtraction(
+      extraction({
+        start: { value: "2027-03-03", evidence: "March 3–5, 2027", confidence: "high" },
+        end: none,
+      }),
+      undated,
+      pageWith("<h1>Hackathon</h1><p>Hackathon March 3–5</p><p>© 2024 Org</p>"),
+    );
+    expect(update.startsAt).toBeNull();
+    expect(update.unverifiedFields).toContain("dates");
+    expect(weak).toEqual([]);
+  });
+
+  it("treats a blank quote as no quote: dropped and re-checked", () => {
+    const { update, weak } = validateExtraction(
+      extraction({
+        start: { value: "2027-03-03", evidence: "", confidence: "high" },
+        end: none,
+        access: { value: "open", evidence: "  ", confidence: "high" },
+        cost: { value: "€50", evidence: "", confidence: "high" },
+      }),
+      undated,
+      pageWith("<h1>Hackathon</h1><p>Build things in March 2027.</p>"),
+    );
+    expect(update.startsAt).toBeNull();
+    expect(update.accessType).toBeNull();
+    expect(update.cost).toBeNull();
+    expect(weak).toEqual(expect.arrayContaining(["dates", "access"]));
+  });
+
+  it("never lets an unconfirmed access answer replace access the source listed", () => {
+    const { update } = validateExtraction(
+      extraction({
+        access: { value: "open", evidence: "Build AI agents over one weekend", confidence: "high" },
+      }),
+      { ...undated, accessType: "invite" },
+      pageWith("<h1>Agents Hack</h1><p>Build AI agents over one weekend</p>"),
+    );
+    expect(update.accessType).toBe("invite");
+    expect(update.unverifiedFields).toContain("access");
+  });
+
+  it("reads a team size from one only when it is about teams", () => {
+    const { participation } = ENUM_SUPPORT;
+    expect(participation.either("teams of 1 4 people")).toBe(true); // folded "1-4"
+    expect(participation.either("1 to 4 members per team")).toBe(true);
+    expect(participation.either("teams compete for the 1 500 prize")).toBe(false); // "$1,500"
+    expect(participation.either("teams register by december 1 2026")).toBe(false);
   });
 });

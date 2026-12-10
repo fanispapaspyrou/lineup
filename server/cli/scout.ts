@@ -25,12 +25,18 @@ const { values } = parseArgs({
     replay: { type: "string" },
     /** Re-extract up to N ready events with the current prompt (after a prompt or schema change). */
     reextract: { type: "string" },
+    /** Re-check every ready event's stored answer with the current validation rules (no LLM calls). */
+    revalidate: { type: "boolean", default: false },
   },
 });
 
 const reextract = values.reextract === undefined ? undefined : Number(values.reextract);
 if (reextract !== undefined && !(Number.isInteger(reextract) && reextract > 0)) {
   console.error("--reextract needs a positive whole number of events");
+  process.exit(2);
+}
+if (reextract !== undefined && values.revalidate) {
+  console.error("use either --reextract N or --revalidate, not both");
   process.exit(2);
 }
 
@@ -66,7 +72,10 @@ try {
     values.replay === undefined
       ? await createLiveDeps(values.config, process.env)
       : await createReplayDeps(values.replay);
-  const summary = await runPipeline(deps, reextract === undefined ? {} : { reextract });
+  const summary = await runPipeline(
+    deps,
+    reextract !== undefined ? { reextract } : { revalidate: values.revalidate },
+  );
   // Then score new events for every onboarded user (SPEC "When it runs: Cron").
   // 20 min after up to ~18 min of extraction keeps the job inside its 45-minute limit.
   // Passing runId keeps cron calls out of users' daily interactive scoring allowance.

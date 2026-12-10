@@ -500,6 +500,10 @@ export function storeContract(
       await store.applyExtraction(id, update(), "ready", now);
       // Marks the event as rated, so --reextract doesn't pick it first again.
       expect((await store.getEvent(id))?.ratedAt).toBe(now.toISOString());
+      // Revalidation re-checks the old answer: the event keeps its rated time.
+      await store.requeueForExtraction([id], later);
+      await store.applyExtraction(id, update(), "ready", later, { keepRatedAt: true });
+      expect((await store.getEvent(id))?.ratedAt).toBe(now.toISOString());
       const high = {
         eventId: id,
         score: 9,

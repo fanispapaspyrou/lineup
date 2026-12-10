@@ -350,16 +350,22 @@ async function addByLinkUnbounded(
   const validated = validateExtraction(extracted.extraction, known ?? draft, page);
   // Require a confirmed tech event/program plus concrete event details, so company homepages,
   // blog posts and repos are rejected cleanly.
+  // Only verified details count: an unconfirmed value is kept on the card, but can't make a
+  // homepage look like an event.
+  const { update } = validated;
+  const verified = (value: unknown, flag: string): boolean =>
+    value !== null && !update.unverifiedFields.includes(flag);
   const hasEventDetails =
-    validated.update.startsAt !== null ||
-    validated.update.applyDeadline !== null ||
-    validated.update.accessType !== null ||
-    validated.update.registerSteps !== null ||
-    validated.update.summary !== null;
+    verified(update.startsAt, "dates") ||
+    verified(update.applyDeadline, "deadline") ||
+    verified(update.accessType, "access") ||
+    verified(update.registerSteps, "steps") ||
+    update.summary !== null;
   const status = decideStatus(
-    validated.update,
+    update,
     validated.isTech && validated.isTechConfirmed && hasEventDetails,
     deps.now(),
+    validated.unusedEndsAt,
   );
 
   let id = known?.id ?? null;

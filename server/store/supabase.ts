@@ -475,6 +475,7 @@ export class SupabaseStore implements Store {
     update: ExtractionUpdate,
     status: EventStatus,
     now: Date,
+    options: { keepRatedAt?: boolean } = {},
   ): Promise<void> {
     check(
       "apply extraction",
@@ -506,7 +507,7 @@ export class SupabaseStore implements Store {
           perks: update.perks,
           payoff: update.payoff,
           hands_on: update.handsOn,
-          rated_at: now.toISOString(),
+          ...(options.keepRatedAt === true ? {} : { rated_at: now.toISOString() }),
           min_age: update.minAge,
           max_age: update.maxAge,
           audience: update.audience,
