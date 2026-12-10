@@ -25,6 +25,7 @@ import {
   logisticsCap,
   costAmount,
   logisticsScore,
+  LOOSE_FIT_CAP,
   neutralPayoff,
   orderCards,
   PART_MAX,
@@ -523,6 +524,13 @@ describe("validateScores", () => {
     );
     expect(totalScore({ eligible: false, fit: 3, payoff: 3, hands_on: 2, logistics: 2 })).toBe(0);
     expect(totalScore({ eligible: true, fit: 3, payoff: 3, hands_on: 2, logistics: 2 })).toBe(10);
+    // Loosely related (fit 1): a free online hackathon with prizes stays at 5, not 7.
+    expect(totalScore({ eligible: true, fit: 1, payoff: 2, hands_on: 2, logistics: 2 })).toBe(
+      LOOSE_FIT_CAP,
+    );
+    expect(totalScore({ eligible: true, fit: 1, payoff: 1, hands_on: 1, logistics: 1 })).toBe(4);
+    // A solid match (fit 2) is not capped.
+    expect(totalScore({ eligible: true, fit: 2, payoff: 2, hands_on: 2, logistics: 2 })).toBe(8);
 
     // Ordinary abroad hackathon (payoff 1, no travel funding): logistics forced to 0 and total capped at 5.
     const ordinaryAbroad = validateScores(

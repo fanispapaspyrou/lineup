@@ -340,8 +340,13 @@ export interface ValidScore {
   parts: ScoreParts;
 }
 
-/** An off-topic event never scores above 2; an ordinary abroad event without travel funding caps at 5. */
+/**
+ * An off-topic event (fit 0) never scores above 2 and a loosely related one (fit 1) above 5, so
+ * only a real topic match reaches 6+ however good the payoff and logistics; an ordinary abroad
+ * event without travel funding caps at 5.
+ */
 export const OFF_TOPIC_CAP = 2;
+export const LOOSE_FIT_CAP = 5;
 export const ABROAD_ORDINARY_CAP = 5;
 
 export interface RawScoreParts extends Record<ScorePart, number> {
@@ -473,12 +478,13 @@ export function cappedParts(parts: RawScoreParts, context?: ScoreContext): RawSc
   return { ...parts, logistics: Math.min(parts.logistics, logisticsCap(context, parts.payoff)) };
 }
 
-/** Computes total (0–10) and enforces hard eligibility, off-topic, distance and worth-the-flight caps. */
+/** Computes total (0–10) and enforces hard eligibility, topic-fit, distance and worth-the-flight caps. */
 export function totalScore(parts: RawScoreParts, context?: ScoreContext): number {
   if (!parts.eligible) return 0;
   const capped = cappedParts(parts, context);
   let total = capped.fit + capped.payoff + capped.hands_on + capped.logistics;
   if (capped.fit === 0) total = Math.min(total, OFF_TOPIC_CAP);
+  else if (capped.fit === 1) total = Math.min(total, LOOSE_FIT_CAP);
   if (isAbroadOrdinary(capped, context)) total = Math.min(total, ABROAD_ORDINARY_CAP);
   return total;
 }
