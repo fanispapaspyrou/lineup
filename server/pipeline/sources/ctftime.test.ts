@@ -54,18 +54,19 @@ describe("CtftimeSource", () => {
     expect(nite?.listingText).toContain("Total Prize Pool - $1500+");
   });
 
-  it("keeps on-site CTFs with their venue and no zone, and drops prequalified finals", async () => {
+  it("keeps on-site CTFs with their venue in UTC, and drops prequalified events and finals", async () => {
     const { result } = await fetchRecorded();
     const titles = result.items.map((item) => item.title);
+    // Prequalified, and finals listed "Open" whose top teams were invited.
     expect(titles).not.toContain("Securinets CTF Finals 2026");
-    expect(titles).toHaveLength(4);
-    const onsite = result.items.find((item) => item.sourceId === "3532");
+    expect(titles).not.toContain("L3m0n CTF 2026 (Finals)");
+    expect(titles).toHaveLength(3);
+    const onsite = result.items.find((item) => item.sourceId === "3505");
     expect(onsite?.isOnline).toBe(false);
-    expect(onsite?.locationText).toBe("Amrita Vishwa Vidhyapeetham, Ettimadai Campus, Coimbatore");
-    expect(onsite).not.toHaveProperty("timezone");
+    expect(onsite?.locationText).toBe("France, Gennevilliers");
+    expect(onsite?.timezone).toBe("UTC");
     // Academic and individual-only CTFs stay; who can play is in the listing text for extraction.
-    const academic = result.items.find((item) => item.sourceId === "3505");
-    expect(academic?.listingText).toContain("Who can play: Academic");
+    expect(onsite?.listingText).toContain("Who can play: Academic");
     // Soonest first.
     expect(result.items.map((item) => item.startDate)).toEqual(
       [...result.items.map((item) => item.startDate)].sort(),
@@ -88,7 +89,7 @@ describe("CtftimeSource", () => {
       new PageHttp({ [ctftimeUrl(later)]: body }),
       () => later,
     ).fetch();
-    // niteCTF (ends 13 Dec), the on-site finals and the academic and individual CTFs (12–13 Dec) are over.
+    // niteCTF (ends 13 Dec) and the academic and individual CTFs (12–13 Dec) are over.
     expect(items).toEqual([]);
 
     const broken = new PageHttp({ [ctftimeUrl(now)]: '[{"id":"x"}]' });
@@ -124,5 +125,11 @@ describe("CtftimeSource", () => {
     expect(text).not.toContain("Prizes");
     expect(text).not.toContain("Teams registered");
     expect(toSourceItem({ ...base, title: "   " })).toBeNull();
+    // Qualifiers stay, and "final" inside a name isn't a finals round.
+    expect(toSourceItem({ ...base, title: "VianuCTF 2026 Qualifiers" })).not.toBeNull();
+    expect(
+      toSourceItem({ ...base, title: "THE FINAL EXPLOIT CTF 2026- QUALIFIERS" }),
+    ).not.toBeNull();
+    expect(toSourceItem({ ...base, title: "ASIS CTF Finals 2026" })).toBeNull();
   });
 });

@@ -12,6 +12,8 @@ export const CTFTIME_WINDOW_DAYS = 120;
 export const CTFTIME_MAX_ITEMS = 40;
 
 const DAY_MS = 86_400_000;
+/** A finals round ("CTF Finals 2026", "(Finals)"): for teams that qualified, even when listed "Open". */
+const FINALS = /\bfinals\b|\(final\)|\bfinal round\b/i;
 /** Description characters kept in the listing text: enough for topics, prizes and audience. */
 const DESCRIPTION_CHARS = 1_500;
 
@@ -81,14 +83,14 @@ export function listingText(event: CtftimeEvent): string {
 }
 
 /**
- * One CTF as a source item, or null when nobody can join it: prequalified finals are for teams that
- * already qualified elsewhere. The CTFtime event page is the canonical page (server-rendered, with
+ * One CTF as a source item, or null when nobody new can join it: prequalified events and finals are
+ * for teams that qualified elsewhere (their qualifiers are listed on their own). The CTFtime event page is the canonical page (server-rendered, with
  * dates, format, prizes and the official link), since many CTF sites render nothing without scripts.
  */
 export function toSourceItem(event: CtftimeEvent): SourceItem | null {
   const title = cleanText(event.title);
   if (title === "") return null;
-  if (/prequal/i.test(event.restrictions ?? "")) return null;
+  if (/prequal/i.test(event.restrictions ?? "") || FINALS.test(title)) return null;
   const location = event.onsite ? plain(event.location) : "Online";
   const unverified = ["access"];
   if (location === "") unverified.push("location");
@@ -112,8 +114,8 @@ export function toSourceItem(event: CtftimeEvent): SourceItem | null {
     tags,
     unverifiedFields: unverified,
     listingText: listingText(event),
-    // An online CTF runs on the UTC times CTFtime states; an on-site one's zone is its venue's.
-    ...(event.onsite ? {} : { timezone: "UTC" }),
+    // CTFtime states every time in UTC (on-site ones too), so the dates are UTC dates.
+    timezone: "UTC",
   };
 }
 
