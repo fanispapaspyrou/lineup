@@ -2,7 +2,15 @@ import type { z } from "zod";
 import { useEffect, useId, useState, type SyntheticEvent, type KeyboardEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { SendDigestNow } from "../components/SendDigestNow.tsx";
-import { Button, Chip, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
+import {
+  Button,
+  Chip,
+  ErrorText,
+  FieldLabel,
+  inputClass,
+  Loading,
+  Masthead,
+} from "../components/ui.tsx";
 import { api, ApiFailure } from "../lib/api.ts";
 import { useSession } from "../lib/session-context.ts";
 import type { MeResponse } from "../shared/api.ts";
@@ -246,9 +254,7 @@ export function Onboarding() {
   if (form === null)
     return (
       <Shell>
-        <p className="text-muted" role="status">
-          Loading…
-        </p>
+        <Loading label="Loading your profile…" />
       </Shell>
     );
 
