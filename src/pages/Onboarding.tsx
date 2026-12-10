@@ -14,7 +14,7 @@ import {
 import { api, ApiFailure } from "../lib/api.ts";
 import { useSession } from "../lib/session-context.ts";
 import type { MeResponse } from "../shared/api.ts";
-import { HOME_PLACES, homeById } from "../shared/cities.ts";
+import { HOME_PLACES, homeById, isBetaHome } from "../shared/cities.ts";
 import {
   INTEREST_SUGGESTIONS,
   OPPORTUNITY_TYPES,
@@ -259,6 +259,8 @@ export function Onboarding() {
     );
 
   const suggestions = [...new Set([...INTEREST_SUGGESTIONS, ...form.interests])];
+  const chosenHome = homeById(form.cityId);
+  const betaHome = chosenHome !== undefined && isBetaHome(chosenHome) ? chosenHome : undefined;
 
   return (
     <Shell>
@@ -341,7 +343,7 @@ export function Onboarding() {
             >
               {HOME_PLACES.map((city) => (
                 <option key={city.id} value={city.id}>
-                  {city.name}
+                  {isBetaHome(city) ? `${city.name} (beta)` : city.name}
                 </option>
               ))}
               <option value="">Other / anywhere</option>
@@ -355,6 +357,13 @@ export function Onboarding() {
             </svg>
           </div>
           {errors.cityId !== undefined && <ErrorText>{errors.cityId}</ErrorText>}
+          {betaHome !== undefined && (
+            <p className="text-muted">
+              {betaHome.countrywide === true ? "Outside Athens" : betaHome.name} is in beta: we're
+              still adding local sources, so expect few nearby events for now. Online and travel
+              picks aren't affected.
+            </p>
+          )}
         </div>
 
         <Section title="Your stage" hint="Optional · filters student-only programmes">
