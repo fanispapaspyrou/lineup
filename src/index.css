@@ -93,6 +93,8 @@
   --animate-toast: toast-in 320ms var(--ease-out);
   --animate-bill: bill-in 520ms var(--ease-out) both;
   /* The scoring line: fast at first, then creeping toward the end until the scores land. */
+  /* A split-flap tile turning over to its next letter. */
+  --animate-flap: flap 140ms var(--ease-out);
   --animate-progress: progress 40s cubic-bezier(0.15, 0.55, 0.3, 1) both;
 }
 
@@ -223,6 +225,45 @@
   }
 }
 
+@keyframes flap {
+  from {
+    transform: perspective(12em) rotateX(-85deg);
+    opacity: 0.3;
+  }
+}
+
+/* The departure board: tiles sized from the board's own width so 20 always fit. */
+.flap-board {
+  container-type: inline-size;
+}
+@utility gap-flap {
+  gap: 0.5cqi;
+}
+@utility flap-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 8.4cqi;
+  overflow: hidden;
+  border-radius: 0.2rem;
+  background: var(--color-ink-soft);
+  font-family: var(--font-display);
+  font-size: 6.4cqi;
+  font-weight: 800;
+  line-height: 1;
+  font-variation-settings: "wdth" 75;
+  box-shadow: inset 0 0 0 1px var(--color-ink);
+  /* The hinge across the middle of each tile. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 1px;
+    background: color-mix(in oklab, var(--color-ink) 55%, transparent);
+  }
+}
+
 /* Placeholder blocks: a light sweep across warm paper instead of a blink. */
 @keyframes shimmer {
   from {
@@ -298,6 +339,9 @@
   .animate-ping,
   .animate-pulse,
   .skeleton {
+    animation: none;
+  }
+  .animate-flap {
     animation: none;
   }
   @keyframes progress {
