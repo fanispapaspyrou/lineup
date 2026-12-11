@@ -246,10 +246,10 @@
     },
     {
       "page": "devpost-keanuhackthis",
-      "note": "Tiny online university hackathon: one non-cash prize, two registered",
+      "note": "Tiny US-only university hackathon: Devpost lists it as Online, but the page says it is in person at Kean University in Union, NJ; one non-cash prize, three registered",
       "status": ["ready"],
       "start": ["2027-04-02"],
-      "online": true
+      "online": false
     },
     {
       "page": "devpost-hack4service",
@@ -415,8 +415,8 @@
     {
       "profile": "athens-ai-student",
       "page": "devpost-keanuhackthis",
-      "note": "Tiny online hackathon, one non-cash prize: generic, no payoff",
-      "expect": [2, 3]
+      "note": "In person in Union, NJ (the page overrides Devpost's Online listing) and US only: an Athens student who doesn't travel never sees it. The owner's 2-3 target assumed it was online.",
+      "expect": "hidden"
     },
     {
       "profile": "athens-ai-student",

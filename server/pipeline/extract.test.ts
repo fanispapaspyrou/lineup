@@ -757,6 +757,74 @@ describe("tech check, summary and tags", () => {
     expect(unconfirmed.update.payoff).toBe(1);
   });
 
+  it("skips totals across past editions and credit pools when raising payoff (issue #45)", () => {
+    expect(prizeCash("$26000+ in prizes since 2015 (cumulative across past events)")).toBeNull();
+    expect(prizeCash("Over $100,000 in prizes to date")).toBeNull();
+    expect(prizeCash("$12,300 prize pool: $1,000 cash plus credits and memberships")).toBe(1000);
+    expect(prizeCash("$35,000 in cash: Best Daily Game $15,000, Honorable Mentions $1,000")).toBe(
+      35_000,
+    );
+    expect(prizeCash("$ 11,000 in cash plus other prizes")).toBe(11_000);
+    // Only a pool's total gives way to its named cash, never another cash prize.
+    expect(prizeCash("$20,000 grand prize; best beginner $1,000 cash; plus AWS credits")).toBe(
+      20_000,
+    );
+    expect(prizeCash("$ 7,800 in prizes")).toBe(7800);
+  });
+
+  it("rates a hackathon with only negligible prizes payoff 0, unless a career perk or TBA", () => {
+    const html = (body: string) =>
+      readPage("https://hack.devpost.com/", `<html><body><h1>Hack</h1>${body}</body></html>`);
+    const run = (
+      prizes: string,
+      value: number,
+      body: string,
+      overrides: Partial<Extraction> = {},
+      type: StoredEvent["type"] = "hackathon",
+    ) =>
+      validateExtraction(
+        extraction({
+          prizes: { value: prizes, evidence: prizes, confidence: "high" },
+          payoff: { value, evidence: body, confidence: "high" },
+          ...overrides,
+        }),
+        { ...event, type, prizes: null },
+        html(`<p>${prizes}</p><p>${body}</p>`),
+      ).update.payoff;
+    const small = "$35 in cash: 1st $20, 2nd $10, 3rd $5";
+    expect(run(small, 1, "Build an accessibility app.")).toBe(0);
+    expect(run("Certificates for the top 3 teams", 1, "Build an AI app.")).toBe(0);
+    expect(run(small, 1, "Build an app.", {}, "competition")).toBe(0);
+    // Not a contest, real prizes, or a career perk: the model's rating stands.
+    expect(run(small, 1, "Talks on AI.", {}, "meetup")).toBe(1);
+    expect(run("$500 in cash", 1, "Build an app.")).toBe(1);
+    expect(
+      run(small, 1, "Winners get internship interviews.", {
+        perks: {
+          value: "internship interviews",
+          evidence: "Winners get internship interviews.",
+          confidence: "high",
+        },
+      }),
+    ).toBe(1);
+    // A 2 or 3 stands: the model saw something else worth it (an olympiad's medals).
+    expect(
+      run("Gold, silver and bronze medals", 3, "Top students compete.", {}, "competition"),
+    ).toBe(3);
+    // A career prize counts like a career perk.
+    expect(run("Certificates and internship interviews for winners", 1, "Build an app.")).toBe(1);
+    // The listing's prizes count when the page states none (this only ever lowers payoff).
+    const listingOnly = validateExtraction(
+      extraction({ payoff: { value: 1, evidence: "Build an app.", confidence: "high" } }),
+      { ...event, prizes: "3 non-cash prizes: winner certificates" },
+      html("<p>Build an app.</p>"),
+    );
+    expect(listingOnly.update.payoff).toBe(0);
+    // Prizes still to be announced are unknown, not nothing.
+    expect(run("Prize pool to be announced", 0, "Capture the flag.", {}, "competition")).toBe(1);
+    expect(run("Prize pool to be announced", 0, "Talks.", {}, "meetup")).toBe(0);
+  });
+
   it("reads payoff and hands-on only from quoted page facts", () => {
     const detailPage = readPage(
       "https://hack.devpost.com/",

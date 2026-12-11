@@ -8,16 +8,18 @@ import type { Store } from "../store/store.js";
 import { SupabaseStore } from "../store/supabase.js";
 import { loadScoutConfig, type ScoutConfig } from "./config.js";
 import { EXTRACTION_TIME_BUDGET_MS, enrichPending, type EnrichStats } from "./enrich.js";
+import { prizeCash, STRONG_PRIZE_CASH } from "./extract.js";
 import { FirecrawlFallbackHttp, FirecrawlScraper, ScrapeBudget } from "./firecrawl.js";
 import { mergeDuplicates } from "./duplicates.js";
 import { applyRules } from "./filter.js";
 import { FetchHttp, ReplayHttp, type Http } from "./http.js";
 import { AnthropicLlm, ReplayLlm, type LlmClient } from "./llm.js";
 import { normalizeItem } from "./normalize.js";
+import { negligiblePrizes, prizesPending } from "./prizes.js";
 import { SafeHttp } from "./safe-http.js";
 import { pollCustomSources } from "../sources/watched-sources.js";
 import { buildSources } from "./sources/index.js";
-import type { ScoutedEvent } from "./types.js";
+import type { ScoutedEvent, StoredEvent } from "./types.js";
 
 export interface RunSummary {
   runId: number;
@@ -107,6 +109,11 @@ export interface RunOptions {
    */
   reextract?: number;
   /**
+   * With `reextract`: only events whose payoff the prize rules can change (issue #45), not the
+   * oldest extractions across the whole database. See `prizeRulesMayChange`.
+   */
+  prizesOnly?: boolean;
+  /**
    * Re-check every ready event's stored extraction against its page with the current validation
    * rules, without LLM calls (after a validation change). Not combined with `reextract`.
    */
@@ -129,10 +136,11 @@ async function reextractReady(
   limit: number,
   now: Date,
   deadlineAt: number,
+  prizesOnly: boolean,
 ): Promise<void> {
   const { limits } = deps.config;
   const includeLinks = deps.linkHttp !== undefined;
-  const ids = await pickForReextraction(deps.store, now, limit, { includeLinks });
+  const ids = await pickForReextraction(deps.store, now, limit, { includeLinks, prizesOnly });
   errors.push(`re-extracting ${String(ids.length)} ready events`);
   const stopped = /stopped for this run|monthly budget \(|call cap \(|time budget reached/;
   // A cap, outage or the time budget hit by the normal pass stops re-extraction before it starts.
@@ -228,6 +236,23 @@ async function revalidateReady(
 }
 
 /**
+ * Whether the prize rules (issue #45) may change this event's stored payoff: a hackathon or
+ * competition with negligible prizes still rated above 0, prizes still to be announced rated 0, a
+ * payoff of 2+ that its prizes' cash no longer supports (totals across past editions, credit
+ * pools), or an online one with no payoff rating (the online cap reads only a rated payoff).
+ */
+export function prizeRulesMayChange(
+  event: Pick<StoredEvent, "type" | "prizes" | "payoff" | "isOnline">,
+): boolean {
+  if (event.type !== "hackathon" && event.type !== "competition") return false;
+  const { payoff, prizes } = event;
+  if (payoff === null) return event.isOnline;
+  if (payoff > 0 && negligiblePrizes(prizes)) return true;
+  if (payoff === 0 && prizesPending(prizes)) return true;
+  return payoff >= 2 && prizes !== null && (prizeCash(prizes) ?? 0) < STRONG_PRIZE_CASH;
+}
+
+/**
  * Ready events to re-extract: events never extracted with the payoff/hands-on ratings first (so
  * repeated runs finish that rollout instead of redoing the same events, including ones whose page
  * had nothing to rate), then the longest-ago extracted, then, when includeLinks is true, link
@@ -237,10 +262,11 @@ export async function pickForReextraction(
   store: PipelineDeps["store"],
   now: Date,
   limit: number,
-  options: { includeLinks?: boolean } = {},
+  options: { includeLinks?: boolean; prizesOnly?: boolean } = {},
 ): Promise<number[]> {
   return (await store.readyEvents(now))
     .filter((event) => event.origin === "scout" || options.includeLinks === true)
+    .filter((event) => options.prizesOnly !== true || prizeRulesMayChange(event))
     .sort((a, b) => {
       const aRated = a.ratedAt === undefined ? 0 : 1;
       const bRated = b.ratedAt === undefined ? 0 : 1;
@@ -345,7 +371,16 @@ export async function runPipeline(
     await enrichPending(deps, runId, errors, llm, { deadlineAt });
     itemsNew += await pollCustomSources(deps, runId, errors, llm, startedAt, deadlineAt);
     if (options.reextract !== undefined && options.reextract > 0) {
-      await reextractReady(deps, runId, errors, llm, options.reextract, startedAt, deadlineAt);
+      await reextractReady(
+        deps,
+        runId,
+        errors,
+        llm,
+        options.reextract,
+        startedAt,
+        deadlineAt,
+        options.prizesOnly === true,
+      );
     } else if (options.revalidate === true) {
       await revalidateReady(deps, runId, errors, llm, startedAt, deadlineAt);
     }

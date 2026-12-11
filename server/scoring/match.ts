@@ -24,7 +24,7 @@ export const MAX_HEURISTIC_SCORE = 7;
  * Bump when the scoring method changes (prompt, card, model settings): every user's scores become
  * stale and are re-scored on their next feed visit or cron run. Changes the replay fixture keys.
  */
-export const SCORING_VERSION = 10;
+export const SCORING_VERSION = 11;
 
 /** The fields scoring reads; editing anything else (name, social link) keeps scores fresh. */
 export function profileHash(
@@ -60,8 +60,24 @@ type TierEvent = Pick<
  * Where the event is for this user. Users with no curated city ("Other / anywhere") have no home,
  * so every in-person event is "abroad" for them (but never hidden: see isCandidate).
  */
-export function tierFor(event: TierEvent, cityId: string | null): LocationTier {
-  if (event.isOnline) return "online";
+const REGION_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+
+/** A two-letter country code as its English name ("GR" -> "Greece"); anything else unchanged. */
+export function countryName(country: string | null): string | null {
+  if (country === null || !/^[a-z]{2}$/i.test(country.trim())) return country;
+  const code = country.trim().toUpperCase();
+  try {
+    const name = REGION_NAMES.of(code);
+    return name === undefined || name === code ? country : name;
+  } catch {
+    return country;
+  }
+}
+
+export function tierFor(stored: TierEvent, cityId: string | null): LocationTier {
+  if (stored.isOnline) return "online";
+  // Extraction sometimes copies a code ("gr" from Meetup's address): read it as the country.
+  const event = { ...stored, country: countryName(stored.country) };
   const home = cityId === null ? undefined : homeById(cityId);
   if (home === undefined) return "abroad";
   // Found by the home city's own scouting: local when extraction confirms the home country (and
@@ -86,11 +102,24 @@ export function tierFor(event: TierEvent, cityId: string | null): LocationTier {
   const scouted = event.scoutedCityId === null ? undefined : cityById(event.scoutedCityId);
   const explicitPlace =
     (event.city !== null && event.city !== "") || (event.country !== null && event.country !== "");
+  // The scouted city itself with no country ("Larissa" from a Larissa source, country null) is in
+  // that city's country: extraction often leaves the country out. Only when the location text is
+  // empty or ends with that city: "Classic Center, Athens, GA" or "Larissa, Georgia" (a state or
+  // another country after the city) is never pulled into Greece.
+  const isScoutedCity = (text: string): boolean =>
+    scouted !== undefined &&
+    [scouted.name, ...scouted.aliases].some((name) => containsPhrase(text, name));
+  const lastPart = event.locationText.split(",").at(-1)?.trim() ?? "";
+  const namesScoutedCity =
+    event.city !== null &&
+    (event.country === null || event.country === "") &&
+    isScoutedCity(event.city) &&
+    (lastPart === "" || isScoutedCity(lastPart));
   const locationText = [
     event.locationText,
     event.city,
     event.country,
-    ...(explicitPlace ? [] : [scouted?.name, scouted?.country]),
+    ...(explicitPlace && !namesScoutedCity ? [] : [scouted?.name, scouted?.country]),
   ]
     .filter((part): part is string => part !== undefined && part !== null && part !== "")
     .join(", ");

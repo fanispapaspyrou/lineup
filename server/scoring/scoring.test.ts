@@ -32,6 +32,8 @@ import {
   scoringPrompt,
   SCORING_SYSTEM,
   OFF_TOPIC_CAP,
+  ONLINE_MODEST_PAYOFF_CAP,
+  ONLINE_NO_PAYOFF_CAP,
   PART_TIME_ABROAD_CAP,
   scoringUrl,
   totalScore,
@@ -305,6 +307,53 @@ describe("tierFor", () => {
     expect(
       tierFor(event({ ...scouted, locationText: "Venue", city: null, country: null }), "athens"),
     ).toBe("local");
+    // Another curated city's source naming its own city with no country is in Greece (Larissa
+    // answer-key page: extraction left the country out), unless the text names another country.
+    const larissa = { scoutedCityId: "larissa", locationText: "" };
+    expect(tierFor(event({ ...larissa, city: "Larissa", country: null }), "athens")).toBe(
+      "country",
+    );
+    expect(tierFor(event({ ...larissa, city: "Λάρισα", country: "" }), "athens")).toBe("country");
+    expect(
+      tierFor(
+        event({ ...larissa, locationText: "Larissa, Georgia", city: "Larissa", country: null }),
+        "athens",
+      ),
+    ).toBe("abroad");
+    expect(
+      tierFor(event({ ...larissa, city: "Larissa", country: "United States" }), "athens"),
+    ).toBe("abroad");
+    expect(tierFor(event({ ...larissa, city: "Berlin", country: null }), "athens")).toBe("abroad");
+    expect(
+      tierFor(
+        event({ ...larissa, locationText: "JOIST Innovation Space, Larissa", city: "Larissa" }),
+        "athens",
+      ),
+    ).toBe("country");
+    // A country code from extraction is read as the country (Larissa answer-key page: "GR").
+    expect(tierFor(event({ ...larissa, city: "Larissa", country: "GR" }), "athens")).toBe(
+      "country",
+    );
+    expect(tierFor(event({ ...larissa, city: "Larissa", country: "gr" }), "athens")).toBe(
+      "country",
+    );
+    expect(
+      tierFor(
+        event({ scoutedCityId: "athens", locationText: "Athens", city: "Athens", country: "US" }),
+        "athens",
+      ),
+    ).toBe("abroad");
+    // A US Athens from Athens scouting stays abroad for other Greek homes.
+    const athensGa = {
+      scoutedCityId: "athens",
+      locationText: "Classic Center, Athens, GA",
+      city: "Athens",
+      country: null,
+    };
+    expect(tierFor(event(athensGa), "thessaloniki")).toBe("abroad");
+    expect(tierFor(event({ ...athensGa, locationText: "Athens, Ohio" }), "thessaloniki")).toBe(
+      "abroad",
+    );
     // An Athens district that shares a Thessaloniki name isn't local for Thessaloniki.
     expect(tierFor(event({ locationText: "Neapoli, Athens, Greece" }), "thessaloniki")).toBe(
       "country",
@@ -1372,6 +1421,39 @@ describe("rules enforced in code", () => {
     expect(totalScore(parts, role(partTime, { type: "conference" }))).toBe(10);
     // With no home city nothing is known to be far away.
     expect(totalScore(parts, role(partTime, { hasHomeCity: false }))).toBe(10);
+  });
+
+  it("caps online events by their rated payoff: 3 for payoff 0, 5 for payoff 1 (issue #45)", () => {
+    const online = (payoff: number | null, fit = 2) =>
+      totalScore(
+        { eligible: true, fit, payoff: payoff ?? 1, hands_on: 2, logistics: 2 },
+        { tier: "online", type: "hackathon", travel_support: null, payoff },
+      );
+    // HACKRISE'26 and Innovation AI: fit 2 + payoff 1 + hands-on 2 + logistics 2 was a 7.
+    expect(online(1)).toBe(ONLINE_MODEST_PAYOFF_CAP);
+    // Women in Data: a dead-on topic still needs something to win online.
+    expect(online(1, 3)).toBe(ONLINE_MODEST_PAYOFF_CAP);
+    expect(online(0)).toBe(ONLINE_NO_PAYOFF_CAP);
+    expect(online(0, 0)).toBe(2);
+    // Strong payoff online, an unknown (neutral) payoff, and the same event in person are untouched.
+    expect(online(2)).toBe(8);
+    expect(online(null, 3)).toBe(8);
+    // Unrated, but its stated cash is modest (Women in Data, "€500"): capped like payoff 1.
+    const unrated = (prizes: string | null, type = "hackathon") =>
+      totalScore(
+        { eligible: true, fit: 3, payoff: 1, hands_on: 2, logistics: 2 },
+        { tier: "online", type, travel_support: null, payoff: null, prizes },
+      );
+    expect(unrated("€500")).toBe(ONLINE_MODEST_PAYOFF_CAP);
+    expect(unrated("$30,000 total prizes")).toBe(8);
+    expect(unrated("3 non-cash prizes")).toBe(8);
+    expect(unrated("€500", "conference")).toBe(8);
+    expect(
+      totalScore(
+        { eligible: true, fit: 3, payoff: 1, hands_on: 2, logistics: 2 },
+        { tier: "local", type: "hackathon", travel_support: null, payoff: 1 },
+      ),
+    ).toBe(8);
   });
 
   it("lowers logistics for cost and an imminent deadline", () => {
