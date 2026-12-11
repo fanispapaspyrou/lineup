@@ -299,6 +299,25 @@ describe("addByLink", () => {
     expect((await store.getEvent(id))?.status).toBe("ready");
   });
 
+  it("answers a link to a merged duplicate with the listing that was kept", async () => {
+    const { store, mine, deps } = await setup();
+    await addByLink(deps, mine, URL_A);
+    await store.promoteToScout(URL_A, now);
+    const stored = await store.getEvent(1);
+    if (stored === null) throw new Error("missing");
+    const { id: _id, status: _status, origin: _origin, addedBy: _addedBy, ...first } = stored;
+    const other = "https://other.test/robotics-summit";
+    const kept = await store.insertIfNew(
+      { ...first, source: "devpost", sourceId: other, canonicalUrl: other },
+      now,
+    );
+    if (kept === null) throw new Error("insert failed");
+    await store.applyExtraction(kept, first, "ready", now);
+    expect(await store.mergeDuplicate(1, kept, now)).toBe(true);
+    // The kept copy is a scouted event Alex's filters show: it's already in their lineup.
+    expect(await addByLink(deps, mine, URL_A)).toEqual({ ok: true, eventId: kept, already: true });
+  });
+
   it("brings back an event the user had dismissed", async () => {
     const { mine, deps } = await setup();
     await addByLink(deps, mine, URL_A);

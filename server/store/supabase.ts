@@ -79,6 +79,7 @@ const statusSchema = z.enum([
   "closed",
   "rejected",
   "extraction_failed",
+  "duplicate",
 ] satisfies EventStatus[]);
 const accessSchema = z.enum(["open", "application", "invite"]).nullable();
 const originSchema = z.enum(["scout", "link"]);
@@ -562,6 +563,30 @@ export class SupabaseStore implements Store {
     if (options.includeLinks !== true) query = query.eq("origin", "scout");
     const rows = checkData("requeue for extraction", await query.select("id"));
     return rows.map((row) => row.id);
+  }
+
+  async mergeDuplicate(dropId: number, keepId: number, now: Date): Promise<boolean> {
+    return checkData(
+      "merge duplicate",
+      await this.db.rpc("merge_duplicate_event", {
+        p_drop_id: dropId,
+        p_keep_id: keepId,
+        p_now: now.toISOString(),
+      }),
+    );
+  }
+
+  async keptCopyOf(eventId: number): Promise<StoredEvent | null> {
+    const row = check(
+      "kept copy",
+      await this.db
+        .from("events")
+        .select("duplicate_of")
+        .eq("id", eventId)
+        .eq("status", "duplicate")
+        .maybeSingle(),
+    );
+    return row?.duplicate_of == null ? null : this.getEvent(row.duplicate_of);
   }
 
   async closeExpired(now: Date): Promise<number> {

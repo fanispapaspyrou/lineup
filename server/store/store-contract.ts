@@ -491,6 +491,65 @@ export function storeContract(
       ]);
     });
 
+    it("merges a duplicate listing into the kept copy, moving users' statuses", async () => {
+      const store = await open();
+      const alex = await newUser();
+      const sam = await newUser();
+      const ids = await Promise.all([
+        store.insertIfNew(scouted(), now),
+        store.insertIfNew(scouted(), now),
+        store.insertIfNew(scouted(), now, { origin: "link" }),
+      ]);
+      const [keep, drop, link] = ids;
+      if (keep == null || drop == null || link == null) throw new Error("insert failed");
+      for (const id of [keep, drop, link]) await store.applyExtraction(id, update(), "ready", now);
+      const asAlex = store.forUser(alex.userId, alex.accessToken);
+      const asSam = store.forUser(sam.userId, sam.accessToken);
+      // Alex went to the copy that goes; Sam saved both, and dismissed nothing.
+      await asAlex.setStatus(drop, "going", now);
+      await asSam.setStatus(drop, "dismissed", now);
+      await asSam.setStatus(keep, "saved", now);
+      // Alex pasted the dropped copy's page; Sam's watched source found both.
+      await store.addUserLink(alex.userId, drop, now);
+      await store.addUserLink(sam.userId, drop, now);
+      await store.addUserLink(sam.userId, keep, now, { viaSource: true });
+      await store.recordDigest(
+        alex.userId,
+        { kind: "manual", eventIds: [drop], resendId: null, status: "logged" },
+        now,
+      );
+
+      // Only ready scout events merge, never into themselves.
+      expect(await store.mergeDuplicate(drop, drop, later)).toBe(false);
+      expect(await store.mergeDuplicate(link, keep, later)).toBe(false);
+      expect(await store.mergeDuplicate(drop, link, later)).toBe(false);
+      expect(await store.keptCopyOf(drop)).toBeNull();
+
+      expect(await store.mergeDuplicate(drop, keep, later)).toBe(true);
+      expect((await store.getEvent(drop))?.status).toBe("duplicate");
+      expect((await store.keptCopyOf(drop))?.id).toBe(keep);
+      expect(await store.keptCopyOf(keep)).toBeNull();
+      expect((await store.readyEvents(now)).map((event) => event.id)).not.toContain(drop);
+      // Alex's Going moved over; Sam keeps the status already on the kept copy.
+      expect((await asAlex.statuses()).get(keep)).toBe("going");
+      expect((await asAlex.statuses()).has(drop)).toBe(false);
+      expect((await asSam.statuses()).get(keep)).toBe("saved");
+      expect((await asSam.statuses()).has(drop)).toBe(false);
+      // Links follow the event (a pasted link wins); emailed once counts for the kept copy.
+      expect(await store.linkEventIdsFor(alex.userId)).toEqual(new Set([keep]));
+      expect(await store.linkEventIdsFor(sam.userId)).toEqual(new Set([keep]));
+      expect(await store.sourceEventIdsFor(sam.userId)).toEqual(new Set());
+      const [digest] = await store.digestsSince(alex.userId, now);
+      expect(digest?.eventIds).toEqual([drop, keep]);
+      // Nobody can set a status on the merged copy any more.
+      expect(await asAlex.setStatus(drop, "saved", later)).toBe(false);
+      // A duplicate is a tombstone: merging it again does nothing, and the scout can't re-add it.
+      expect(await store.mergeDuplicate(drop, keep, later)).toBe(false);
+      const dropped = await store.getEvent(drop);
+      if (dropped === null) throw new Error("missing");
+      expect(await store.insertIfNew({ ...dropped, dedupeHash: null }, later)).toBeNull();
+    });
+
     it("closes ready events once their stored closing time passes", async () => {
       const store = await open();
       const id = await store.insertIfNew(scouted(), now);

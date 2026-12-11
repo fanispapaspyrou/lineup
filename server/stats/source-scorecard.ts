@@ -89,6 +89,9 @@ export function sourceScorecard(data: ScorecardData): SourceScore[] {
       case "pending_extraction":
         row.pending++;
         break;
+      case "duplicate":
+        // Another source's listing of the same event was kept: counted as found only.
+        break;
     }
     // A page read through the listing fallback is logged under its own "#listing" key.
     row.costUsd +=

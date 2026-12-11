@@ -130,9 +130,10 @@ export const NO_DETAILS: EventDetails = {
 /**
  * pending_extraction → ready (shown to users) | closed (ended or deadline passed) | rejected (not a
  * tech event) | extraction_failed (the LLM kept failing on this page, or the page is gone).
+ * ready → duplicate: another listing of the same event with more details is kept instead.
  */
 export type EventStatus =
-  "pending_extraction" | "ready" | "closed" | "rejected" | "extraction_failed";
+  "pending_extraction" | "ready" | "closed" | "rejected" | "extraction_failed" | "duplicate";
 
 export type EventOrigin = "scout" | "link";
 

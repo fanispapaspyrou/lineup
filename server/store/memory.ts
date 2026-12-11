@@ -37,6 +37,8 @@ interface EventRow {
   event: StoredEvent;
   /** Pipeline only (see Store.applyExtraction). */
   closesAt?: string | null;
+  /** Pipeline only (see Store.mergeDuplicate). */
+  duplicateOf?: number;
   extractAttempts: number;
   firstSeenAt: string;
   updatedAt: string;
@@ -201,6 +203,53 @@ export class MemoryStore implements Store {
       row.updatedAt = now.toISOString();
     }
     return Promise.resolve();
+  }
+
+  mergeDuplicate(dropId: number, keepId: number, now: Date): Promise<boolean> {
+    const drop = this.find(dropId);
+    const keep = this.find(keepId);
+    const mergeable = (row: EventRow | undefined): row is EventRow =>
+      row?.event.status === "ready" && row.event.origin === "scout";
+    if (dropId === keepId || !mergeable(drop) || !mergeable(keep)) return Promise.resolve(false);
+    for (const [userId, mine] of this.statuses) {
+      const status = mine.get(dropId);
+      if (status === undefined) continue;
+      mine.delete(dropId);
+      if (mine.has(keepId)) continue;
+      mine.set(keepId, status);
+      // SQL keeps each status's time, so goers stay in time order; memory has no times and appends.
+      if (status === "going") {
+        this.goingOrder.set(keepId, [...(this.goingOrder.get(keepId) ?? []), userId]);
+      }
+    }
+    this.goingOrder.delete(dropId);
+    // "Added by you" follows the event; a pasted link (false) wins over a watched-source one.
+    for (const mine of this.links.values()) {
+      const viaSource = mine.get(dropId);
+      if (viaSource === undefined) continue;
+      mine.delete(dropId);
+      mine.set(keepId, (mine.get(keepId) ?? true) && viaSource);
+    }
+    // Already emailed under the dropped listing counts as emailed under the kept one.
+    for (const digests of this.digests.values()) {
+      for (const digest of digests) {
+        if (digest.eventIds.includes(dropId) && !digest.eventIds.includes(keepId))
+          digest.eventIds.push(keepId);
+      }
+    }
+    drop.event.status = "duplicate";
+    drop.duplicateOf = keepId;
+    drop.updatedAt = now.toISOString();
+    return Promise.resolve(true);
+  }
+
+  keptCopyOf(eventId: number): Promise<StoredEvent | null> {
+    const row = this.find(eventId);
+    const keep =
+      row?.event.status === "duplicate" && row.duplicateOf !== undefined
+        ? this.find(row.duplicateOf)
+        : undefined;
+    return Promise.resolve(keep === undefined ? null : this.copy(keep));
   }
 
   closeExpired(now: Date): Promise<number> {

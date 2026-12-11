@@ -9,6 +9,7 @@ import { SupabaseStore } from "../store/supabase.js";
 import { loadScoutConfig, type ScoutConfig } from "./config.js";
 import { EXTRACTION_TIME_BUDGET_MS, enrichPending, type EnrichStats } from "./enrich.js";
 import { FirecrawlFallbackHttp, FirecrawlScraper, ScrapeBudget } from "./firecrawl.js";
+import { mergeDuplicates } from "./duplicates.js";
 import { applyRules } from "./filter.js";
 import { FetchHttp, ReplayHttp, type Http } from "./http.js";
 import { AnthropicLlm, ReplayLlm, type LlmClient } from "./llm.js";
@@ -355,6 +356,13 @@ export async function runPipeline(
       if (expired > 0) errors.push(`closed ${String(expired)} undated events whose dates passed`);
     } catch (error) {
       errors.push(`closing expired undated events failed: ${String(error)}`);
+    }
+    // The same event listed twice (two sources, or one under two titles): keep the fuller copy.
+    try {
+      const merged = await mergeDuplicates(deps.store, deps.now());
+      if (merged > 0) errors.push(`merged ${String(merged)} duplicate listings`);
+    } catch (error) {
+      errors.push(`merging duplicate listings failed: ${String(error)}`);
     }
     if (deps.firecrawl !== undefined) errors.push(...deps.firecrawl.budget.notes());
   } catch (error) {

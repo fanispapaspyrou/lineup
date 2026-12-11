@@ -116,6 +116,13 @@ async function settle(
   /** This request created the event: it can't have been in the lineup before. */
   created = false,
 ): Promise<AddLinkResult> {
+  // Another listing of the same event was kept instead: that's the one to show. A kept copy can
+  // itself be merged later, so follow a few hops.
+  for (let hop = 0; event.status === "duplicate" && hop < 3; hop++) {
+    const kept = await deps.store.keptCopyOf(event.id);
+    if (kept === null) return fail("unreadable");
+    event = kept;
+  }
   if (event.status === "rejected") return fail("not_tech");
   if (event.status === "closed") return fail("ended");
   if (event.status === "extraction_failed") return fail("unreadable");
@@ -271,7 +278,10 @@ async function addByLinkUnbounded(
   const url = canonicalUrl(parsed.toString());
 
   // Cache: a known URL never costs an extraction call.
-  const known = await store.eventByUrl(url);
+  // A merged duplicate answers with the listing that was kept (and its scores).
+  const cached = await store.eventByUrl(url);
+  const known =
+    cached?.status === "duplicate" ? ((await store.keptCopyOf(cached.id)) ?? cached) : cached;
   const existingScores = await store.scoresFor(userId);
   const alreadyFresh =
     known !== null &&

@@ -12,6 +12,8 @@ Written 11 Dec 2026. Each task gets its own branch and PR; each merge needs an e
 
 ## M7 — Quick wins
 
+Built 11 Dec: the note in #69, duplicate merging in this branch's PR. Done once both are merged, the migration is pushed and a scout run has merged the live pairs.
+
 | Task                                | What                                                                                                                                                                                                                        | Done when                                                                                              |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Duplicate events                    | Merge listings of the same event from two sources: same start date and the same name once the year is removed (MLH vs Devpost today, about 6 of 311 events). No fuzzy matching: it paired "LA Hacks" with "Firebird Hacks". | Each pair shows once; the kept copy is the one with more details.                                      |

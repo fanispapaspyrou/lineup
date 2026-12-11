@@ -278,6 +278,16 @@ export interface Store {
     now: Date,
     options?: { keepRatedAt?: boolean; closesAt?: string | null },
   ): Promise<void>;
+  /**
+   * Merges a ready scout event into another listing of the same event: it becomes `duplicate` of
+   * `keepId` (a tombstone, so the scout never adds it again). Users' statuses on it move to the
+   * kept event unless they already have one there, and so do their links ("Added by you"; a pasted
+   * link wins over a watched-source one) and digest history (sent once is sent). False when either
+   * event is not a ready scout event (nothing changes).
+   */
+  mergeDuplicate(dropId: number, keepId: number, now: Date): Promise<boolean>;
+  /** The event a `duplicate` was merged into; null when the event is not a duplicate. */
+  keptCopyOf(eventId: number): Promise<StoredEvent | null>;
   /** Closes ready events whose stored `closesAt` has passed; returns how many. */
   closeExpired(now: Date): Promise<number>;
   /** Moves an event to the back of the extraction queue (its page or call failed, not counted). */
