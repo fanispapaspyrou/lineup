@@ -56,6 +56,13 @@ keywords:
     - Python
     - PyThess
     - JavaScript
+    # Meetup groups whose calendar name is the only tech word their events carry.
+    - Java
+    - Ruby
+    - ReactJS
+    - UX
+    # ".NET" folds to "net": only the phrase, never the bare word ("net zero", "safety net").
+    - NET Meetup
     - React
     - Angular
     - DevStaff
@@ -277,6 +284,41 @@ sources:
     type: meetup
     city: athens
     cadence: weekly
+  # Athens Tech Circle: founder and startup events (Founders Circle Athens, Greek Plug), its public
+  # Luma calendar.
+  - kind: luma
+    name: Athens Tech Circle
+    url: https://api.lu.ma/ics/get?entity=calendar&id=cal-bmEH2d2W6YIhRPQ
+    type: meetup
+    city: athens
+    cadence: weekly
+  # TechMinistry communities (meetups.techministry.eu): each group's own Meetup calendar, never the
+  # directory page. Left out: groups whose Meetup page couldn't be found, groups not on Meetup (GDG
+  # Athens, CityJS), and Open Coffee (titles like "Open Coffee Athens #131" never pass the filter).
+  - kind: ics
+    name: API Athens
+    url: https://www.meetup.com/api-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: weekly
+  - kind: ics
+    name: Athens Python Users Meetup
+    url: https://www.meetup.com/athens-python-users-meetup/events/ical/
+    type: meetup
+    city: athens
+    cadence: weekly
+  - kind: ics
+    name: Athens Ruby Meetup
+    url: https://www.meetup.com/athens-ruby-meetup/events/ical/
+    type: meetup
+    city: athens
+    cadence: weekly
+  - kind: ics
+    name: React Athens Meetup
+    url: https://www.meetup.com/react-athens-meetup/events/ical/
+    type: meetup
+    city: athens
+    cadence: weekly
   # Other Greek cities (gated on activeCities: run only when ≥ 1 onboarded user lives there).
   - kind: rss
     name: AUTh ECE Events (Thessaloniki)
@@ -288,6 +330,55 @@ sources:
   - kind: ics
     name: Thessaloniki DevOps Meetup
     url: https://www.meetup.com/thessaloniki-devops-meetup/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  # TechMinistry communities in Thessaloniki (each group's own Meetup calendar).
+  - kind: ics
+    name: AI Builders SKG (Thessaloniki)
+    url: https://www.meetup.com/ai-builders-skg/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: ics
+    name: GDG Cloud Thessaloniki
+    url: https://www.meetup.com/gdg-cloud-thessaloniki/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: ics
+    name: Thessaloniki not-only Java Meetup
+    url: https://www.meetup.com/thessaloniki-not-only-java/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: ics
+    name: Thessaloniki .NET Meetup
+    url: https://www.meetup.com/thessaloniki-net-meetup/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: ics
+    name: Thessaloniki JavaScript Meetup
+    url: https://www.meetup.com/skg-js/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: ics
+    name: Thessaloniki ReactJS Meetup
+    url: https://www.meetup.com/thessaloniki-reactjs-meetup/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: ics
+    name: Thessaloniki Software Testing and QA
+    url: https://www.meetup.com/thessaloniki-software-testing-and-qa/events/ical/
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: ics
+    name: UX Thessaloniki Meetup
+    url: https://www.meetup.com/thessaloniki-ux-meetup/events/ical/
     type: meetup
     city: thessaloniki
     cadence: weekly

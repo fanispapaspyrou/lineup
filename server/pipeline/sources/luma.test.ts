@@ -12,6 +12,27 @@ async function source(name: string): Promise<LumaSource> {
 }
 
 describe("LumaSource", () => {
+  it("reads a calendar feed (entity=calendar) as well as a city feed", async () => {
+    // Real Athens Tech Circle calendar, recorded 2026-12-11.
+    const url = "https://api.lu.ma/ics/get?entity=calendar&id=cal-bmEH2d2W6YIhRPQ";
+    const http = new PageHttp({
+      [url]: await readFile("fixtures/luma/athens-tech-circle.ics", "utf8"),
+    });
+    const { items, warnings } = await new LumaSource(
+      http,
+      { url, name: "Athens Tech Circle" },
+      "Europe/Athens",
+    ).fetch();
+    expect(warnings).toEqual([]);
+    expect(items).toHaveLength(8);
+    expect(items.every((item) => /^https:\/\/luma\.com\/[a-z0-9]+$/.test(item.url))).toBe(true);
+    expect(items.every((item) => item.organiser === "Athens Tech Circle")).toBe(true);
+    expect(items.map((item) => [item.title, item.startDate])).toContainEqual([
+      "Founders Circle Athens X Startup World Cup 2026",
+      "2026-09-24",
+    ]);
+  });
+
   it("maps the recorded ICS feed to source items", async () => {
     const { items, warnings } = await (await source("Budapest")).fetch();
     expect(warnings).toEqual([]);

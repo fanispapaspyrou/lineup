@@ -1,0 +1,131 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Luma//Personal//EN
+X-WR-CALNAME:Personal
+X-WR-CALDESC:Luma Calendar
+REFRESH-INTERVAL;VALUE=DURATION:PT12H
+X-PUBLISHED-TTL:PT12H
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+DTSTART:20251127T170000Z
+DTEND:20251127T193000Z
+DTSTAMP:20261211T111806Z
+ORGANIZER;CN="Athens Tech Circle":MAILTO:calendar-invite@lu.ma
+UID:evt-Q1EvOV4TyX4BlWJ@events.lu.ma
+SUMMARY:Founders Circle Athens Launch Event
+DESCRIPTION:Get up-to-date information at: https://luma.com/ljzv2nby\n\nAd
+ dress:\nPoint124\nOn mezzanine floor\nAthina\nGreece\n\nHosted by Athens T
+ ech Circle & Point 124
+LOCATION:Point124, Miltiadou Iatridou 2, Athina 115 26, Greece
+GEO:37.995174999999996;23.7686492
+SEQUENCE:219151086
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20260205T163000Z
+DTEND:20260205T190000Z
+DTSTAMP:20261211T111806Z
+ORGANIZER;CN="Athens Tech Circle":MAILTO:calendar-invite@lu.ma
+UID:evt-nYhMHM20oYKCOtS@events.lu.ma
+SUMMARY:Founders Circle Athens 2nd Edition
+DESCRIPTION:Get up-to-date information at: https://luma.com/t98xvv82\n\nAd
+ dress:\nPoint124\nOn mezzanine floor\nAthina\nGreece\n\nHosted by Athens T
+ ech Circle, Point 124 & Dimitris Makaronis
+LOCATION:Point124, Miltiadou Iatridou 2, Athina 115 26, Greece
+GEO:37.995174999999996;23.7686492
+SEQUENCE:219151086
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20260326T163000Z
+DTEND:20260326T190000Z
+DTSTAMP:20261211T111806Z
+ORGANIZER;CN="Athens Tech Circle":MAILTO:calendar-invite@lu.ma
+UID:evt-GZkFNaQkJMK7GGS@events.lu.ma
+SUMMARY:Deal Room - Founders Circle Athens #3
+DESCRIPTION:Get up-to-date information at: https://luma.com/tct3gekg\n\nAd
+ dress:\nAlba Graduate Business School, The American College of Greece\nAth
+ ina\nGreece\n\nHosted by Athens Tech Circle & George Kroustalakis
+LOCATION:Alba Graduate Business School, The American College of Greece, Xe
+ nias 6-8, Athina 115 28, Greece
+GEO:37.9821795;23.757579099999997
+SEQUENCE:219151086
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20260911T140000Z
+DTEND:20260911T163000Z
+DTSTAMP:20261211T111806Z
+ORGANIZER;CN="Athens Tech Circle":MAILTO:calendar-invite@lu.ma
+UID:evt-weP6gtYsWj74mD2@events.lu.ma
+SUMMARY:Greek Plug Launch Event EPs 001
+DESCRIPTION:Get up-to-date information at: https://luma.com/ztt7d2nq\n\nAd
+ dress:\nAdvisable\nAthina, Greece\n\nHosted by Athens Tech Circle & Chris 
+ Hocking
+LOCATION:Advisable, Irous 4, Athina 104 42, Greece
+GEO:37.996548;23.7098923
+SEQUENCE:219151086
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20260924T150000Z
+DTEND:20260924T183000Z
+DTSTAMP:20261211T111806Z
+ORGANIZER;CN="Athens Tech Circle":MAILTO:calendar-invite@lu.ma
+UID:evt-Rv4mD0nRYajPA61@events.lu.ma
+SUMMARY:Founders Circle Athens X Startup World Cup 2026
+DESCRIPTION:Get up-to-date information at: https://luma.com/mwkbedh2\n\nAd
+ dress:\nThe Snappi Hub\nAthina, Greece\n\nHosted by Athens Tech Circle & G
+ eorge Kroustalakis
+LOCATION:The Snappi Hub, Korai 5, Athina 105 64, Greece
+GEO:37.9802306;23.7324093
+SEQUENCE:219151086
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261030T150000Z
+DTEND:20261030T180000Z
+DTSTAMP:20261211T111806Z
+ORGANIZER;CN="Athens Tech Circle":MAILTO:calendar-invite@lu.ma
+UID:evt-TGWSp2lb2V8OZFO@events.lu.ma
+SUMMARY:Greek Plug Episode 002
+DESCRIPTION:Get up-to-date information at: https://luma.com/q9aiuyyj\n\nAd
+ dress:\nAdvisable\nOn the First Floor\nAthina, Greece\n\nHosted by Athens 
+ Tech Circle
+LOCATION:Advisable, Irous 4, Athina 104 42, Greece
+GEO:37.996548;23.7098923
+SEQUENCE:219151086
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261203T150000Z
+DTEND:20261203T180000Z
+DTSTAMP:20261211T111806Z
+ORGANIZER;CN="Athens Tech Circle":MAILTO:calendar-invite@lu.ma
+UID:evt-4WFPJlicsJfFP6e@events.lu.ma
+SUMMARY:Greek Plug Episode 003
+DESCRIPTION:Get up-to-date information at: https://luma.com/3g161ig2\n\nAd
+ dress:\nAdvisable\nOn the First Floor\nAthina, Greece\n\nHosted by Athens 
+ Tech Circle
+LOCATION:Advisable, Irous 4, Athina 104 42, Greece
+GEO:37.996548;23.7098923
+SEQUENCE:219151086
+STATUS:TENTATIVE
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261209T053000Z
+DTEND:20261209T063000Z
+DTSTAMP:20261211T111806Z
+ORGANIZER;CN="Athens Tech Circle":MAILTO:calendar-invite@lu.ma
+UID:evt-zmR3A0qCjBudNmx@events.lu.ma
+SUMMARY:5KM Morning Run & Coffee | Thessaloniki Innovation Festival
+DESCRIPTION:Get up-to-date information at: https://luma.com/7cepozc8\n\nAd
+ dress:\nWhite Tower of Thessaloniki\nThessaloniki, Greece\n\nHosted by Ath
+ ens Tech Circle & Endeavor Greece
+LOCATION:White Tower of Thessaloniki, Thessaloniki 546 21, Greece
+GEO:40.6264478;22.9483815
+SEQUENCE:219151086
+STATUS:TENTATIVE
+END:VEVENT
+END:VCALENDAR
