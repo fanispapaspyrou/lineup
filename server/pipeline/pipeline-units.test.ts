@@ -223,6 +223,45 @@ describe("applyRules", () => {
     expect(meetup("Green Athens", "Net zero breakfast")).toBe(false);
   });
 
+  it("drops running clubs by phrase, never tech titles that say 'running' or 'sprint' (committed config)", async () => {
+    const committed = parseScoutConfig(await readFile("config/sources.yaml", "utf8"));
+    const keep = (overrides: Partial<SourceItem>) =>
+      applyRules(normalizeItem(item(overrides)), committed, now);
+    // Seen on luma-nearby Athens and the Athens Tech Circle calendar.
+    for (const [title, organiser] of [
+      ["Founders Running Club :: Athens - 5KM Run", "Founders Running Club"],
+      ["5KM Morning Run & Coffee | Thessaloniki Innovation Festival", "Athens Tech Circle"],
+      ["Startup Run Club: Sunday 10K Run", "Athens Startups"],
+    ] as const) {
+      const result = keep({ type: "meetup", title, organiser });
+      expect(result.keep, title).toBe(false);
+      if (!result.keep) expect(result.reason).toMatch(/excluded keyword/);
+    }
+    for (const [title, type] of [
+      ["Running LLMs locally with Ollama", "meetup"],
+      ["AI design sprint for startups", "meetup"],
+      ["Sprint planning with AI agents: hackathon", "hackathon"],
+      ["Running Kubernetes in production — Athens Kubernetes Meetup", "meetup"],
+    ] as const) {
+      expect(keep({ type, title, organiser: "Athens AI Meetup" }).keep, title).toBe(true);
+    }
+    // SALTO-YOUTH's digital trainings (a broad feed: topic filter on).
+    const salto = applyRules(
+      normalizeItem(
+        item({
+          type: "erasmus",
+          title: "Digital youth work: AI tools for youth workers",
+          organiser: "SALTO-YOUTH",
+          tags: ["digital", "youth"],
+        }),
+      ),
+      committed,
+      now,
+      { topicFilter: true },
+    );
+    expect(salto.keep).toBe(true);
+  });
+
   it("reads a broad feed's post only when it names a tech topic", () => {
     const broad: ScoutConfig = {
       ...criteria,

@@ -96,8 +96,26 @@ keywords:
     - λογισμικό
     - λογισμικού
     - υπολογιστών
-  # Spam and off-topic terms.
-  exclude: [crypto trading, forex, NFT, casino, betting, MLM]
+  # Spam and off-topic terms. Running clubs come only as whole phrases: tech titles say "running"
+  # ("Running LLMs locally") and "sprint" ("AI design sprint"), so the single words never go here.
+  exclude:
+    - crypto trading
+    - forex
+    - NFT
+    - casino
+    - betting
+    - MLM
+    - running club
+    - run club
+    - runners club
+    - fun run
+    - morning run
+    - group run
+    - 5k run
+    - 5km run
+    - 10k run
+    - 10km run
+    - parkrun
   # Tech topics only (no opportunity types): a post from a broad feed (topicFilter: true) must name
   # one in its title, categories or text before it is read. Broad feeds list fellowships and
   # scholarships in every field, so "fellowship" alone says nothing about tech.

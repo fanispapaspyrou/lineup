@@ -448,7 +448,7 @@ export async function enrichPending(
         now(),
       );
     }
-    let validated: Validated = validateExtraction(answer.extraction, event, page);
+    let validated: Validated = validateExtraction(answer.extraction, event, page, now());
 
     // 2. One Sonnet escalation for weak critical fields (also for a cached Haiku answer whose
     //    escalation was postponed by a cap or an outage), at most maxEscalationsPerRun per run.
@@ -475,7 +475,7 @@ export async function enrichPending(
           outputTokens: spent.outputTokens + second.outputTokens,
           costUsd: spent.costUsd + second.costUsd,
         };
-        const rechecked = validateExtraction(second.extraction, event, page);
+        const rechecked = validateExtraction(second.extraction, event, page, now());
         // Sonnet's answer replaces Haiku's only if it is at least as well supported.
         if (rechecked.weak.length <= validated.weak.length) {
           validated = rechecked;
@@ -507,7 +507,7 @@ export async function enrichPending(
     const status = decideStatus(validated.update, validated.isTech, now(), validated.unusedEndsAt);
     await store.applyExtraction(event.id, validated.update, status, now(), {
       keepRatedAt: revalidate,
-      closesAt: undatedClosesAt(validated, now()),
+      closesAt: undatedClosesAt(validated),
     });
     stats.extracted++;
   }

@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { isoDate } from "./dates.js";
+import type { IsoDate } from "./types.js";
 
 /** Text sent to the LLM is capped so one page can't blow the per-call cost (~15k tokens). */
 export const MAX_PAGE_CHARS = 60_000;
@@ -23,6 +25,31 @@ export interface Page {
   links: Set<string>;
   /** sha256 of `text`, stored with the cached extraction. */
   contentHash: string;
+  /**
+   * When the page says (in its meta tags) it was published or last modified: where the year of a
+   * date quoted without one comes from (resolveYearless). Not part of `text`, so not of the model's
+   * input or the extraction cache key.
+   */
+  stamps?: readonly IsoDate[];
+}
+
+/** Meta tags that date the page itself (property, name or itemprop). */
+const STAMP_META =
+  /^(?:article:published_time|article:modified_time|og:updated_time|datepublished|datemodified|date|pubdate|publish[-_]?date|dc\.date|dcterms\.(?:created|modified|issued)|last[-_]modified)$/i;
+
+/** Dates from meta tags like article:published_time (see Page.stamps). */
+export function metaStamps(html: string): IsoDate[] {
+  const stamps: IsoDate[] = [];
+  for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attributes = tag[0];
+    const key = /(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i.exec(attributes)?.[1] ?? "";
+    if (!STAMP_META.test(key.trim())) continue;
+    const content = /content\s*=\s*["'](\d{4})-(\d{2})-(\d{2})/i.exec(attributes);
+    const date =
+      content === null ? null : isoDate(Number(content[1]), Number(content[2]), Number(content[3]));
+    if (date !== null) stamps.push(date);
+  }
+  return stamps;
 }
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -110,6 +137,7 @@ export function readPage(url: string, html: string): Page {
     truncated,
     links: collectLinks(html, url),
     contentHash: createHash("sha256").update(text).digest("hex"),
+    stamps: metaStamps(html),
   };
 }
 

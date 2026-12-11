@@ -47,6 +47,12 @@ Cost: about $0.20–0.50 a month to read new events; no Firecrawl pages.
 
 **How we'll verify:** unit tests for each filter or date rule, then a read-only sweep of live events.
 
+Built 11 Dec (this branch's PR). What the live review found and what changed:
+
+- **Year-less dates.** A date without a year now takes its year from the page first: a weekday beside it, the event's own dates (a deadline is on or before the last day, an end after the start), when the page was published or updated (text labels, JSON-LD and meta tags), a year in the title or URL, then a year the page names. Only without any of those does today decide, and a past date is never rolled into next year: it rolls over only for January or February dates at most 75 days ahead. The old rule also trusted a neighbouring year and kept "March 3" open until the coming March. On the answer-key page `aueb-ai-talk` the 2022 talk now closes (its weekday and "last updated 24-10-2022" both say 2022). A read-only comparison of the old and new rules on 112 ready Athens and online events, and on 39 undated ones anywhere, changed nothing, so no live event moves.
+- **Running clubs and kids' events.** None were live in Athens or online feeds. The only running club seen (#245 "Founders Running Club :: Athens - 5KM Run", from luma-nearby) passed the free keyword filter and was rejected by the extraction classifier, at the cost of one LLM call. The exclude list now drops running clubs by whole phrases ("running club", "fun run", "5km run"…) before any call. The kids-only robotics session in the answer key wasn't hidden because the age parser needed two-digit ages: "kids aged 6 to 13" (and the Greek "ηλικίας 6 έως 13 ετών") now hides it from anyone older than 13. "Aged 19 and over" is also now read as a lower bound, which unhides VianuCTF (#6943, junior and senior divisions) for adults once its stored ages are refreshed.
+- **Generous scoring.** Findings are on issue #45. No scoring change: the answer key has too few average examples to back one.
+
 ## M10 — Launch check
 
 | Task              | What                                                                                                                              | Done when                                                   |

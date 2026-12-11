@@ -358,7 +358,7 @@ async function addByLinkUnbounded(
   };
   const extracted = await extract(deps, userId, known ?? draft, page);
   if (extracted.kind === "error") return fail(extracted.error);
-  const validated = validateExtraction(extracted.extraction, known ?? draft, page);
+  const validated = validateExtraction(extracted.extraction, known ?? draft, page, deps.now());
   // Require a confirmed tech event/program plus concrete event details, so company homepages,
   // blog posts and repos are rejected cleanly.
   // Only verified details count: an unconfirmed value is kept on the card, but can't make a
@@ -394,7 +394,7 @@ async function addByLinkUnbounded(
     await store.addUserLink(userId, id, deps.now());
   }
   await store.applyExtraction(id, validated.update, status, deps.now(), {
-    closesAt: undatedClosesAt(validated, deps.now()),
+    closesAt: undatedClosesAt(validated),
   });
   const stored = await store.getEvent(id);
   if (stored === null) return fail("unreadable");
