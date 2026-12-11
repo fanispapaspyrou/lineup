@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { CITIES, cityById } from "../../src/shared/cities.js";
 import { parseScoutConfig, type ScoutConfig } from "./config.js";
@@ -203,6 +204,23 @@ describe("applyRules", () => {
     const result = rule(overrides);
     expect(result.keep).toBe(false);
     if (!result.keep) expect(result.reason).toMatch(reason);
+  });
+
+  it("keeps Meetup groups whose calendar name is their only tech word (committed config)", async () => {
+    const committed = parseScoutConfig(await readFile("config/sources.yaml", "utf8"));
+    const meetup = (organiser: string, title = "Monthly meetup #12") =>
+      applyRules(normalizeItem(item({ type: "meetup", title, organiser })), committed, now).keep;
+    for (const group of [
+      "Athens Ruby Meetup",
+      "Thessaloniki not-only Java Meetup Group",
+      "Thessaloníki .NET Meetup",
+      "Thessaloníki ReactJS Meetup",
+      "UX Thessaloniki Meetup",
+    ]) {
+      expect(meetup(group), group).toBe(true);
+    }
+    // ".NET" is matched only as "NET Meetup": the bare word means something else.
+    expect(meetup("Green Athens", "Net zero breakfast")).toBe(false);
   });
 
   it("reads a broad feed's post only when it names a tech topic", () => {

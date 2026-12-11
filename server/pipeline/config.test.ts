@@ -30,7 +30,22 @@ describe("parseScoutConfig", () => {
       "ics",
       "ics",
       "ics",
+      // Athens Tech Circle (Luma) and the TechMinistry groups in Athens.
+      "luma",
+      "ics",
+      "ics",
+      "ics",
+      "ics",
       "rss",
+      "ics",
+      // TechMinistry groups in Thessaloniki.
+      "ics",
+      "ics",
+      "ics",
+      "ics",
+      "ics",
+      "ics",
+      "ics",
       "ics",
       "ics",
       "rss",
@@ -148,12 +163,7 @@ describe("buildSources", () => {
     // With no active cities, Athens always runs while other Greek city sources are skipped.
     const built = buildSources(config, http, () => new Date(), [], null);
     const broad = built.filter((source) => source.topicFilter === true);
-    expect(broad.map((source) => source.cadence)).toEqual([
-      "weekly",
-      "weekly",
-      "weekly",
-      "weekly",
-    ]);
+    expect(broad.map((source) => source.cadence)).toEqual(["weekly", "weekly", "weekly", "weekly"]);
     expect(built.find((source) => source.name === "devpost")?.topicFilter).toBeUndefined();
     expect(built.some((source) => source.name.includes("Thessaloniki"))).toBe(false);
 
