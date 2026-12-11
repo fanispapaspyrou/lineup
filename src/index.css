@@ -80,6 +80,8 @@
 
   --shadow-toast: 0 12px 32px -8px rgb(21 19 15 / 0.45);
   --shadow-focus: 0 0 0 3px var(--color-accent-soft);
+  /* A raised segment in a control (the active view tab). */
+  --shadow-control: 0 1px 2px rgb(21 19 15 / 0.08), 0 2px 6px -2px rgb(21 19 15 / 0.1);
 
   --radius-control: 0.75rem;
   --radius-card: 1rem;
@@ -87,6 +89,8 @@
 
   /* A strong ease-out: UI responds at once, then settles (Tailwind's ease-out uses it too). */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Sheets and drawers sliding in from an edge (iOS-like). */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-rise: fade-up 300ms var(--ease-out);
   --animate-pop: pop-in 160ms var(--ease-out);
   --animate-settle: settle 380ms var(--ease-out);
@@ -158,6 +162,12 @@
   textarea,
   select {
     caret-color: var(--color-accent);
+  }
+  /* Keyboard focus never hides under the lineup's sticky filter bar (sticky from sm). */
+  @media (min-width: 40rem) {
+    html {
+      scroll-padding-top: 10rem;
+    }
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
@@ -308,21 +318,149 @@
   animation: shimmer 1.6s linear infinite;
 }
 
+/* A ticket on the wall: printed card stock with a stub, cut notches and a perforation. The li
+   carries the shadow as drop-shadow, so it follows the notches the mask cuts; the article
+   carries the mask. Hover lifts it a hair and zooms ~1.5%: the ticket you're about to pick up. */
+.ticket-shell {
+  filter: drop-shadow(0 1px 1px rgb(21 19 15 / 0.07)) drop-shadow(0 8px 14px rgb(21 19 15 / 0.09));
+  transition:
+    transform 200ms var(--ease-out),
+    filter 200ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ticket-shell:hover {
+    transform: translateY(-3px) scale(1.015);
+    filter: drop-shadow(0 2px 2px rgb(21 19 15 / 0.07))
+      drop-shadow(0 18px 26px rgb(21 19 15 / 0.16));
+  }
+}
+.ticket-shell:has(.ticket-open:focus-visible) {
+  transform: translateY(-3px) scale(1.015);
+}
+.ticket-shell:active:not(:has(button:active:not(.ticket-open))) {
+  transform: translateY(-1px) scale(1.005);
+  transition-duration: 120ms;
+}
+.ticket {
+  --stub: 5.25rem;
+  --notch: 0.7rem;
+  position: relative;
+  background: var(--color-card);
+  border-radius: var(--radius-card);
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--stub) 0, transparent 97%, #000 100%),
+    radial-gradient(circle var(--notch) at var(--stub) 100%, transparent 97%, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(circle var(--notch) at var(--stub) 0, transparent 97%, #000 100%),
+    radial-gradient(circle var(--notch) at var(--stub) 100%, transparent 97%, #000 100%);
+  mask-composite: intersect;
+}
+@media (min-width: 40rem) {
+  .ticket-headliner {
+    --stub: 7.75rem;
+  }
+}
+/* The perforation between stub and body: punched dots, not a dashed border. */
+.ticket::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--notch) + 0.5rem);
+  bottom: calc(var(--notch) + 0.5rem);
+  left: calc(var(--stub) - 1.5px);
+  width: 3px;
+  background: radial-gradient(circle 1.5px, var(--color-line) 98%, transparent) 0 0 / 3px 9px
+    repeat-y;
+  pointer-events: none;
+}
+.ticket-stub {
+  width: var(--stub);
+  border-start-start-radius: var(--radius-card);
+  border-end-start-radius: var(--radius-card);
+}
+/* While the poster hands off, a ticket's title flies in from outside it: lift the notch mask so
+   the flight isn't clipped, and drop the hover transition so GSAP's transforms aren't smeared. */
+.ticket-flying {
+  transition: none;
+}
+.ticket-flying .ticket {
+  -webkit-mask: none;
+  mask: none;
+}
+/* A ticket placeholder or empty state: the outline of a ticket not yet printed. */
+.ticket-outline {
+  border: 2px dashed var(--color-line);
+  border-radius: var(--radius-card);
+}
+
+/* The details panel: a side drawer on wide screens, a bottom sheet on phones. */
+.details-panel {
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--color-card);
+  color: var(--color-ink);
+  inset: auto 0 0 0;
+  width: 100%;
+  height: min(88dvh, 100%);
+  border-start-start-radius: var(--radius-card);
+  border-start-end-radius: var(--radius-card);
+  box-shadow: 0 -12px 40px -12px rgb(21 19 15 / 0.35);
+}
+.details-panel[open] {
+  animation: sheet-in 400ms var(--ease-drawer);
+}
+.details-panel::backdrop {
+  background: rgb(21 19 15 / 0.38);
+  animation: backdrop-in 240ms var(--ease-out);
+}
+@media (min-width: 48rem) {
+  .details-panel {
+    inset: 0 0 0 auto;
+    width: min(30rem, 100vw);
+    height: 100dvh;
+    border-radius: 0;
+    border-start-start-radius: var(--radius-card);
+    border-end-start-radius: var(--radius-card);
+    box-shadow: -16px 0 48px -16px rgb(21 19 15 / 0.35);
+  }
+  .details-panel[open] {
+    animation: drawer-in 400ms var(--ease-drawer);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Cards arriving on the bill one after another. No fill after the end: a card's menus must not be
    clipped or transformed once it has landed. */
-.lineup-print > li {
+.lineup-print > ol > li {
   animation: fade-up 420ms var(--ease-out) backwards;
 }
-.lineup-print > li:nth-child(2) {
+.lineup-print > ol > li:nth-child(2) {
   animation-delay: 70ms;
 }
-.lineup-print > li:nth-child(3) {
+.lineup-print > ol > li:nth-child(3) {
   animation-delay: 140ms;
 }
-.lineup-print > li:nth-child(4) {
+.lineup-print > ol > li:nth-child(4) {
   animation-delay: 210ms;
 }
-.lineup-print > li:nth-child(n + 5) {
+.lineup-print > ol > li:nth-child(n + 5) {
   animation-delay: 280ms;
 }
 
@@ -379,6 +517,23 @@
       transform: scaleX(0.5);
       opacity: 1;
     }
+  }
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes drawer-in {
+    from {
+      opacity: 0;
+    }
+  }
+  /* Tickets: keep the shadow change on hover, skip the lift and zoom. */
+  .ticket-shell,
+  .ticket-shell:hover,
+  .ticket-shell:active,
+  .ticket-shell:has(.ticket-open:focus-visible) {
+    transform: none !important;
   }
   /* Press feedback is a scale: keep the colour change, skip the shrink. */
   button:active,

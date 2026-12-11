@@ -1,8 +1,9 @@
 import { InstallApp } from "../components/InstallApp.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { AddByLink } from "../components/AddByLink.tsx";
 import { EventCard, EventCardSkeleton } from "../components/EventCard.tsx";
+import { EventDetails } from "../components/EventDetails.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
 import { PosterStage } from "../components/PosterStage.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
@@ -99,6 +100,13 @@ export function AppHome() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = queryFromParams(searchParams);
   const queryKey = paramsFromQuery(query).toString();
+  const navigate = useNavigate();
+  // The open ticket lives in the URL (?event=ID), so Back closes it and a link reopens it.
+  const openId = Number(searchParams.get("event") ?? Number.NaN);
+  // Whether this session pushed the ?event entry: then closing goes Back instead of replacing.
+  const pushedDetails = useRef(false);
+  // The ticket last opened here: the panel stays readable after an unsave drops it from the list.
+  const [opened, setOpened] = useState<FeedEvent | null>(null);
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [profile, setProfile] = useState<AskAiProfile | null>(null);
   const [enabledFormats, setEnabledFormats] = useState<FeedFormat[] | undefined>(undefined);
@@ -181,7 +189,7 @@ export function AppHome() {
 
   const posterShown = poster !== null && query.view === "all";
   // The list's mount after the poster counts as a change, so FLIP records where the cards start.
-  const listRef = useFlip<HTMLOListElement>(
+  const listRef = useFlip<HTMLDivElement>(
     load.state === "ready"
       ? `${posterShown ? "poster" : "list"}:${load.events.map((event) => event.id).join(",")}`
       : "",
@@ -222,13 +230,15 @@ export function AppHome() {
   useEffect(() => {
     const target = focusAfter.current;
     if (target === null) return;
+    // The wall is inert under the open details panel; its close hands focus on instead.
+    if (document.querySelector("dialog[open]") !== null) return;
     focusAfter.current = null;
     // Only when the activated button vanished; never steal focus that is somewhere real.
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     const next =
       target === "heading"
         ? headingRef.current
-        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] h2 a`);
+        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .ticket-open`);
     (next ?? headingRef.current)?.focus();
   }, [load]);
 
@@ -358,7 +368,65 @@ export function AppHome() {
   }, [onboarded, queryKey, attempt, fetchFeed]);
 
   const changeQuery = (next: FeedQuery) => {
-    setSearchParams(paramsFromQuery(next), { replace: true });
+    const params = paramsFromQuery(next);
+    const open = searchParams.get("event");
+    if (open !== null) params.set("event", open);
+    setSearchParams(params, { replace: true });
+  };
+
+  const openDetails = (event: FeedEvent) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("event", String(event.id));
+    pushedDetails.current = true;
+    setOpened(event);
+    setSearchParams(params);
+  };
+
+  // The panel closed and its ticket left the wall: focus the neighbour a status change picked,
+  // else the heading.
+  const focusAfterPanel = useCallback(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    const next =
+      target === null || target === "heading"
+        ? null
+        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .ticket-open`);
+    (next ?? headingRef.current)?.focus();
+  }, []);
+
+  const openMissing =
+    load.state === "ready" &&
+    load.key === queryKey &&
+    !load.refreshing &&
+    Number.isFinite(openId) &&
+    opened?.id !== openId &&
+    !load.events.some((event) => event.id === openId);
+  useEffect(() => {
+    if (!openMissing) return;
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        params.delete("event");
+        return params;
+      },
+      { replace: true },
+    );
+  }, [openMissing, setSearchParams]);
+
+  // Back (or any route change) dropped ?event: the next close must not go Back again.
+  useEffect(() => {
+    if (!Number.isFinite(openId)) pushedDetails.current = false;
+  }, [openId]);
+
+  const closeDetails = () => {
+    if (pushedDetails.current) {
+      pushedDetails.current = false;
+      void navigate(-1);
+      return;
+    }
+    const params = new URLSearchParams(searchParams);
+    params.delete("event");
+    setSearchParams(params, { replace: true });
   };
 
   /** Queues the write behind any earlier one for the same event. */
@@ -409,7 +477,7 @@ export function AppHome() {
                 if (document.activeElement !== null && document.activeElement !== document.body)
                   return;
                 document
-                  .querySelector<HTMLElement>(`[data-event-id="${String(event.id)}"] h2 a`)
+                  .querySelector<HTMLElement>(`[data-event-id="${String(event.id)}"] .ticket-open`)
                   ?.focus();
               });
             })
@@ -561,6 +629,47 @@ export function AppHome() {
   const handleCardStatus = (event: FeedEvent, status: UserEventStatus | null) => {
     setStatus(event, status, { renderedIds });
   };
+  // Headliners: up to three AI-scored 8+ matches billed as wide tickets above the grid.
+  const headlinerCount = curateForYou
+    ? visibleFeatured
+        .slice(0, 3)
+        .findIndex((event) => event.scoreSource !== "llm" || event.score < 8)
+    : 0;
+  const headliners = visibleFeatured.slice(
+    0,
+    headlinerCount === -1 ? Math.min(3, visibleFeatured.length) : headlinerCount,
+  );
+  const gridEvents = visibleFeatured.slice(headliners.length);
+  // On the shared 6-column grid (xl) headliners split the row; a lone headliner takes it all.
+  const headlinerSpan =
+    headliners.length === 1
+      ? "lg:col-span-2 xl:col-span-6"
+      : headliners.length === 2
+        ? "xl:col-span-3"
+        : "xl:col-span-2";
+
+  const listedEvent =
+    load.state === "ready" && Number.isFinite(openId)
+      ? load.events.find((event) => event.id === openId)
+      : undefined;
+  const openEvent = listedEvent ?? (opened !== null && opened.id === openId ? opened : null);
+  const handlePanelStatus = (event: FeedEvent, status: UserEventStatus | null) => {
+    handleCardStatus(event, status);
+    // Dismiss and Remove close the panel: keep showing the last state rather than flash Restore.
+    if (status !== "dismissed" && status !== "hidden") setOpened({ ...event, status });
+    // Re-saved in Saved (or re-dismissed in Dismissed) after leaving: put the ticket back.
+    const view = query.view;
+    if (belongs(view, status)) {
+      setLoad((current) =>
+        current.state === "ready" && !current.events.some((item) => item.id === event.id)
+          ? {
+              ...current,
+              events: [...current.events, { ...event, status }].sort((a, b) => b.score - a.score),
+            }
+          : current,
+      );
+    }
+  };
 
   const viewLabel = VIEWS.find((view) => view.value === query.view)?.label ?? "";
   const waitingForScores =
@@ -612,9 +721,51 @@ export function AppHome() {
           : null
       : null;
 
+  const toastRegion = (
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      role="status"
+      aria-live="polite"
+    >
+      {toast !== null && (
+        <div
+          key={toast.id}
+          onMouseEnter={() => {
+            setToastPaused(true);
+          }}
+          onMouseLeave={() => {
+            setToastPaused(false);
+          }}
+          onFocus={() => {
+            setToastPaused(true);
+          }}
+          onBlur={() => {
+            setToastPaused(false);
+          }}
+          className="pointer-events-auto flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control bg-ink py-2 pl-4 pr-2 text-paper shadow-toast"
+        >
+          <span className="min-w-0 truncate py-2">{toast.message}</span>
+          {toast.action !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.action?.run();
+                setToast(null);
+                setToastPaused(false);
+              }}
+              className="min-h-10 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-ink-soft"
+            >
+              {toast.action.label}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-h-dvh">
-      <Masthead to="/app">
+      <Masthead to="/app" wide>
         <InstallApp className={mastLinkClass} />
         <Link to="/sources" className={mastLinkClass}>
           Sources
@@ -631,13 +782,13 @@ export function AppHome() {
         </button>
       </Masthead>
 
-      <main className="mx-auto w-full max-w-3xl px-4 pb-28 sm:px-6 lg:grid lg:max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-16">
-        <div className="flex flex-col gap-4 pb-2 pt-5 sm:gap-7 sm:pt-8 lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:pb-10 lg:pt-12">
-          <div className="flex flex-col gap-1">
+      <main className="mx-auto w-full max-w-7xl px-4 pb-28 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-5 pb-6 pt-6 sm:pt-10 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+          <div className="flex min-w-0 flex-col gap-1.5">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-bill text-bill-lg outline-none sm:text-bill-xl"
+              className="font-bill text-bill-xl outline-none sm:text-bill-2xl"
             >
               Your lineup
             </h1>
@@ -655,20 +806,24 @@ export function AppHome() {
               {statusLine}
             </p>
             {overnightNote !== null && (
-              <p className="text-sm text-muted" data-testid="overnight-note">
+              <p className="text-muted" data-testid="overnight-note">
                 {overnightNote}
               </p>
             )}
             {betaHome !== undefined && (
-              <p className="text-sm text-muted">
+              <p className="text-muted">
                 {betaHome.countrywide === true ? "Outside Athens" : betaHome.name} is in beta: few
                 local sources yet, so nearby events are thin.
               </p>
             )}
           </div>
+          <div className="w-full lg:w-md lg:shrink-0">
+            <AddByLink onAdded={addedByLink} />
+          </div>
+        </div>
 
-          <AddByLink onAdded={addedByLink} />
-
+        {/* The filter bar stays put while the wall scrolls under it. */}
+        <div className="z-20 -mx-4 sm:sticky sm:top-0 border-b border-ink/10 bg-paper px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
           <FeedFilters
             query={query}
             onChange={changeQuery}
@@ -677,7 +832,7 @@ export function AppHome() {
           />
         </div>
 
-        <section aria-label="Lineup" className="pt-2 lg:pt-12">
+        <section aria-label="Lineup" className="pt-6 sm:pt-8">
           {scoringBanner !== null && (
             <div
               role="status"
@@ -760,7 +915,11 @@ export function AppHome() {
             />
           )}
           {(load.state === "loading" || (waitingForScores && !posterShown)) && (
-            <ol className="flex flex-col" aria-label="Loading your lineup" aria-busy="true">
+            <ol
+              className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
+              aria-label="Loading your lineup"
+              aria-busy="true"
+            >
               <EventCardSkeleton />
               <EventCardSkeleton />
               <EventCardSkeleton />
@@ -770,7 +929,7 @@ export function AppHome() {
           {load.state === "error" && (
             <div
               role="alert"
-              className="flex flex-col items-start gap-4 border-t-2 border-ink pt-6"
+              className="ticket-outline flex max-w-2xl flex-col items-start gap-4 px-6 py-8 sm:px-8"
             >
               <div className="flex flex-col gap-1">
                 <h2 className="font-bill text-bill-md">Couldn't load your lineup</h2>
@@ -783,7 +942,7 @@ export function AppHome() {
           )}
 
           {load.state === "ready" && !waitingForScores && load.events.length === 0 && (
-            <div className="flex flex-col items-start gap-4 border-t-2 border-ink pt-6">
+            <div className="ticket-outline flex max-w-2xl flex-col items-start gap-4 px-6 py-8 sm:px-8">
               {hasRefinements(query) ? (
                 <>
                   <div className="flex flex-col gap-1">
@@ -835,30 +994,55 @@ export function AppHome() {
 
           {load.state === "ready" && load.events.length > 0 && !posterShown && (
             <>
-              <ol
+              <div
                 ref={listRef}
-                className={`${listEntered ? "" : "lineup-print "}flex flex-col transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
-                aria-label={
-                  query.view === "all" ? "Events, best match first" : `${viewLabel} events`
-                }
-                aria-busy={load.refreshing}
+                className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-5 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
               >
-                {visibleFeatured.map((event) => (
-                  <EventCard
-                    key={event.id}
-                    event={event}
-                    profile={profile}
-                    onStatus={handleCardStatus}
-                    onCalendar={addToCalendar}
-                    onDeadlineCalendar={addDeadlineToCalendar}
-                    onCopyPrompt={handleCopyPrompt}
-                    goersKey={goingWrites}
-                  />
-                ))}
-              </ol>
+                {headliners.length > 0 && (
+                  <ol
+                    className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-6"
+                    aria-label="Headliners, your best matches"
+                    aria-busy={load.refreshing}
+                  >
+                    {headliners.map((event) => (
+                      <EventCard
+                        key={event.id}
+                        event={event}
+                        featured
+                        span={headlinerSpan}
+                        onStatus={handleCardStatus}
+                        onOpen={openDetails}
+                      />
+                    ))}
+                  </ol>
+                )}
+                {gridEvents.length > 0 && (
+                  <ol
+                    className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-6"
+                    aria-label={
+                      query.view === "all"
+                        ? headliners.length > 0
+                          ? "More events, best match first"
+                          : "Events, best match first"
+                        : `${viewLabel} events`
+                    }
+                    aria-busy={load.refreshing}
+                  >
+                    {gridEvents.map((event) => (
+                      <EventCard
+                        key={event.id}
+                        event={event}
+                        span="xl:col-span-2"
+                        onStatus={handleCardStatus}
+                        onOpen={openDetails}
+                      />
+                    ))}
+                  </ol>
+                )}
+              </div>
 
               {remainingFeatured > 0 && (
-                <div className="mt-2 border-t border-ink/25 pt-5">
+                <div className="mt-6 flex justify-center">
                   <Button
                     variant="ghost"
                     onClick={() => {
@@ -873,7 +1057,7 @@ export function AppHome() {
 
               {curateForYou && !onlyLowerAvailable && lowerScored.length > 0 && (
                 <div
-                  className="mt-4 flex flex-col gap-2 border-t-2 border-ink/20 pt-6"
+                  className="mt-10 flex flex-col gap-2 border-t border-ink/15 pt-8"
                   data-testid="lower-scored-section"
                 >
                   <button
@@ -898,22 +1082,22 @@ export function AppHome() {
                   )}
                   {activeUi.showLower && (
                     <>
-                      <ol className="mt-2 flex flex-col" aria-label="Lower-scored events">
+                      <ol
+                        className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-6"
+                        aria-label="Lower-scored events"
+                      >
                         {visibleLower.map((event) => (
                           <EventCard
                             key={event.id}
                             event={event}
-                            profile={profile}
+                            span="xl:col-span-2"
                             onStatus={handleCardStatus}
-                            onCalendar={addToCalendar}
-                            onDeadlineCalendar={addDeadlineToCalendar}
-                            onCopyPrompt={handleCopyPrompt}
-                            goersKey={goingWrites}
+                            onOpen={openDetails}
                           />
                         ))}
                       </ol>
                       {remainingLower > 0 && (
-                        <div className="pt-2">
+                        <div className="flex justify-center pt-6">
                           <Button
                             variant="ghost"
                             onClick={() => {
@@ -934,45 +1118,21 @@ export function AppHome() {
         </section>
       </main>
 
-      <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-        role="status"
-        aria-live="polite"
+      <EventDetails
+        event={openEvent}
+        profile={profile}
+        onClose={closeDetails}
+        onStatus={handlePanelStatus}
+        onCalendar={addToCalendar}
+        onDeadlineCalendar={addDeadlineToCalendar}
+        onCopyPrompt={handleCopyPrompt}
+        goersKey={goingWrites}
+        onFocusFallback={focusAfterPanel}
       >
-        {toast !== null && (
-          <div
-            key={toast.id}
-            onMouseEnter={() => {
-              setToastPaused(true);
-            }}
-            onMouseLeave={() => {
-              setToastPaused(false);
-            }}
-            onFocus={() => {
-              setToastPaused(true);
-            }}
-            onBlur={() => {
-              setToastPaused(false);
-            }}
-            className="pointer-events-auto flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control bg-ink py-2 pl-4 pr-2 text-paper shadow-toast"
-          >
-            <span className="min-w-0 truncate py-2">{toast.message}</span>
-            {toast.action !== undefined && (
-              <button
-                type="button"
-                onClick={() => {
-                  toast.action?.run();
-                  setToast(null);
-                  setToastPaused(false);
-                }}
-                className="min-h-10 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-ink-soft"
-              >
-                {toast.action.label}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+        {toastRegion}
+      </EventDetails>
+
+      {openEvent === null && toastRegion}
     </div>
   );
 }

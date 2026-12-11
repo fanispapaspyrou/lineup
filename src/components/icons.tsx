@@ -20,11 +20,18 @@ export function BookmarkIcon({ filled = false, className = "size-5" }: IconProps
   );
 }
 
+/** Going: an admission ticket with notched sides and a perforation, like the lineup's tickets. */
 export function GoingIcon({ filled = false, className = "size-5" }: IconProps) {
   return (
     <svg {...base} className={className}>
-      <circle cx="12" cy="12" r="9" fill={filled ? "currentColor" : "none"} />
-      <path d="m8 12.5 2.8 2.8L16.5 9.5" stroke={filled ? "var(--color-card)" : "currentColor"} />
+      <path
+        d="M4 6.5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1V10a2 2 0 0 0 0 4v3.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V14a2 2 0 0 0 0-4z"
+        fill={filled ? "currentColor" : "none"}
+      />
+      <path
+        d="M14.5 8v1.5M14.5 11.25v1.5M14.5 14.5V16"
+        stroke={filled ? "var(--color-accent)" : "currentColor"}
+      />
     </svg>
   );
 }
@@ -38,7 +45,17 @@ export function CalendarIcon({ className = "size-5" }: IconProps) {
   );
 }
 
+/** Dismiss: "not for me", an eye struck through. Distinct from Close, which is the × below. */
 export function DismissIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M10.6 5.6A9.8 9.8 0 0 1 12 5.5c5 0 8.5 4.5 9.5 6.5a14 14 0 0 1-2.4 3.2M6.6 6.6C4.4 8 3 10.2 2.5 12c1 2 4.5 6.5 9.5 6.5 1.8 0 3.4-.6 4.8-1.5" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
+    </svg>
+  );
+}
+
+export function CloseIcon({ className = "size-5" }: IconProps) {
   return (
     <svg {...base} className={className}>
       <path d="M6 6l12 12M18 6 6 18" />

@@ -6,6 +6,13 @@ import { onboardAlex } from "./helpers.js";
 
 const cards = (page: Page) => page.getByTestId("event-card");
 const card = (page: Page, title: string) => cards(page).filter({ hasText: title });
+/** Opens a ticket's details panel by its title, as a tap on the ticket does. */
+async function openDetails(page: Page, title: string) {
+  await card(page, title).getByRole("button", { name: title }).click();
+  const panel = page.getByTestId("event-details");
+  await expect(panel).toBeVisible();
+  return panel;
+}
 const ROBOTICS = "Athens Autonomous Robotics Competition";
 const MEETUP = "Athens AI Meetup: Agents in Production";
 const DESIGN = "Product Design Systems Meetup (Online)";
@@ -32,9 +39,10 @@ test("filters to 8+ only and clears it", async ({ page }) => {
 
 test("opens Google Calendar link and downloads an .ics for an event", async ({ page }) => {
   await scoredFeed(page, "ics");
-  const roboticsCard = card(page, ROBOTICS);
-  await roboticsCard.getByRole("button", { name: "Add to calendar" }).click();
-  const menu = roboticsCard.getByTestId("calendar-menu");
+  const panel = await openDetails(page, ROBOTICS);
+  await expect(page).toHaveURL(/[?&]event=\d+/);
+  await panel.getByRole("button", { name: "Add to calendar" }).click();
+  const menu = panel.getByTestId("calendar-menu");
   await expect(menu).toBeVisible();
   const gcalHref = await menu
     .getByRole("menuitem", { name: "Google Calendar", exact: true })
@@ -63,9 +71,9 @@ test("opens Google Calendar link and downloads an .ics for an event", async ({ p
 test("opens Ask AI menu with ChatGPT, Claude, and Copy prompt", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await scoredFeed(page, "ask-ai");
-  const roboticsCard = card(page, ROBOTICS);
-  await roboticsCard.getByRole("button", { name: "Ask AI" }).click();
-  const menu = roboticsCard.getByTestId("ask-ai-menu");
+  const panel = await openDetails(page, ROBOTICS);
+  await panel.getByRole("button", { name: "Ask AI" }).click();
+  const menu = panel.getByTestId("ask-ai-menu");
   await expect(menu).toBeVisible();
 
   const gptHref = await menu
@@ -198,7 +206,40 @@ test("dismissing by keyboard moves focus to the neighbouring card", async ({ pag
   await card(page, MEETUP).getByRole("button", { name: "Dismiss" }).focus();
   await page.keyboard.press("Enter");
   await expect(card(page, MEETUP)).toHaveCount(0);
-  await expect(card(page, "Global Online AI Hackathon").getByRole("link").first()).toBeFocused();
+  await expect(
+    card(page, "Global Online AI Hackathon").getByRole("button", {
+      name: "Global Online AI Hackathon",
+    }),
+  ).toBeFocused();
+});
+
+test("the details panel opens from a ticket, and Back or Escape closes it", async ({ page }) => {
+  await scoredFeed(page, "details");
+  const panel = await openDetails(page, ROBOTICS);
+  await expect(panel.getByRole("heading", { name: ROBOTICS })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Open event page" })).toHaveAttribute(
+    "href",
+    /^https:\/\//,
+  );
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await expect(page).not.toHaveURL(/[?&]event=/);
+
+  await openDetails(page, ROBOTICS);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(card(page, ROBOTICS).getByRole("button", { name: ROBOTICS })).toBeFocused();
+
+  // A shared link with ?event= opens the panel straight away.
+  await openDetails(page, ROBOTICS);
+  const shared = page.url();
+  await page.keyboard.press("Escape");
+  await page.goto(shared);
+  await expect(panel.getByRole("heading", { name: ROBOTICS })).toBeVisible();
+  // Closing a panel that opened from a link stays on the lineup instead of leaving it.
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(/\/app/);
 });
 
 test("after a profile change, says how many more are checked tonight until the nightly run", async ({
@@ -231,4 +272,39 @@ test("after a profile change, says how many more are checked tonight until the n
   await page.reload();
   await expect(cards(page)).toHaveCount(3);
   await expect(page.getByTestId("overnight-note")).toHaveCount(0);
+});
+
+test("acting in the details panel keeps the wall and focus in step", async ({ page }) => {
+  await scoredFeed(page, "panel-status");
+  const panel = page.getByTestId("event-details");
+
+  // Dismissing from the panel closes it and focus lands on the next ticket, not the page top.
+  await openDetails(page, ROBOTICS);
+  await panel.getByRole("button", { name: "Dismiss, not for me" }).click();
+  await expect(panel).toBeHidden();
+  await expect(card(page, ROBOTICS)).toHaveCount(0);
+  await expect(
+    card(page, "Global Online AI Hackathon").getByRole("button", {
+      name: "Global Online AI Hackathon",
+    }),
+  ).toBeFocused();
+
+  // In Saved, unsaving and re-saving from the panel puts the ticket back on the wall.
+  await card(page, MEETUP).getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Saved", exact: true }).first().click();
+  await expect(cards(page).locator("h2")).toHaveText([MEETUP]);
+  await openDetails(page, MEETUP);
+  await panel.getByRole("button", { name: "Saved" }).click();
+  await expect(panel.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(cards(page).locator("h2")).toHaveText([MEETUP]);
+
+  // A link to an event this view can't show is dropped, so it never pops open later.
+  const id = await card(page, MEETUP).getAttribute("data-event-id");
+  await page.goto(`/app?view=dismissed&event=${String(id)}`);
+  await expect(page).not.toHaveURL(/[?&]event=/);
+  await page.getByRole("button", { name: "Saved", exact: true }).first().click();
+  await expect(cards(page).locator("h2")).toHaveText([MEETUP]);
+  await expect(panel).toBeHidden();
 });

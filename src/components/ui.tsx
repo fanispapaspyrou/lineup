@@ -22,10 +22,21 @@ export function Wordmark({
 }
 
 /** The ink band across the top of every page: the poster's masthead. */
-export function Masthead({ to = "/", children }: { to?: string; children?: ReactNode }) {
+export function Masthead({
+  to = "/",
+  wide = false,
+  children,
+}: {
+  to?: string;
+  /** Match the lineup's wider ticket wall instead of the reading column. */
+  wide?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <header className="bg-ink text-paper">
-      <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-4 sm:px-6">
+      <div
+        className={`mx-auto flex min-h-16 w-full items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-4 sm:px-6 ${wide ? "max-w-7xl lg:px-8" : "max-w-6xl"}`}
+      >
         <Wordmark to={to} onInk />
         {children !== undefined && (
           <nav className="flex items-center gap-0.5 sm:gap-1">{children}</nav>
