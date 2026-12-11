@@ -157,13 +157,17 @@ function ScoreBreakdown({
     ? "Scored 0 because eligibility doesn't match your profile."
     : parts.fit === 0 && rawSum > score
       ? "Capped at 2 because the topic is outside your interests."
-      : parts.fit === 1 && rawSum > score
-        ? "Capped at 5 because the topic is only loosely related to your interests."
-        : tier === "abroad" && partTime && rawSum > score
-          ? "Capped at 5: a part-time role abroad is practical only if you already live there."
-          : abroadOrdinary && rawSum > score
-            ? "Capped at 5: long-distance travel without funding needs standout payoff."
-            : null;
+      : tier === "online" && parts.payoff === 0 && rawSum > score
+        ? "Capped at 3: an online event with little to win beyond taking part."
+        : parts.fit === 1 && rawSum > score
+          ? "Capped at 5 because the topic is only loosely related to your interests."
+          : tier === "abroad" && partTime && rawSum > score
+            ? "Capped at 5: a part-time role abroad is practical only if you already live there."
+            : abroadOrdinary && rawSum > score
+              ? "Capped at 5: long-distance travel without funding needs standout payoff."
+              : tier === "online" && parts.payoff === 1 && rawSum > score
+                ? "Capped at 5: an online event with modest prizes or perks."
+                : null;
   return (
     <div
       id={id}

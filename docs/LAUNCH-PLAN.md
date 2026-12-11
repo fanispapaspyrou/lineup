@@ -61,6 +61,8 @@ Built 11 Dec (this branch's PR). What the live review found and what changed:
 | Google sign-in    | Code is merged but dormant: needs `VITE_GOOGLE_CLIENT_ID` and the JavaScript origins set in Vercel and Google Cloud (owner only). | Google sign-in works on www.meetlineup.app on a real phone. |
 | Rehearsal         | M6's real-phone run again with everything above: sign-up, onboarding, scoring poster, profile change, add-by-link, digest.        | All pass on a phone; test accounts deleted afterwards.      |
 
+**Generous scoring (issue #45), built 11 Dec:** 8 answer-key pages with the owner's target scores (6 small online hackathons, 2 far-away student hackathons) and a third profile, `athens-ai-travel`. Fixes: negligible prizes (certificates, swag, under $100) rate payoff 0; totals across past editions and credit pools no longer raise payoff to 2; online events cap at 3 (payoff 0) or 5 (payoff 1); "prizes TBA" contests keep payoff 1. `npm run scout -- --reextract N --prizes-only` re-reads only events whose payoff these rules can change (57 of 359 on 11 Dec).
+
 **How we'll verify:** the answer-key report, `npm run smoke:live`, and the phone run recorded on issue #45.
 
 ## Order

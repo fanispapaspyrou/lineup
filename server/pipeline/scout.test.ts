@@ -100,7 +100,11 @@ describe("runPipeline (replay)", () => {
       `revalidated ${String(ready.length)} of ${String(ready.length)} ready events (0 no longer ready)`,
     );
     const after = await deps.store.getEvent(first.id);
-    expect(after).toMatchObject({ status: "ready", startsAt: first.startsAt, endsAt: first.endsAt });
+    expect(after).toMatchObject({
+      status: "ready",
+      startsAt: first.startsAt,
+      endsAt: first.endsAt,
+    });
     // Not a new extraction: --reextract's oldest-first order is unchanged.
     expect(after?.ratedAt).toBe(first.ratedAt);
   });
@@ -307,6 +311,26 @@ describe("monthlyBudgetFromEnv", () => {
 });
 
 describe("pickForReextraction", () => {
+  it("with prizesOnly, picks only events whose payoff the prize rules may change", async () => {
+    const base = { origin: "scout", startsAt: "2027-01-01T00:00:00.000Z", isOnline: true };
+    const ready = [
+      { ...base, id: 1, type: "hackathon", payoff: 1, prizes: "$35 in cash: 1st $20" },
+      { ...base, id: 2, type: "competition", payoff: 0, prizes: "Prize pool to be announced" },
+      { ...base, id: 3, type: "hackathon", payoff: 2, prizes: "$26000+ in prizes since 2015" },
+      { ...base, id: 4, type: "hackathon", payoff: null, prizes: "$30,000 total prizes" },
+      // Unchanged: real prizes, a strong payoff its cash supports, not a contest, unrated in person.
+      { ...base, id: 5, type: "hackathon", payoff: 1, prizes: "$500" },
+      { ...base, id: 6, type: "hackathon", payoff: 2, prizes: "$10,000 in cash" },
+      { ...base, id: 7, type: "meetup", payoff: 1, prizes: "Certificates" },
+      { ...base, id: 8, type: "hackathon", payoff: null, prizes: null, isOnline: false },
+      { ...base, id: 9, type: "hackathon", payoff: 1, prizes: "1 non-cash prize" },
+    ];
+    const store = { readyEvents: () => Promise.resolve(ready) } as unknown as PipelineDeps["store"];
+    const picked = await pickForReextraction(store, new Date(), 20, { prizesOnly: true });
+    expect([...picked].sort()).toEqual([1, 2, 3, 4]);
+    expect(await pickForReextraction(store, new Date(), 20)).toHaveLength(9);
+  });
+
   it("re-reads events never rated first, so repeated runs finish a rollout", async () => {
     const rated = "2026-12-09T00:00:00.000Z";
     const ready = [
@@ -326,9 +350,24 @@ describe("pickForReextraction", () => {
 
   it("then re-reads the longest-ago extractions first, not the soonest events", async () => {
     const ready = [
-      { id: 1, origin: "scout", startsAt: "2026-12-20T00:00:00.000Z", ratedAt: "2026-12-09T22:30:00.000Z" },
-      { id: 2, origin: "scout", startsAt: "2027-03-01T00:00:00.000Z", ratedAt: "2026-12-09T19:00:00.000Z" },
-      { id: 3, origin: "scout", startsAt: "2027-01-01T00:00:00.000Z", ratedAt: "2026-12-09T23:10:00.000Z" },
+      {
+        id: 1,
+        origin: "scout",
+        startsAt: "2026-12-20T00:00:00.000Z",
+        ratedAt: "2026-12-09T22:30:00.000Z",
+      },
+      {
+        id: 2,
+        origin: "scout",
+        startsAt: "2027-03-01T00:00:00.000Z",
+        ratedAt: "2026-12-09T19:00:00.000Z",
+      },
+      {
+        id: 3,
+        origin: "scout",
+        startsAt: "2027-01-01T00:00:00.000Z",
+        ratedAt: "2026-12-09T23:10:00.000Z",
+      },
     ];
     const store = { readyEvents: () => Promise.resolve(ready) } as unknown as PipelineDeps["store"];
     expect(await pickForReextraction(store, new Date(), 10)).toEqual([2, 1, 3]);
@@ -338,7 +377,10 @@ describe("pickForReextraction", () => {
 describe("runLimits", () => {
   const limits = { maxLlmCallsPerRun: 150, maxEscalationsPerRun: 10 } as ScoutConfig["limits"];
   it("keeps the normal limits for a scheduled run", () => {
-    expect(runLimits(limits, undefined)).toEqual({ limits, timeBudgetMs: EXTRACTION_TIME_BUDGET_MS });
+    expect(runLimits(limits, undefined)).toEqual({
+      limits,
+      timeBudgetMs: EXTRACTION_TIME_BUDGET_MS,
+    });
   });
   it("gives a re-extract run more time and N more calls, but the same escalation cap", () => {
     const { limits: raised, timeBudgetMs } = runLimits(limits, 100);

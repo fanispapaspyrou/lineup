@@ -1,0 +1,52 @@
+{
+  "recordedAt": "2026-12-11T15:25:17.628Z",
+  "event": {
+    "source": "mlh",
+    "sourceId": "019f488c-985f-4e53-2898-fdc9c4849a6f",
+    "canonicalUrl": "https://ruhackhers.org/",
+    "dedupeHash": "7a51e9100504a27fe298c2b05d050dd239c9689c8382f070648507d6ced6b562",
+    "title": "HackHERS",
+    "organiser": null,
+    "type": "hackathon",
+    "startsAt": "2027-02-27T00:00:00.000Z",
+    "endsAt": "2027-02-28T23:59:59.000Z",
+    "timezone": "UTC",
+    "locationText": "New Brunswick, New Jersey, United States",
+    "isOnline": false,
+    "scoutedCityId": null,
+    "accessType": null,
+    "registerUrl": "https://ruhackhers.org/",
+    "prizes": null,
+    "tags": [],
+    "unverifiedFields": ["access", "time", "timezone"]
+  },
+  "page": {
+    "url": "https://ruhackhers.org/",
+    "text": "HackHERS 2027\nRegister\nAbout\nTeam\nMenu\nRegister\nAbout\nTracks\nFAQ\nRegister\nFebruary\n27-28th\nCollege Avenue\nStudent Center\nHackHERS is Rutgers Women in Computer Science's annual 24 hour hackathon. Our mission is to support and nurture women* in tech by hosting Rutgers' premiere hackathon addressing issues of the gender gap in technology. Expect a weekend full of workshops, mentorship, tech talks, social activities, and more!\nSince 2015 We've Had...\n$26000+\nin Prizes\n1600+\nHackers\n11\nHackHERS\nMeet the Team\nEboard\n‹\n›\nContact\nrutgers.hackhers@gmail.com\nMLH Code of Conduct",
+    "truncated": false,
+    "links": [
+      "https://ruhackhers.org/css/main.css",
+      "https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css",
+      "https://ruhackhers.org/images/graphics/hackhers-logo.png",
+      "https://fonts.googleapis.com/",
+      "https://fonts.gstatic.com/",
+      "https://fonts.googleapis.com/css2?family=Sen:wght@400;700;800&display=swap",
+      "https://fonts.googleapis.com/css2?family=Schoolbell&display=swap",
+      "https://fonts.googleapis.com/css2?family=Lunasima:wght@700&family=Montserrat:ital,wght@0,200;1,100&family=Mountains+of+Christmas:wght@400;700&family=Roboto:ital,wght@1,100&display=swap",
+      "https://tinyurl.com/hackhers2026",
+      "https://ruhackhers.org/#about",
+      "https://ruhackhers.org/#tracks",
+      "https://ruhackhers.org/#sponsors",
+      "https://ruhackhers.org/#schedule",
+      "https://ruhackhers.org/#faq",
+      "https://ruhackhers.org/#team",
+      "https://docs.google.com/forms/d/e/1FAIpQLSfNXNl7XP1zKqzT95mBztsFuh2oVTl6A47gMbc_gc7LOK7m1g/viewform",
+      "https://hackhers-2026.devpost.com/",
+      "https://forms.gle/F2y4N6KpJZXQduNs6",
+      "https://mlh.io/na?utm_source=na-hackathon&utm_medium=TrustBadge&utm_campaign=2026-season&utm_content=gray",
+      "http://instagram.com/ruhackhers/?hl=en",
+      "https://discord.gg/your-discord-link",
+      "https://github.com/MLH/mlh-policies/blob/main/code-of-conduct.md"
+    ]
+  }
+}

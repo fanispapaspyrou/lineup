@@ -25,6 +25,8 @@ const { values } = parseArgs({
     replay: { type: "string" },
     /** Re-extract up to N ready events with the current prompt (after a prompt or schema change). */
     reextract: { type: "string" },
+    /** With --reextract: only events whose payoff the prize rules may change (issue #45). */
+    "prizes-only": { type: "boolean", default: false },
     /** Re-check every ready event's stored answer with the current validation rules (no LLM calls). */
     revalidate: { type: "boolean", default: false },
   },
@@ -33,6 +35,10 @@ const { values } = parseArgs({
 const reextract = values.reextract === undefined ? undefined : Number(values.reextract);
 if (reextract !== undefined && !(Number.isInteger(reextract) && reextract > 0)) {
   console.error("--reextract needs a positive whole number of events");
+  process.exit(2);
+}
+if (values["prizes-only"] && reextract === undefined) {
+  console.error("--prizes-only needs --reextract N");
   process.exit(2);
 }
 if (reextract !== undefined && values.revalidate) {
@@ -74,7 +80,9 @@ try {
       : await createReplayDeps(values.replay);
   const summary = await runPipeline(
     deps,
-    reextract !== undefined ? { reextract } : { revalidate: values.revalidate },
+    reextract !== undefined
+      ? { reextract, prizesOnly: values["prizes-only"] }
+      : { revalidate: values.revalidate },
   );
   // Then score new events for every onboarded user (SPEC "When it runs: Cron").
   // 20 min after up to ~18 min of extraction keeps the job inside its 45-minute limit.

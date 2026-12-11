@@ -5,6 +5,7 @@ import { isoDate, localDate, zonedToUtc } from "./dates.js";
 import { parseEligibility } from "./eligibility.js";
 import { canonicalUrl, foldText, matchCity } from "./normalize.js";
 import type { Page } from "./page.js";
+import { negligiblePrizes, prizesPending } from "./prizes.js";
 import { pageStamp, resolveYearless, singleYear } from "./yearless.js";
 import {
   PARTICIPATIONS,
@@ -143,14 +144,14 @@ Rules:
 - apply_deadline: the last moment to register or apply. results_date: when applicants hear back.
 - register_url: the absolute URL of the registration or application form, exactly as linked on the page.
 - register_steps: one short sentence on how to register or apply.
-- cost, prizes: short phrases as the page states them.
+- cost, prizes: short phrases as the page states them. prizes are this edition's only: say which part is cash ("$12,300 pool: $1,000 cash plus credits"); a total across past editions ("$26,000+ since 2015") is not this event's prizes.
 - eligibility: short phrase as the page states it, explicitly keeping any age limits ("ages 15-25", "18+", "under 25"), student/career stage ("high school", "undergraduates", "Master's/PhD"), or nationality/residency requirements.
 - travel_support: any travel or stay funding the page states — flights, travel stipends, reimbursement, paid accommodation, housing, or stay covered. Short phrase. If the page says there is none (for example no reimbursement, or participants pay for their own travel), set value and evidence to null.
 - is_tech_event: true ONLY if this page is a specific tech/STEM/startup event or opportunity that people can register for or apply to: hackathon, conference, meetup, workshop, competition, fellowship, residency, accelerator, summer school, scholarship/grant, tech internship, or Erasmus+ youth/student programme (software, AI/ML, data, hardware, robotics, security, cloud, web, mobile, developer tools, tech startups or founders, STEM research, product or design for software). Set false if it is NOT a specific opportunity at all (company homepage, product page, blog post, news article, GitHub repo, generic job board, administrative university notice, directory listing many events) OR unrelated to tech/STEM/startups (arts, sports, crypto trading). The evidence is a quote showing what the page is.
 - participation: solo, team (teams required) or either (solo or teams allowed). skill_level: beginner, intermediate, advanced, or all (open to every level), only as the page states it.
 - selectivity: how selective it is, as the page states it ("200 of 2,000 applicants accepted", "50 spots", "invite-only for past finalists"). expected_size: the number of participants or attendees the page states, as an integer.
 - perks: what taking part gets you beyond prizes, as the page states it: job interviews, accelerator places, investor or demo-day access, mentoring, credits, swag. Short phrase.
-- payoff: rate what participants walk away with: 3 = rare or career-changing (prestigious network like top founders/investors, funded scholarship/residency/fellowship/internship/summer school, Erasmus+ exchange, major prizes $15k+, people they could not otherwise meet); 2 = strong (serious prizes $3k-$15k, capable builder field, real mentoring or career payoff); 1 = modest (small local prizes, ordinary weekend hackathon, casual networking); 0 = little beyond basic talks or content. Judge from the stated facts, not hype. Evidence quotes the facts behind the rating.
+- payoff: rate what participants walk away with: 3 = rare or career-changing (prestigious network like top founders/investors, funded scholarship/residency/fellowship/internship/summer school, Erasmus+ exchange, major prizes $15k+, people they could not otherwise meet); 2 = strong (serious prizes $3k-$15k, capable builder field, real mentoring or career payoff); 1 = modest (small local prizes, ordinary weekend hackathon, casual networking); 0 = little beyond basic talks or content, or a hackathon or competition with only certificates, swag or token prizes (under $100) to win, or a tiny event (a handful registered). Count only this edition's cash toward the prize bands: credits, memberships, vouchers and totals across past editions don't count. Judge from the stated facts, not hype. Evidence quotes the facts behind the rating.
 - hands_on: rate depth of involvement: 2 = participants actively build, compete, pitch, research, intern, or join an immersive fellowship, summer school, residency, Erasmus+ exchange, or funded scholarship programme; 1 = interactive workshops or a mix; 0 = passive talks, panels or expo. Evidence quotes the facts behind the rating.
 - summary: at most ${String(MAX_SUMMARY_CHARS)} characters, plain sentences in this order, skipping any part the page doesn't state: what it is (format, length, topic); who it is for; what you get (prizes, perks, people you meet); what it takes (application, team, cost, travel). Facts from the page only. Copy numbers and amounts exactly as the page writes them. No hype or opinions (never "exciting", "amazing", "don't miss", "world-class"). Null if the page says too little.
 - tags: up to ${String(MAX_TAGS)} short lowercase topic tags. Prefer these: ${TAG_VOCABULARY.join(", ")}. Add a free tag only when none fits.`;
@@ -1235,9 +1236,25 @@ export function validateExtraction(
   const perks = short(check("perks", extraction.perks, { numbers: true }));
   // Cash prizes of $3k or more are "strong" in the rubric: at least payoff 2, whatever the model
   // said (it was inconsistent within that band). The model still decides when something is a 3.
+  // A hackathon or competition with only certificates, swag or token cash to win (and no career
+  // perk) is payoff 0 where the model said 1 or nothing: "ordinary weekend hackathon" kept rating
+  // it 1. A 2 or 3 stands: the model saw something else worth it (an olympiad's medals, its people).
+  // That only lowers payoff, so the listing's prizes ("1 non-cash prize" from Devpost) count too.
+  // Prizes the page says are "to be announced" are unknown, not nothing: at least 1, so a known CTF
+  // isn't sunk by the online cap.
   const rated = checkRating(extraction.payoff, foldedPage);
+  const contest = event.type === "hackathon" || event.type === "competition";
   const payoff =
-    (prizeCash(pagePrizes) ?? 0) >= STRONG_PRIZE_CASH ? Math.max(rated ?? 0, 2) : rated;
+    (prizeCash(pagePrizes) ?? 0) >= STRONG_PRIZE_CASH
+      ? Math.max(rated ?? 0, 2)
+      : contest &&
+          (rated ?? 0) <= 1 &&
+          negligiblePrizes(prizes) &&
+          !CAREER_PERK.test(`${prizes ?? ""} ${perks ?? ""}`)
+        ? 0
+        : contest && rated === 0 && prizesPending(pagePrizes)
+          ? 1
+          : rated;
   const handsOn = checkRating(extraction.hands_on, foldedPage);
   const expectedSize = checkSize(extraction.expected_size, foldedPage);
   if (expectedSize === "unverified") unverified.add("size");
@@ -1323,6 +1340,21 @@ export function validateExtraction(
 /** The rubric's "serious prizes" threshold ($3k-$15k is payoff 2). */
 export const STRONG_PRIZE_CASH = 3000;
 
+/** Perks that are worth taking part for even when the prizes are negligible. */
+const CAREER_PERK =
+  /\b(?:interviews?|internships?|jobs?|hiring|accelerator|incubat\w*|investors?|demo day|fellowships?|scholarships?|funding|travel)\b/i;
+
+/** Totals across past editions ("$26,000+ in prizes since 2015"): not this event's prizes. */
+const CUMULATIVE =
+  /\b(?:since (?:19|20)\d\d|to date|cumulative|all[- ]time|over the years|past (?:events|editions|years)|previous (?:events|editions|years))\b/i;
+/** Non-cash items that make a prize pool's total more than its cash ("plus credits and memberships"). */
+const NON_CASH_ITEMS =
+  /\b(?:credits?|vouchers?|memberships?|subscriptions?|licen[cs]es?|benefits|perks|swag|products?)\b/i;
+/** An amount the phrase itself calls cash ("$1,000 cash", "€500 in cash"). */
+const NAMED_CASH = /^\s*(?:in\s+)?cash\b/i;
+/** An amount that is a pool or total ("$12,300 prize pool", "$5,000 total"), not one cash prize. */
+const POOL = /^\s*\+?\s*(?:in\s+)?(?:total\b|(?:prize\s+)?pool\b|in (?:total )?prizes\b)/i;
+
 /** Amounts that aren't cash: credits, vouchers, licences, "worth of" products. */
 const NOT_CASH =
   /^[^;,]{0,30}?\b(?:credits?|vouchers?|licen[cs]es?|worth|value|swag|gift cards?)\b/i;
@@ -1340,12 +1372,18 @@ const OTHER_CODE = /^\s?(?!usd|eur|gbp)[A-Z]{3}\b/;
  */
 export function prizeCash(prizes: string | null): number | null {
   if (prizes === null) return null;
+  // "Since 2015 we've had $26,000+ in prizes" says nothing about this edition's prizes.
+  if (CUMULATIVE.test(prizes)) return null;
   const amounts: number[] = [];
+  const pools: number[] = [];
+  let namedCash = false;
   const pattern =
     /(?:(?<![\p{L}])([$€£])\s?(?![A-Z]{3}\b)|\b(?:usd|eur|gbp)\s?)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?(?!\d)|\d+(?:\.\d+)?)(\s?(?:k|m|million)\b)?|(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?(?!\d)|\d+(?:\.\d+)?)(\s?(?:k|m|million)\b)?\s?(?:usd|eur|euros?|gbp|€|£|ευρώ|ευρω)(?![\p{L}])/giu;
   for (const match of prizes.matchAll(pattern)) {
     const after = prizes.slice(match.index + match[0].length);
-    if (OTHER_CODE.test(after) || NOT_CASH.test(after)) continue;
+    // "$1,000 cash plus credits" is cash: credits named later in the clause are another prize.
+    const named = NAMED_CASH.test(after);
+    if (OTHER_CODE.test(after) || (!named && NOT_CASH.test(after))) continue;
     // "Prize worth $1,720 or up to $5,380 for a team": a clause about value, not cash. Clauses
     // end at ";", ", ", "and", "plus", so "$10,000 cash and $20,000 worth of credits" keeps 10,000.
     const before = prizes.slice(0, match.index).split(CLAUSE_BREAK).at(-1) ?? "";
@@ -1358,8 +1396,15 @@ export function prizeCash(prizes: string | null): number | null {
     const unit = (match[3] ?? match[5] ?? "").trim().toLowerCase();
     const scale = unit === "k" ? 1000 : unit === "" ? 1 : 1_000_000;
     const value = Number(digits) * scale;
-    if (Number.isFinite(value)) amounts.push(value);
+    if (!Number.isFinite(value)) continue;
+    if (named) namedCash = true;
+    if (POOL.test(after)) pools.push(value);
+    else amounts.push(value);
   }
+  // "$12,300 prize pool: $1,000 cash plus credits and memberships": when the phrase names its cash
+  // and the rest is non-cash, the pool's total isn't cash. Other amounts ("$20,000 grand prize")
+  // still count.
+  if (!(namedCash && NON_CASH_ITEMS.test(prizes))) amounts.push(...pools);
   return amounts.length === 0 ? null : Math.max(...amounts);
 }
 

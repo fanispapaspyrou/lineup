@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { cityById, homeById, homeLabel, type City } from "../../src/shared/cities.js";
+import { prizeCash, STRONG_PRIZE_CASH } from "../pipeline/extract.js";
 import { matchCity } from "../pipeline/normalize.js";
 import type { Profile } from "../../src/shared/profile.js";
 import type { ScoreParts } from "../../src/shared/api.js";
@@ -351,6 +352,12 @@ export const OFF_TOPIC_CAP = 2;
 export const LOOSE_FIT_CAP = 5;
 export const ABROAD_ORDINARY_CAP = 5;
 export const PART_TIME_ABROAD_CAP = 5;
+/**
+ * Online events whose payoff was rated 0 or 1 (issue #45): hands-on 2 plus logistics 2 is a free
+ * floor online, so a loosely relevant online hackathon reached 7+ without anything to win.
+ */
+export const ONLINE_NO_PAYOFF_CAP = 3;
+export const ONLINE_MODEST_PAYOFF_CAP = 5;
 
 export interface RawScoreParts extends Record<ScorePart, number> {
   eligible: boolean;
@@ -365,6 +372,8 @@ export interface ScoreContext {
   deadline_in_days?: number | null;
   payoff?: number | null;
   hands_on?: number | null;
+  /** Read only for an unrated online contest's cap. */
+  prizes?: string | null;
   /** False when the user chose "Other / anywhere" (no home city, so in-person events aren't known to be far away). */
   hasHomeCity?: boolean;
   /** Whether the person chose "willing to travel"; unknown counts as willing. */
@@ -480,6 +489,26 @@ function isAbroadOrdinary(parts: RawScoreParts, context: ScoreContext | undefine
   );
 }
 
+/**
+ * The cap for an online event from its stored payoff rating: 3 for payoff 0, 5 for payoff 1, none
+ * otherwise. An unknown payoff (null) is neutral and uncapped, except an online contest whose
+ * stated cash prizes are under $3k, which is modest (5).
+ */
+export function onlinePayoffCap(context: ScoreContext | undefined): number | null {
+  if (context?.tier !== "online") return null;
+  if (context.payoff === 0) return ONLINE_NO_PAYOFF_CAP;
+  if (context.payoff === 1) return ONLINE_MODEST_PAYOFF_CAP;
+  // Unrated, but a hackathon or competition whose stated cash is under the "serious prizes" band
+  // ("€500") is modest: its rating only failed the evidence check.
+  if (
+    (context.payoff === null || context.payoff === undefined) &&
+    (context.type === "hackathon" || context.type === "competition") &&
+    (prizeCash(context.prizes ?? null) ?? STRONG_PRIZE_CASH) < STRONG_PRIZE_CASH
+  )
+    return ONLINE_MODEST_PAYOFF_CAP;
+  return null;
+}
+
 /** A part-time or working-student internship abroad: only for people who already live there. */
 export function isPartTimeAbroad(context: ScoreContext | undefined): boolean {
   return (
@@ -495,7 +524,7 @@ export function cappedParts(parts: RawScoreParts, context?: ScoreContext): RawSc
   return { ...parts, logistics: Math.min(parts.logistics, logisticsCap(context, parts.payoff)) };
 }
 
-/** Computes total (0–10) and enforces hard eligibility, topic-fit, distance and worth-the-flight caps. */
+/** Computes total (0–10) and enforces hard eligibility, topic-fit, distance, worth-the-flight and online-payoff caps. */
 export function totalScore(parts: RawScoreParts, context?: ScoreContext): number {
   if (!parts.eligible) return 0;
   const capped = cappedParts(parts, context);
@@ -504,6 +533,8 @@ export function totalScore(parts: RawScoreParts, context?: ScoreContext): number
   else if (capped.fit === 1) total = Math.min(total, LOOSE_FIT_CAP);
   if (isAbroadOrdinary(capped, context)) total = Math.min(total, ABROAD_ORDINARY_CAP);
   if (isPartTimeAbroad(context)) total = Math.min(total, PART_TIME_ABROAD_CAP);
+  const online = onlinePayoffCap(context);
+  if (online !== null) total = Math.min(total, online);
   return total;
 }
 

@@ -1,5 +1,5 @@
 {
-  "reviewed": "Labelled by Claude from the recorded page text on 2026-12-09; audited against the live pages by a second model and re-checked against the recorded pages by Claude on 2026-12-10, with the owner's review. Labels follow the recorded page, not today's live page.",
+  "reviewed": "Labelled by Claude from the recorded page text on 2026-12-09; audited against the live pages by a second model and re-checked against the recorded pages by Claude on 2026-12-10, with the owner's review. Labels follow the recorded page, not today's live page. On 2026-12-11, 8 pages (6 small online hackathons, 2 far-away student hackathons) and the athens-ai-travel profile were added with the owner's target scores, to catch generous scoring (issue #45).",
   "extraction": [
     {
       "page": "devpost-codegeist",
@@ -243,6 +243,62 @@
       "deadline": [null],
       "online": false,
       "city": ["Larissa", "Λάρισα"]
+    },
+    {
+      "page": "devpost-keanuhackthis",
+      "note": "Tiny US-only university hackathon: Devpost lists it as Online, but the page says it is in person at Kean University in Union, NJ; one non-cash prize, three registered",
+      "status": ["ready"],
+      "start": ["2027-04-02"],
+      "online": false
+    },
+    {
+      "page": "devpost-hack4service",
+      "note": "Online student accessibility hackathon with $35 in prizes",
+      "status": ["ready"],
+      "start": ["2026-12-07"],
+      "deadline": ["2026-12-18"],
+      "online": true
+    },
+    {
+      "page": "devpost-hackrise",
+      "note": "Online student AI/web hackathon with a ₹1,000 prize",
+      "status": ["ready"],
+      "start": ["2026-11-29"],
+      "deadline": ["2027-01-31"],
+      "online": true
+    },
+    {
+      "page": "devpost-innovation-ai",
+      "note": "Online AI hackathon with certificates only",
+      "status": ["ready"],
+      "online": true
+    },
+    {
+      "page": "devpost-constructed",
+      "note": "Online EdTech hackathon for students 13+ with $500 in prizes",
+      "status": ["ready"],
+      "deadline": ["2026-12-28", "2026-12-29"],
+      "online": true
+    },
+    {
+      "page": "devpost-women-in-data",
+      "note": "Online data/fintech hackathon for college students, €500 in prizes",
+      "status": ["ready"],
+      "start": ["2026-12-15"],
+      "online": true
+    },
+    {
+      "page": "mlh-makeathon9",
+      "note": "In-person student hackathon in Patiala, India: $12,300 pool but only $1,000 cash, the rest credits and memberships",
+      "status": ["ready"],
+      "start": ["2027-01-30"],
+      "online": false
+    },
+    {
+      "page": "mlh-hackhers",
+      "note": "Thin in-person Rutgers page: \"$26000+ in prizes\" is a total since 2015, not this edition's",
+      "status": ["ready"],
+      "online": false
     }
   ],
   "profiles": {
@@ -266,6 +322,18 @@
       "formats": ["online", "travel"],
       "interests": ["software engineering", "distributed systems", "cloud"],
       "goals": "Land a software engineering internship at a big tech company in Europe for summer 2027.",
+      "socialUrl": null,
+      "showGoing": false,
+      "digestFrequency": "off"
+    },
+    "athens-ai-travel": {
+      "displayName": "Answer key: Athens AI traveller",
+      "age": 20,
+      "cityId": "athens",
+      "stage": "undergrad",
+      "formats": ["local", "online", "travel"],
+      "interests": ["ai", "machine learning", "startups"],
+      "goals": "Build real AI projects with a team, win a hackathon and meet people in the Athens startup scene.",
       "socialUrl": null,
       "showGoing": false,
       "digestFrequency": "off"
@@ -343,6 +411,54 @@
       "page": "mlh-hackcanada",
       "note": "Applications closed 7 December: hidden although it starts in January",
       "expect": "hidden"
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "devpost-keanuhackthis",
+      "note": "In person in Union, NJ (the page overrides Devpost's Online listing) and US only: an Athens student who doesn't travel never sees it. The owner's 2-3 target assumed it was online.",
+      "expect": "hidden"
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "devpost-hack4service",
+      "note": "Accessibility web/mobile hack, $35 in prizes: loosely related, negligible payoff",
+      "expect": [2, 4]
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "devpost-hackrise",
+      "note": "Generic online AI/web prototype hack, ₹1,000 prize: negligible payoff",
+      "expect": [2, 4]
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "devpost-innovation-ai",
+      "note": "Online AI hackathon with certificates only: no payoff",
+      "expect": [2, 4]
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "devpost-constructed",
+      "note": "EdTech hack with AI themes, $500: related at best, small payoff",
+      "expect": [3, 5]
+    },
+    {
+      "profile": "athens-ai-student",
+      "page": "devpost-women-in-data",
+      "note": "Online data/fintech hack, €500: related at best, small payoff",
+      "expect": [3, 5]
+    },
+    {
+      "profile": "athens-ai-travel",
+      "page": "mlh-makeathon9",
+      "note": "Student hackathon in India, unfunded travel; the pool is mostly credits ($1,000 cash): ordinary abroad, capped",
+      "expect": [3, 5]
+    },
+    {
+      "profile": "athens-ai-travel",
+      "page": "mlh-hackhers",
+      "note": "Student hackathon in New Jersey, unfunded travel; \"$26000+\" is a total since 2015: ordinary abroad, capped",
+      "expect": [3, 5]
     }
   ]
 }
