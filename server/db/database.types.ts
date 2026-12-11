@@ -127,6 +127,7 @@ export type Database = {
           cost: string | null
           country: string | null
           dedupe_hash: string | null
+          duplicate_of: number | null
           eligibility: string | null
           ends_at: string | null
           expected_size: number | null
@@ -177,6 +178,7 @@ export type Database = {
           cost?: string | null
           country?: string | null
           dedupe_hash?: string | null
+          duplicate_of?: number | null
           eligibility?: string | null
           ends_at?: string | null
           expected_size?: number | null
@@ -226,6 +228,7 @@ export type Database = {
           cost?: string | null
           country?: string | null
           dedupe_hash?: string | null
+          duplicate_of?: number | null
           eligibility?: string | null
           ends_at?: string | null
           expected_size?: number | null
@@ -265,7 +268,15 @@ export type Database = {
           unverified_fields?: string[]
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "events_duplicate_of_fkey"
+            columns: ["duplicate_of"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       extractions: {
         Row: {
@@ -672,6 +683,10 @@ export type Database = {
       }
       insert_event_if_new: { Args: { p_event: Json }; Returns: number }
       llm_spend_since: { Args: { p_since: string }; Returns: number }
+      merge_duplicate_event: {
+        Args: { p_drop_id: number; p_keep_id: number; p_now: string }
+        Returns: boolean
+      }
       prune_user_scores: {
         Args: { p_keep?: number; p_user_id: string }
         Returns: undefined
