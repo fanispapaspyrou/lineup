@@ -133,14 +133,17 @@ export function rebill(order: number[]): number[] {
  */
 export function flyIntoCards(list: HTMLElement, landing: Map<number, Landing>): void {
   if (reducedMotion()) return;
-  const cards = [...list.querySelectorAll<HTMLElement>(":scope > li[data-event-id]")].slice(0, 12);
+  const cards = [...list.querySelectorAll<HTMLElement>("li[data-event-id]")].slice(0, 12);
   cards.forEach((card, index) => {
+    // Unmasked and without its hover transition until the last tween on this card settles.
+    card.classList.add("ticket-flying");
+    gsap.delayedCall(1.7 + index * 0.05, () => {
+      card.classList.remove("ticket-flying");
+    });
     const id = Number(card.dataset.eventId);
     const title = card.querySelector<HTMLElement>("h2");
     const from = landing.get(id);
-    const parts = card.querySelectorAll<HTMLElement>(
-      ":scope > article > div:first-child > :first-child, :scope > article > div:first-child > div > p, :scope > article > div:nth-child(2), :scope > div",
-    );
+    const parts = card.querySelectorAll<HTMLElement>("[data-fly-part]");
     if (title === null || from === undefined) {
       gsap.fromTo(
         card,

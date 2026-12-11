@@ -141,15 +141,15 @@ components:
 
 **Creative North Star: "The Festival Bill"**
 
-The feed is a gig poster, and every event is billed by how well it fits the reader. A strong match is a headliner: the largest condensed type on the page and an orange score. A middling match sits lower on the bill in smaller ink type. A Quick match is pencilled in with an outlined numeral. Hierarchy is carried by type size and rules, never by boxes.
+Every event is billed by how well it fits the reader. On the landing that is a gig poster; inside the app it is a wall of printed admission tickets. A strong match is a headliner: a bigger ticket with an orange stub and the largest condensed type on the page. A middling match is a regular ticket with an ink score on a paper stub. A Quick match is pencilled in with an outlined numeral. Hierarchy is carried by ticket size, stub colour and type size.
 
-The material is warm paper and printer's ink. An ink masthead band crowns every app page; signal orange is the one loud colour, owning the landing hero as a full field and, inside the app, marking only what matters most. Bricolage Grotesque at its condensed width does all the billing; Geist does the quiet work of UI and body copy. Density is comfortable at 390px and opens into a sticky rail beside the bill on a projector.
+The material is warm paper and printer's ink. An ink masthead band crowns every app page; signal orange is the one loud colour, owning the landing hero as a full field and, inside the app, marking only what matters most. Bricolage Grotesque at its condensed width does all the billing; Geist does the quiet work of UI and body copy. Density is comfortable at 390px and opens into a three-column ticket wall under a sticky filter bar on a projector.
 
 Motion is printed, not performed: scores settle onto the bill when they arrive, the bill re-sorts itself, and the landing sample bill prints in once. Light theme only.
 
 **Key Characteristics:**
 
-- Bill rows divided by horizontal rules, not cards.
+- Events as admission tickets: score stub, notches, perforation, warm card stock.
 - Score numeral size and colour both encode fit (headliner / support / pencilled).
 - Ink masthead band, paper ground, one signal orange.
 - Condensed 800 display for billing; mixed case throughout, no caps labels.
@@ -161,7 +161,7 @@ Warm, low-chroma neutrals around a single saturated signal orange.
 
 ### Primary
 
-- **Signal Orange** (accent): the landing hero field, headliner score numerals, the "8+ only" chip when on, the active view tab underline, the Going action when pressed, the live scoring dot, focus outlines, caret and selection. Also allowed as decoration on paper (link underlines, list markers), never as body text on paper.
+- **Signal Orange** (accent): the landing hero field, headliner ticket stubs, the "8+ only" and "Closing soon" chips when on, the Going action when pressed, the live scoring dot, focus outlines, caret and selection. Also allowed as decoration on paper (link underlines, list markers), never as body text on paper.
 - **Burnt Orange Ink** (accent-ink): the orange that may be read as text or small icons on paper (unverified warnings, goer icon, link hover); it clears contrast where the signal orange does not.
 - **Orange Wash** (accent-soft): only the 3px focus halo on inputs.
 
@@ -198,31 +198,35 @@ Warm, low-chroma neutrals around a single saturated signal orange.
 
 ### Named Rules
 
-**The Billing Step Rule.** Type size follows the score. Headliner numeral bill-3xl/4xl in orange, title bill-xl/2xl; support numeral bill-xl/2xl in ink, title bill-md/lg; pencilled numeral bill-lg/xl outlined. Never bill two tiers at the same size.
+**The Billing Step Rule.** Ticket size and type size follow the score. A headliner ticket has an ink bill-3xl/4xl numeral on an orange stub and a bill-lg/xl title; a support ticket has an ink bill-2xl numeral on a paper stub and a bill-md title; a pencilled ticket has an outlined bill-xl numeral. Never bill two tiers at the same size.
 **The No Caps Rule.** Mixed case everywhere; no uppercase tracked labels.
 
 ## Layout
 
-Mobile-first single column with 16px gutters (24px from sm). App pages center a 768px column (max-w-3xl); at lg the feed becomes a two-column grid: a 352px sticky left rail (title, live status, add-by-link, view tabs, filters) and the bill, separated by a 64px gap inside a 1152px container. Landing, masthead and footer share the 1152px container. Auth sits in a 448px column; privacy in a 672px reading column.
+Mobile-first single column with 16px gutters (24px from sm, 32px from lg). The lineup uses a 1280px container (its masthead matches): the title, live status and add-by-link share a header row (add-by-link 448px wide on the right from lg), then the filter bar (sticky at the top from sm, with a paper fill and a 1px ink/10 baseline; it scrolls away on phones so the wall gets the screen), then the ticket wall. From xl the wall sits on one shared 6-column grid so every row shares gutters: a lone headliner spans 6, two span 3 each, three span 2; regular tickets span 2. Below xl: headliners one per row (two from lg), tickets one column on phones and two from sm. Gaps are 20px. Focused elements scroll clear of the sticky bar (`scroll-padding-top: 10rem` from sm). Other pages center a 768px column; landing and footer share the 1152px container. Auth sits in a 448px column; privacy in a 672px reading column.
 
-Rhythm is vertical: bill rows carry 24px top and bottom padding with 16px between their parts; on sm+ an event's body and actions indent under the title (the numeral column is 64px, 96px on sm). Filter chips scroll in one masked row on phones and wrap from sm. Fixed elements respect safe-area insets; the feed reserves bottom padding for the toast.
+Tickets carry 20px vertical padding with 8px between their parts; the stub is 84px wide (124px for a headliner from sm). Quick filters and type chips each scroll in a masked row on phones and wrap from sm. Fixed elements respect safe-area insets; the feed reserves bottom padding for the toast.
 
 ## Elevation & Depth
 
-Flat. Depth comes from tonal bands (ink masthead, orange field, ink closing band) and from rules, not shadows. One soft shadow exists for things that float above the page: the undo toast and the landing sample bill panel.
+Mostly flat. Depth comes from tonal bands (ink masthead, orange field, ink closing band). Tickets are the one resting surface with a shadow, because they are physical objects on the wall; things that float above the page take the float shadow.
 
 ### Shadow Vocabulary
 
 - **Float** (`box-shadow: 0 12px 32px -8px rgb(21 19 15 / 0.45)`): the toast and the landing sample bill only.
 - **Focus Halo** (`box-shadow: 0 0 0 3px #fde7de`): focused inputs, with the border turning ink.
+- **Ticket** (`filter: drop-shadow(0 1px 1px ink/7%) drop-shadow(0 8px 14px ink/9%)`): resting tickets. A drop-shadow, not a box-shadow, so it follows the notches.
+- **Ticket lifted** (`drop-shadow(0 2px 2px ink/7%) drop-shadow(0 18px 26px ink/16%)`): a hovered ticket.
+- **Raised Segment** (`shadow-control`): the active view tab inside its tray.
+- **Panel** (`0 -12px 40px -12px ink/35%` for the sheet, `-16px 0 48px -16px` for the drawer): the details panel over a 38% ink backdrop.
 
 ### Named Rules
 
-**The Rule-Not-Box Rule.** A list of events is separated by horizontal rules: 3px ink above a headliner, 1px ink at 30% above everything else. Bill rows never get a fill, radius or shadow.
+**The Ticket Rule.** An event is a ticket, never a generic card: it always has the score stub, the two notches cut at the perforation and the punched-dot perforation. Nothing nests inside a ticket except its own text and footer actions; details live in the panel, not in an expanding ticket.
 
 ## Shapes
 
-Three corner values. Controls (buttons, inputs, action buttons, toast, skeleton blocks) take gently rounded 12px corners. Chips, the "Added by you" tag, the Who's Going toggle and status dots are fully round. The one card-radius surface (16px) is the landing's ink sample-bill panel. Bill rows and section openers are square, defined by rules: 3px ink for headliners and view-tab underlines, 2px ink to open a landing step, empty state or error, 1px for everything else.
+Three corner values. Controls (buttons, inputs, action buttons, toast, skeleton blocks) take gently rounded 12px corners. Chips, the "Added by you" tag, the Who's Going toggle and status dots are fully round. Card radius (16px) belongs to tickets, the details panel's leading corners and the landing's ink sample-bill panel. Empty, no-match and error states sit in a dashed 2px line outline with the card radius: a ticket not yet printed. Landing section openers stay square, defined by rules.
 
 ## Components
 
@@ -237,12 +241,16 @@ Tactile and decisive: 48px tall, 12px corners, semibold, press to 0.97 on the CS
 
 ### Chips
 
-- **Style:** pill, fresh-sheet fill, 1px ink/25 border, ink text; hover border goes full ink. 44px tall in forms, 40px in the feed filter row.
-- **State:** pressed fills ink with paper text. The one "hot" filter (8+ only) fills orange with ink text. State rides on aria-pressed.
+- **Style:** pill, fresh-sheet fill, 1px ink/20 border, ink text; hover border goes full ink. 44px tall in forms, 40px in the filter bar. Type chips are a quieter second tier: ink/5 fill, no border.
+- **State:** pressed fills ink with paper text. The "hot" filters (8+ only, Closing soon) fill orange with ink text. State rides on aria-pressed.
 
-### Bill Row (signature)
+### Ticket (signature)
 
-The event card, billed in three tiers. A score-numeral column on the left (scores settle in with scale 1.25 to 1 plus a 4px blur over 380ms, keyed so a new score replays it), then type and place, the billing-type title, dates and organiser. Below: the "why it fits" line (Body Large for headliners), access and facts, the Who's Going pill, unverified warnings in burnt orange. A four-up action row (Save, Going, Calendar, Dismiss/Restore) of icon-over-label buttons on phones, inline on sm+; pressed Save fills ink, pressed Going fills orange. When scores land, rows reorder with a 450ms FLIP slide.
+The event, billed in three tiers. The stub holds the score numeral and "of 10" at the top (scores settle in with scale 1.25 to 1 plus a 4px blur over 380ms, keyed so a new score replays it) and, at the bottom, the people-going count and the printed start date (day in billing type over the short month, above a hairline), as on a real ticket stub. The body: type and place, status tags (Added by you, Not eligible, Closes in N days), the condensed title (three lines at most), dates and organiser, the "why it fits" line (two lines, three and Body Large on a headliner), and a footer above a 1px ink/10 rule with the deadline or access on the left (it wraps, never truncates) and 44px buttons for Save, Going (labelled on headliners) and, after a hairline divider, Dismiss (Restore and Remove in Dismissed). Going's icon is a small ticket; Dismiss is an eye struck through; × only ever means Close. The title is the button that opens the details; its hit area stretches over the whole ticket, and the footer buttons sit above it. Hover (fine pointers only) lifts 3px and zooms 1.5% over 200ms with the lifted shadow; keyboard focus on the title does the same and shows the focus ring. When scores land, tickets FLIP to their new place in both axes over 450ms.
+
+### Details panel
+
+A native modal dialog: a 480px drawer from the right from md, a bottom sheet (88% of the viewport, 16px top corners) on phones. It slides in from its edge over 400ms on the drawer curve `cubic-bezier(0.32, 0.72, 0, 1)`; reduced motion fades. Header: the score numeral, type and place, title, dates, a 44px close button. Body: "Why it fits you" with the reason in Body Large and the score breakdown as pip rows (one pip per point, ink for scored, line for missing) plus the cap note; About; the facts list (access, prizes, travel support, selectivity, cost); Who's Going; unverified warnings; then a quiet "Dismiss, not for me". Footer: "Open event page" (primary, full width) over a four-up row of Save, Going, Calendar and Ask AI, icon over label on phones. Escape, the close button, the backdrop and Back all close it; focus returns to the ticket's title.
 
 ### Inputs / Fields
 
@@ -253,7 +261,7 @@ The event card, billed in three tiers. A score-numeral column on the left (score
 ### Navigation
 
 - **Masthead:** a 64px ink band with the paper wordmark and 44px link targets that hover to soft ink.
-- **View tabs:** a four-up row on a 1px ink/25 baseline; the active tab gets a 3px orange underline and ink text, inactive tabs are muted.
+- **View tabs:** a four-up segmented control in an ink/5 tray; the active tab is a raised fresh-sheet segment with ink text, inactive tabs are muted.
 - **Wordmark:** "lineup." in bill-md, the full stop in signal orange (paper on the orange field).
 
 ### Toast
@@ -266,15 +274,15 @@ Ink, 12px corners, float shadow, slides up from the bottom over 320ms with an or
 
 - **Do** take every colour, size, radius and easing from the `@theme` tokens in `src/index.css`.
 - **Do** bill by score: size and colour step down together from headliner to support to pencilled.
-- **Do** separate lists with rules (3px ink for the top of the bill, 1px ink/30 otherwise).
+- **Do** bill each event as a ticket with its stub, notches and perforation; landing lists keep their ink rules.
 - **Do** use the strong ease-out `cubic-bezier(0.23, 1, 0.32, 1)` for UI transitions and keep them at 150ms for state changes.
 - **Do** keep reduced motion to fades only: no translate, scale, blur, FLIP or press shrink.
 - **Do** give every tappable target at least 44px.
 
 ### Don't:
 
-- **Don't** box events in rounded, shadowed cards.
-- **Don't** fill anything orange in the app beyond headliner scores, the hot filter, the active tab, the Going state, live status and focus.
+- **Don't** turn tickets into generic rounded cards: no ticket without its stub, no nested boxes inside one, no expanding ticket (details go in the panel).
+- **Don't** fill anything orange in the app beyond headliner stubs, the hot filters, the Going state, live status and focus.
 - **Don't** set signal orange as small text on paper; use accent-ink.
 - **Don't** use uppercase tracked labels or eyebrow text above headings.
 - **Don't** animate anything on page load except the landing sample bill.

@@ -28,13 +28,17 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   await expect(page.getByRole("button", { name: "Nearby", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Travel", exact: true })).toHaveCount(0);
 
-  // Expanding "Why this score?" shows the 4 rubric sub-scores.
-  await cards(page).first().getByRole("button", { name: "Why this score?" }).click();
-  const breakdown = cards(page).first().getByTestId("score-breakdown");
+  // The ticket's details panel shows the 4 rubric sub-scores.
+  await cards(page)
+    .first()
+    .getByRole("button", { name: "Athens Autonomous Robotics Competition" })
+    .click();
+  const breakdown = page.getByTestId("event-details").getByTestId("score-breakdown");
   await expect(breakdown).toContainText("Topic fit");
   await expect(breakdown).toContainText("3/3");
   await expect(breakdown).toContainText("Payoff");
   await expect(breakdown).toContainText("2/3");
+  await page.keyboard.press("Escape");
 
   // Lower-scored events (under 6) are tucked away and expand on demand.
   await page.getByRole("button", { name: "Show 1 lower-scored event (under 6)" }).click();
@@ -49,10 +53,15 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   await expect(
     cards(page).filter({ hasText: "Global Online AI Hackathon" }).getByTestId("reason"),
   ).toContainText("48-hour AI build sprint");
+  // The ticket carries the deadline; the details panel holds access and results dates.
   const robotics = cards(page).filter({ hasText: "Athens Autonomous Robotics Competition" });
-  await expect(robotics).toContainText("Application required");
-  await expect(robotics).toContainText("apply by 31 Jan 2027");
-  await expect(robotics).toContainText("results 7 Feb 2027");
+  await expect(robotics).toContainText("Apply by 31 Jan 2027");
+  await robotics.getByRole("button", { name: "Athens Autonomous Robotics Competition" }).click();
+  const details = page.getByTestId("event-details");
+  await expect(details).toContainText("Application required");
+  await expect(details).toContainText("apply by 31 Jan 2027");
+  await expect(details).toContainText("results 7 Feb 2027");
+  await page.keyboard.press("Escape");
 
   // One scoring call for this user, and none from PUT /me. (Other tests share the replay server.)
   const userId = await page.evaluate(() => {

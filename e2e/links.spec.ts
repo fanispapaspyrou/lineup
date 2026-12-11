@@ -5,15 +5,21 @@ import { onboardAlex } from "./helpers.js";
 
 const cards = (page: Page) => page.getByTestId("event-card");
 const card = (page: Page, title: string) => cards(page).filter({ hasText: title });
+/** Opens a ticket's details panel by its title, as a tap on the ticket does. */
+async function openDetails(page: Page, title: string) {
+  await card(page, title).getByRole("button", { name: title }).click();
+  const panel = page.getByTestId("event-details");
+  await expect(panel).toBeVisible();
+  return panel;
+}
 const SUMMIT_URL = "https://example.test/events/robotics-summit";
 const SUMMIT = "Robotics Summit Athens 2027";
 const ROBOTICS = "Athens Autonomous Robotics Competition";
 
 async function goingCount(page: Page, title: string): Promise<number> {
-  const chip = card(page, title).getByTestId("whos-going");
-  if ((await chip.count()) === 0) return 0;
-  const text = (await chip.getByRole("button").textContent()) ?? "";
-  return Number(/(\d+) going/.exec(text)?.[1] ?? "0");
+  const stub = card(page, title).getByTestId("going-count");
+  if ((await stub.count()) === 0) return 0;
+  return Number(/(\d+)/.exec((await stub.textContent()) ?? "")?.[1] ?? "0");
 }
 
 test("adds an event by link, then answers a repeat from the cache", async ({ page, request }) => {
@@ -62,14 +68,13 @@ test("Going shows in Who's Going for another signed-in user", async ({ browser, 
   // Other tests share the replay server, so count relative to what is there now.
   const before = await goingCount(page, ROBOTICS);
   await card(page, ROBOTICS).getByRole("button", { name: "Going", exact: true }).click();
-  await expect(card(page, ROBOTICS).getByTestId("whos-going")).toContainText(
-    `${String(before + 1)} going`,
-  );
+  await expect(card(page, ROBOTICS).getByTestId("going-count")).toContainText(String(before + 1));
 
   const samContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const sam = await samContext.newPage();
   await onboardAlex(sam, `sam+going${String(Date.now())}@example.test`, "Sam");
-  const chip = card(sam, ROBOTICS).getByTestId("whos-going");
+  const panel = await openDetails(sam, ROBOTICS);
+  const chip = panel.getByTestId("whos-going");
   await expect(chip).toContainText(/\d+ going/);
   await chip.getByRole("button").click();
   await expect(chip.getByRole("link", { name: "Alex" }).first()).toHaveAttribute(
