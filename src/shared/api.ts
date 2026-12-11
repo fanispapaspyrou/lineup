@@ -93,14 +93,19 @@ export interface FeedEvent {
   goingCount: number;
 }
 
+/** POST /score scores this many top unscored or stale candidates; the nightly run scores the rest. */
+export const TOP_CANDIDATES = 50;
+
 export interface FeedResponse {
   events: FeedEvent[];
   /** Fire POST /api/score in the background, then refetch. */
   scoringPending: boolean;
   /** Why scores are what they are: ready (LLM), pending (scoring now), capped (daily limit), or fallback (LLM busy/budget). */
   scoringState: ScoringState;
-  /** Ready candidates for this view still waiting for an AI score (e.g. beyond the initial 50). */
+  /** Ready candidates for this view still waiting for an AI score (e.g. beyond the initial TOP_CANDIDATES). */
   unscoredCount: number;
+  /** Of those, the ones the nightly run will score (it reaches each user's top 100 candidates). */
+  tonightCount: number;
   /** While the first scoring runs: up to 18 candidates being checked, best guess first. */
   preview: PosterTitle[];
 }

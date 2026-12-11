@@ -306,6 +306,7 @@ export async function getFeed(request: Request, services: Services): Promise<Res
     scoringPending: feed.scoringPending,
     scoringState: feed.scoringState,
     unscoredCount: feed.unscoredCount,
+    tonightCount: feed.tonightCount,
     preview: feed.preview,
   };
   return json(body);

@@ -1,3 +1,4 @@
+import { TOP_CANDIDATES } from "../../src/shared/api.js";
 import type { Profile } from "../../src/shared/profile.js";
 import { monthStart } from "../pipeline/enrich.js";
 import {
@@ -29,7 +30,7 @@ import {
 /** Medium batches: fast, cheap (< $0.02 per 100 events) and small enough for focused rubric scoring. */
 export const BATCH_SIZE = 20;
 /** POST /score scores the top 50 unscored or stale candidates in 3 batches (20, 20, 10). */
-export const TOP_CANDIDATES = 50;
+export { TOP_CANDIDATES };
 /** 500 interactive event scores/day per user (25 calls × 20); cron runs are counted separately. */
 export const DAILY_SCORE_CALLS = 25;
 /** Medium effort gives consistent rubric scores in half the latency and cost of high effort. */

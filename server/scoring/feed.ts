@@ -8,6 +8,7 @@ import { eventHash } from "./prompt.js";
 import {
   byHeuristic,
   candidatesFor,
+  CRON_CANDIDATES,
   toCandidate,
   TOP_CANDIDATES,
   type Candidate,
@@ -50,6 +51,8 @@ export interface Feed {
   scoringState: ScoringState;
   /** Matching candidates in this view still waiting for an AI score (never shown as fake scores). */
   unscoredCount: number;
+  /** Of those, the ones the nightly run will score: it reaches only the top CRON_CANDIDATES. */
+  tonightCount: number;
   /** While the first scoring runs: the candidates being checked, best guess first (the poster). */
   preview: PosterTitle[];
 }
@@ -147,6 +150,8 @@ export function buildFeed(
       (query.closingSoon !== true || isClosingSoon(candidate.event, now)),
   );
   let unscoredCount = 0;
+  let tonightCount = 0;
+  const cronReach = new Set(candidates.slice(0, CRON_CANDIDATES).map(({ event }) => event.id));
   const items: FeedItem[] = [];
   const preview: PosterTitle[] = [];
   for (const candidate of matching) {
@@ -154,6 +159,7 @@ export function buildFeed(
     const isLink = addedByMe.has(candidate.event.id);
     if (score === undefined) {
       unscoredCount++;
+      if (cronReach.has(candidate.event.id)) tonightCount++;
       if (query.view === "all" && scoringPending && preview.length < PREVIEW_TITLES)
         preview.push({ id: candidate.event.id, title: candidate.event.title });
       // In "For you", never display fake heuristic numbers: wait for real AI scores (keep newly
@@ -191,5 +197,5 @@ export function buildFeed(
     if (a.source !== b.source) return a.source === "llm" ? -1 : 1;
     return b.score - a.score;
   });
-  return { items, scoringPending, scoringState, unscoredCount, preview };
+  return { items, scoringPending, scoringState, unscoredCount, tonightCount, preview };
 }

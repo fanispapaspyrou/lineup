@@ -200,3 +200,35 @@ test("dismissing by keyboard moves focus to the neighbouring card", async ({ pag
   await expect(card(page, MEETUP)).toHaveCount(0);
   await expect(card(page, "Global Online AI Hackathon").getByRole("link").first()).toBeFocused();
 });
+
+test("after a profile change, says how many more are checked tonight until the nightly run", async ({
+  page,
+}) => {
+  await scoredFeed(page, "overnight");
+  // Replay seeds fewer events than the top 50 scored at once, so the feed is told some remain.
+  let unscored = 12;
+  await page.route("**/api/feed*", async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({
+      response,
+      json: { ...json, unscoredCount: unscored, tonightCount: unscored },
+    });
+  });
+  await page.reload();
+  await expect(cards(page)).toHaveCount(3);
+  await expect(page.getByTestId("overnight-note")).toHaveText(
+    "Your top 50 are scored; 12 more are checked tonight, so a few may appear tomorrow.",
+  );
+  // The status line no longer carries the old "· N more checked overnight" suffix.
+  await expect(
+    page.getByText("3 strong matches (6+) · 1 under 6 tucked away", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("overnight-note.png") });
+
+  // The nightly run scored them: the note is gone.
+  unscored = 0;
+  await page.reload();
+  await expect(cards(page)).toHaveCount(3);
+  await expect(page.getByTestId("overnight-note")).toHaveCount(0);
+});

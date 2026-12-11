@@ -41,10 +41,12 @@ import {
 } from "./prompt.js";
 import {
   candidatesFor,
+  CRON_CANDIDATES,
   DAILY_SCORE_CALLS,
   scoreAllUsers,
   scoreUser,
   tasteFrom,
+  TOP_CANDIDATES,
 } from "./score-user.js";
 
 const now = new Date("2026-12-05T10:00:00.000Z");
@@ -1053,10 +1055,31 @@ describe("buildFeed", () => {
   ];
   const query: FeedQuery = { view: "all", min: 0, type: null, format: null };
 
+  it("counts as checked tonight only the unscored events the nightly run reaches", () => {
+    const many = Array.from({ length: CRON_CANDIDATES + 30 }, (_, index) =>
+      event({ id: index + 1, title: `AI night ${String(index + 1)}`, tags: ["ai"] }),
+    );
+    // The top 50 in pre-rank order were scored at the profile change.
+    const top = candidatesFor(profile, many, new Map(), now).slice(0, TOP_CANDIDATES);
+    const scored = top.map(({ event: item }) => ({
+      eventId: item.id,
+      score: 7,
+      reason: "r",
+      model: "haiku" as const,
+      profileHash: profile.profileHash,
+      scoredAt: now.toISOString(),
+    }));
+    const feed = buildFeed(profile, many, new Map(), scored, now, query);
+    expect(feed.scoringState).toBe("ready");
+    expect(feed.unscoredCount).toBe(CRON_CANDIDATES + 30 - TOP_CANDIDATES);
+    expect(feed.tonightCount).toBe(CRON_CANDIDATES - TOP_CANDIDATES);
+  });
+
   it("hides unscored events in For you, shows LLM-scored ones best-first, and excludes ineligible scout events", () => {
     const quick = buildFeed(profile, events, new Map(), [], now, query);
     expect(quick.items).toEqual([]);
     expect(quick.unscoredCount).toBe(3);
+    expect(quick.tonightCount).toBe(3);
     expect(quick.scoringPending).toBe(true);
     expect(quick.scoringState).toBe("pending");
     // The poster bills the candidates being checked, best guess first.
@@ -1083,6 +1106,7 @@ describe("buildFeed", () => {
     expect(feed.items.map((item) => item.event.id)).toEqual([3, 2]);
     expect(feed.scoringPending).toBe(false);
     expect(feed.unscoredCount).toBe(0);
+    expect(feed.tonightCount).toBe(0);
     expect(feed.preview).toEqual([]);
     // A recent Quick match waits; an old one is retried quietly.
     const quickRow = (scoredAt: string) =>

@@ -24,16 +24,17 @@ import {
 import { downloadDeadlineIcs, downloadIcs } from "../lib/ics.ts";
 import { useFlip } from "../lib/use-flip.ts";
 import { useSession } from "../lib/session-context.ts";
-import type {
-  ClearDismissedResponse,
-  EventStatusResponse,
-  FeedEvent,
-  FeedResponse,
-  MeResponse,
-  PosterTitle,
-  ScoreResponse,
-  ScoringState,
-  UserEventStatus,
+import {
+  TOP_CANDIDATES,
+  type ClearDismissedResponse,
+  type EventStatusResponse,
+  type FeedEvent,
+  type FeedResponse,
+  type MeResponse,
+  type PosterTitle,
+  type ScoreResponse,
+  type ScoringState,
+  type UserEventStatus,
 } from "../shared/api.ts";
 
 /** The scoring poster's place line: "Athens · Online". */
@@ -68,6 +69,7 @@ type Load =
       refreshing: boolean;
       scoringState: ScoringState;
       unscoredCount: number;
+      tonightCount: number;
     };
 
 interface Toast {
@@ -262,6 +264,7 @@ export function AppHome() {
         refreshing: false,
         scoringState: feed.scoringState,
         unscoredCount: feed.unscoredCount,
+        tonightCount: feed.tonightCount,
       });
       return feed;
     } catch (error) {
@@ -567,10 +570,13 @@ export function AppHome() {
     (scoring || (load.scoringState === "pending" && !scoreAttempted));
   const extraUnscored =
     load.state === "ready" && !scoring && query.view === "all" && load.scoringState === "ready"
-      ? load.unscoredCount
+      ? load.tonightCount
       : 0;
-  const overnightSuffix =
-    extraUnscored > 0 ? ` · ${String(extraUnscored)} more checked overnight` : "";
+  // After a profile change only the top candidates are scored at once; the nightly run scores the rest.
+  const overnightNote =
+    extraUnscored > 0
+      ? `Your top ${String(TOP_CANDIDATES)} are scored; ${String(extraUnscored)} more ${extraUnscored === 1 ? "is" : "are"} checked tonight, so a few may appear tomorrow.`
+      : null;
   const home = profile?.cityId == null ? undefined : homeById(profile.cityId);
   // Only people looking for nearby events need to know local coverage is thin.
   const betaHome =
@@ -583,10 +589,10 @@ export function AppHome() {
       : load.state === "ready"
         ? query.view === "all"
           ? onlyLowerAvailable
-            ? `${String(lowerScored.length)} ${lowerScored.length === 1 ? "event" : "events"} below 6, best first${overnightSuffix}`
+            ? `${String(lowerScored.length)} ${lowerScored.length === 1 ? "event" : "events"} below 6, best first`
             : lowerScored.length > 0
-              ? `${String(featured.length)} strong ${featured.length === 1 ? "match" : "matches"} (6+) · ${String(lowerScored.length)} under 6 tucked away${overnightSuffix}`
-              : `${String(count)} ${count === 1 ? "event" : "events"}, best match first${overnightSuffix}`
+              ? `${String(featured.length)} strong ${featured.length === 1 ? "match" : "matches"} (6+) · ${String(lowerScored.length)} under 6 tucked away`
+              : `${String(count)} ${count === 1 ? "event" : "events"}, best match first`
           : `${String(count)} ${viewLabel.toLowerCase()}`
         : "";
   const scoringBanner =
@@ -648,6 +654,11 @@ export function AppHome() {
               )}
               {statusLine}
             </p>
+            {overnightNote !== null && (
+              <p className="text-sm text-muted" data-testid="overnight-note">
+                {overnightNote}
+              </p>
+            )}
             {betaHome !== undefined && (
               <p className="text-sm text-muted">
                 {betaHome.countrywide === true ? "Outside Athens" : betaHome.name} is in beta: few
