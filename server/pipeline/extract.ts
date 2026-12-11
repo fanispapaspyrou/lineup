@@ -5,12 +5,14 @@ import { isoDate, localDate, zonedToUtc } from "./dates.js";
 import { parseEligibility } from "./eligibility.js";
 import { canonicalUrl, foldText, matchCity } from "./normalize.js";
 import type { Page } from "./page.js";
+import { pageStamp, resolveYearless, singleYear } from "./yearless.js";
 import {
   PARTICIPATIONS,
   SKILL_LEVELS,
   type AccessType,
   type EventStatus,
   type ExtractionUpdate,
+  type IsoDate,
   type StoredEvent,
 } from "./types.js";
 
@@ -438,16 +440,10 @@ function namesYear(text: string, year: number): boolean {
 /** A year in the quote itself: "2027", or the short year of a numeric date ("20/02/27"). */
 const QUOTED_YEAR = /(?<!\d)20\d{2}(?!\d)|\b\d{1,2}[./-]\d{1,2}[./-]\d{2}\b/;
 
-/**
- * A date quoted without a year ("March 3–5") is only trusted when the page (its text, URL or
- * listing title) shows that year or a neighbouring one: a December deadline for a January event,
- * or "Dec 28 – Jan 3", sits next to the other year. An un-updated page of an edition years ago
- * shows neither, so the model can't roll it forward unnoticed.
- */
-export function yearIsShown(evidence: string, date: string, context: string): boolean {
-  if (QUOTED_YEAR.test(evidence)) return true;
-  const year = Number(date.slice(0, 4));
-  return [year, year - 1, year + 1].some((near) => namesYear(context, near));
+/** A date another one is read against (resolveYearless); `unused` when its own year is a guess. */
+interface Related {
+  date: IsoDate;
+  unused: boolean;
 }
 
 /** A team size from one ("1-4", "one to four"): folded quotes read "1-4" as "1 4". */
@@ -810,7 +806,9 @@ export interface Validated {
   isTechConfirmed: boolean;
   /**
    * End (UTC) of event dates the model stated but that weren't used because the page never shows
-   * their year. They can't be shown, but if even they are past, the event is over (decideStatus).
+   * their year, read in the year today's window gives them (resolveYearless: this year, or next
+   * year for a January/February date close ahead). They can't be shown, but once past, the event is
+   * over (decideStatus), and they are when an undated event closes (undatedClosesAt).
    */
   unusedEndsAt: string | null;
 }
@@ -863,13 +861,21 @@ function withoutBlankQuotes(extraction: Extraction): Extraction {
   return out as Extraction;
 }
 
-export function validateExtraction(raw: Extraction, event: StoredEvent, page: Page): Validated {
+export function validateExtraction(
+  raw: Extraction,
+  event: StoredEvent,
+  page: Page,
+  now: Date,
+): Validated {
   const extraction = withoutBlankQuotes(raw);
   const foldedPage = foldText(page.text);
   const unverified = new Set(event.unverifiedFields);
   const weak: string[] = [];
-  // Where a year may show for a date quoted without one: the page, its URL and the listing title.
+  // Where the year of a date quoted without one comes from (resolveYearless): when the page was
+  // published or updated, a year the title or URL names, a year the page, URL or title names.
   const yearContext = `${page.text}\n${page.url}\n${event.title}`;
+  const stamp = pageStamp(page.text, now, page.stamps);
+  const eventYear = singleYear(`${event.title} ${page.url}`);
   const pageNumbers = new Set([
     ...numbersIn(page.text),
     ...thousandsIn(page.text),
@@ -915,30 +921,35 @@ export function validateExtraction(raw: Extraction, event: StoredEvent, page: Pa
   const short = (value: string | null): string | null =>
     value === null ? null : value.slice(0, MAX_FIELD_CHARS);
 
-  /** Dates the page never shows the year of: not used, but closes the event if even they are past. */
+  /**
+   * Dates whose year only today's window gives (the page shows none): not used, but they close the
+   * event once past.
+   */
   const unusedDates: LocalTime[] = [];
 
   /**
    * Dates: a value whose quote states another date or year (or with low confidence, or no quote)
-   * is dropped, and is weak if critical. A quote without a year on a page that never shows the year
-   * (last year's page rolled forward) isn't used either; it isn't weak, since a re-check can't find
-   * a year the page doesn't have. Otherwise the date is used, verified only when its quote is on the
-   * page and states it.
+   * is dropped, and is weak if critical. A quote without a year takes the year the page gives it
+   * (resolveYearless; `related` for a deadline or an end date). When only today's window gives one
+   * (the page shows no year: maybe last year's page), it isn't used, and isn't weak either, since a
+   * re-check can't find a year the page doesn't have. Otherwise the date is used, verified only
+   * when its quote is on the page and states it.
    */
   const checkDate = (
     name: string,
     f: Field,
     critical: boolean,
+    related: { before?: Related | undefined; after?: Related | undefined } = {},
   ): { local: LocalTime; verified: boolean } | null => {
     const raw = f.value?.trim() ?? "";
     if (raw === "") return null;
-    const local = parseLocal(raw);
+    const parsed = parseLocal(raw);
     const evidence = f.evidence;
     if (
-      local === null ||
+      parsed === null ||
       f.confidence === "low" ||
       evidence === null ||
-      dateQuoteVerdict(evidence, local.date) === "contradicts"
+      dateQuoteVerdict(evidence, parsed.date) === "contradicts"
     ) {
       unverified.add(name);
       if (critical) weak.push(name);
@@ -947,10 +958,39 @@ export function validateExtraction(raw: Extraction, event: StoredEvent, page: Pa
     // A year inside the quote counts only if the quote is really on the page: the model mustn't
     // supply the year itself ("March 3–5, 2027" for a page that reads "March 3–5").
     const onPage = evidenceOnPage(evidence, foldedPage);
-    if (!yearIsShown(onPage ? evidence : "", local.date, yearContext)) {
-      unverified.add(name);
-      unusedDates.push(local);
-      return null;
+    let local = parsed;
+    if (!QUOTED_YEAR.test(onPage ? evidence : "")) {
+      const resolved = resolveYearless(
+        parsed.date,
+        {
+          quote: onPage ? evidence : "",
+          stamp,
+          eventYear,
+          before: related.before?.date ?? null,
+          after: related.after?.date ?? null,
+          pageNames: (year) => namesYear(yearContext, year),
+        },
+        now,
+      );
+      local = { date: resolved.date, time: parsed.time };
+      const relatedTo =
+        resolved.basis === "before"
+          ? related.before
+          : resolved.basis === "after"
+            ? related.after
+            : undefined;
+      // Only today's window gives the year, or the date it was read against had only that: an end
+      // whose start isn't used is never used either, whatever gives its own year, so it still
+      // keeps a running event open (unusedEndsAt).
+      if (
+        resolved.basis === "window" ||
+        relatedTo?.unused === true ||
+        related.after?.unused === true
+      ) {
+        unverified.add(name);
+        unusedDates.push(local);
+        return null;
+      }
     }
     const verified = onPage && dateQuoteVerdict(evidence, local.date) === "match";
     return { local, verified };
@@ -1002,10 +1042,17 @@ export function validateExtraction(raw: Extraction, event: StoredEvent, page: Pa
 
   const yearless = unusedDates.length;
   const startCheck = checkDate("dates", extraction.start, true);
+  const unusedStart = unusedDates.length > yearless ? unusedDates.at(-1) : undefined;
+  const startRelated: Related | undefined =
+    startCheck !== null
+      ? { date: startCheck.local.date, unused: false }
+      : unusedStart !== undefined
+        ? { date: unusedStart.date, unused: true }
+        : undefined;
   // A year-less start still has its end read, so a running multi-day event isn't closed early.
   const endCheck =
-    startCheck !== null || unusedDates.length > yearless
-      ? checkDate("dates", extraction.end, true)
+    startRelated !== undefined
+      ? checkDate("dates", extraction.end, true, { after: startRelated })
       : null;
   // An unconfirmed page date doesn't replace a date the source itself listed.
   const start =
@@ -1098,7 +1145,18 @@ export function validateExtraction(raw: Extraction, event: StoredEvent, page: Pa
   // A date-only deadline means the end of that day (stored at :59 seconds, shown as a date only).
   const isApplication = accessType === "application";
   // Deadlines restrict (a passed one closes the event), so an unconfirmed one is used, flagged.
-  const deadlineCheck = checkDate("deadline", extraction.apply_deadline, isApplication);
+  // A deadline quoted without a year is on or before the event's last day: applications close
+  // before it starts (MLH), submissions by its end (Devpost).
+  const lastUnused = unusedDates.length > yearless ? unusedDates.at(-1) : undefined;
+  const lastDay = endsAt ?? startsAt;
+  const deadlineCheck = checkDate("deadline", extraction.apply_deadline, isApplication, {
+    before:
+      lastDay !== null
+        ? { date: localDate(lastDay, deadlineZone), unused: false }
+        : lastUnused !== undefined
+          ? { date: lastUnused.date, unused: true }
+          : undefined,
+  });
   const applyDeadline =
     deadlineCheck === null
       ? null
@@ -1409,42 +1467,15 @@ function checkEnum<T extends string>(
   return !worded && statesOther ? { state: "unverified" } : { state: "unconfirmed", value };
 }
 
+/** The closing time to store for an undated event with year-less page dates; null otherwise. */
+export function undatedClosesAt(validated: Validated): string | null {
+  return validated.update.endsAt === null ? validated.unusedEndsAt : null;
+}
+
 /**
  * Where a validated event goes next (SPEC "Ingestion" step 4). `unusedEndsAt` (see Validated)
  * closes an undated event whose own, year-less dates are past.
  */
-/**
- * When an undated event closes, from page dates whose year the page never shows (`unusedEndsAt`,
- * in the year the model gave): once both readings are past, the model's year and the year nearest
- * today. So "21–22 November" is over on 10 December, while "March 3" on a page last updated in 2024
- * stays visible (flagged) until the coming March 3 rather than hiding a possible new edition.
- */
-export function yearlessClosesAt(unusedEndsAt: string, now: Date): string {
-  const given = new Date(unusedEndsAt);
-  if (given >= now) return given.toISOString();
-  const nearest = [-1, 0, 1]
-    .map((shift) => {
-      const year = now.getUTCFullYear() + shift;
-      // 29 February in a year without one is the 28th, not 1 March.
-      const lastDay = new Date(Date.UTC(year, given.getUTCMonth() + 1, 0)).getUTCDate();
-      const date = new Date(given);
-      date.setUTCFullYear(year, given.getUTCMonth(), Math.min(given.getUTCDate(), lastDay));
-      return date;
-    })
-    .reduce((best, date) =>
-      Math.abs(date.getTime() - now.getTime()) < Math.abs(best.getTime() - now.getTime())
-        ? date
-        : best,
-    );
-  return nearest.toISOString();
-}
-
-/** The closing time to store for an undated event with year-less page dates; null otherwise. */
-export function undatedClosesAt(validated: Validated, now: Date): string | null {
-  return validated.update.endsAt === null && validated.unusedEndsAt !== null
-    ? yearlessClosesAt(validated.unusedEndsAt, now)
-    : null;
-}
 
 export function decideStatus(
   update: Pick<ExtractionUpdate, "endsAt" | "applyDeadline">,
@@ -1455,13 +1486,7 @@ export function decideStatus(
   const nowIso = now.toISOString();
   if (!isTech) return "rejected";
   if (update.endsAt !== null && update.endsAt < nowIso) return "closed";
-  if (
-    update.endsAt === null &&
-    unusedEndsAt !== null &&
-    yearlessClosesAt(unusedEndsAt, now) < nowIso
-  ) {
-    return "closed";
-  }
+  if (update.endsAt === null && unusedEndsAt !== null && unusedEndsAt < nowIso) return "closed";
   // Registration or application closed, whatever the access type.
   if (update.applyDeadline !== null && update.applyDeadline < nowIso) return "closed";
   return "ready";

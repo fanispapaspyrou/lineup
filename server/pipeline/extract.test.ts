@@ -8,25 +8,27 @@ import {
   hybridNeedsPresence,
   linkIsTrusted,
   numbersSupported,
-  yearIsShown,
   parseExtraction,
   parseLocal,
   prizeCash,
-  validateExtraction,
+  validateExtraction as validateAt,
   worthEscalating,
   type Extraction,
   checkedSummary,
   dateQuoteVerdict,
   undatedClosesAt,
-  yearlessClosesAt,
   MAX_SUMMARY_CHARS,
 } from "./extract.js";
 import { costUsd, HAIKU, SONNET, worstCaseCostUsd } from "./llm.js";
 import { normalizeItem } from "./normalize.js";
-import { decodeEntities, listingPage, MAX_PAGE_CHARS, readPage } from "./page.js";
+import { decodeEntities, listingPage, MAX_PAGE_CHARS, readPage, type Page } from "./page.js";
 import { NO_DETAILS, type SourceItem, type StoredEvent } from "./types.js";
 
 const now = new Date("2026-12-01T09:00:00Z");
+
+/** Checks an extraction as of `at`: the suite's `now` (1 December 2026) unless a test says. */
+const validateExtraction = (raw: Extraction, ev: StoredEvent, page: Page, at: Date = now) =>
+  validateAt(raw, ev, page, at);
 
 const item: SourceItem = {
   source: "devpost",
@@ -875,24 +877,71 @@ describe("dates quoted without a year", () => {
     expect(inText.update.unverifiedFields).not.toContain("dates");
     const inUrl = yearless("<h1>AI Hackathon</h1><p>March 3-5</p>", "https://ai.example.org/2027/");
     expect(inUrl.update.startsAt).toBe("2027-03-03T00:00:00.000Z");
-    expect(yearIsShown("Runs March 3, 2027", "2027-03-03", "")).toBe(true);
-    expect(yearIsShown("Runs March 3", "2027-03-03", "AI Hackathon 2027")).toBe(true);
-    expect(yearIsShown("Runs March 3", "2027-03-03", "Prices from €2027 · 12027 seats")).toBe(
-      false,
-    );
+    // Amounts aren't years.
+    const prices = yearless("<h1>AI Hackathon</h1><p>March 3-5</p><p>Prices from €2027</p>");
+    expect(prices.update.startsAt).toBe(event.startsAt);
+    expect(prices.update.unverifiedFields).toContain("dates");
   });
 
-  it("accepts a neighbouring year: December deadlines for January events, dates across new year", () => {
-    // MLH-style page: only the event's year is shown, the deadline is the December before.
-    expect(
-      yearIsShown("Apply by December 7", "2026-12-07", "Hack Canada 2027 · January 8-10"),
-    ).toBe(true);
-    expect(yearIsShown("Dec 28 – Jan 3", "2027-01-03", "© 2026 Org")).toBe(true);
-    expect(yearIsShown("March 3", "2027-03-03", "Last edition: 15.03.2026")).toBe(true);
-    expect(yearIsShown("March 3", "2027-03-03", "Academic year 2026/27")).toBe(true);
-    expect(yearIsShown("Deadline 20/02/27", "2027-02-20", "")).toBe(true);
-    // Two years off is still a stale page.
-    expect(yearIsShown("March 3", "2027-03-03", "© 2025 Org")).toBe(false);
+  it("reads the year of a stale page from when it was published, not from today", () => {
+    // Last updated in 2024: its "March 3-5" was in 2024, so the event is over.
+    const updated = yearless(
+      "<h1>AI Hackathon</h1><p>March 3-5</p><p>Last updated: 12 January 2024</p><p>© 2027 Org</p>",
+    );
+    expect(updated.update.startsAt).toBe("2024-03-03T00:00:00.000Z");
+    expect(decideStatus(updated.update, true, now)).toBe("closed");
+    const meta = yearless(
+      '<head><meta property="article:published_time" content="2025-02-01T10:00:00Z"></head><h1>AI Hackathon</h1><p>March 3-5</p>',
+    );
+    expect(meta.update.startsAt).toBe("2025-03-03T00:00:00.000Z");
+  });
+
+  it("reads a December deadline against the January event it comes before, and ends after starts", () => {
+    const hack = { ...event, title: "Hack Canada", startsAt: "2027-01-08T00:00:00.000Z" };
+    const { update } = validateExtraction(
+      extraction({
+        start: none,
+        end: none,
+        apply_deadline: {
+          value: "2027-12-07",
+          evidence: "Apply by December 7",
+          confidence: "high",
+        },
+      }),
+      hack,
+      readPage("https://hackcanada.org/", "<h1>Hack Canada</h1><p>Apply by December 7</p>"),
+    );
+    expect(update.applyDeadline).toBe("2026-12-07T23:59:59.000Z");
+    // A Devpost submission deadline is the event's last day, after a start half a year earlier
+    // (live #40 "Code for Humanity", 16 July 2026 – 15 January 2027).
+    const devpost = validateExtraction(
+      extraction({
+        start: none,
+        end: none,
+        apply_deadline: {
+          value: "2026-01-15",
+          evidence: "Submissions due January 15",
+          confidence: "high",
+        },
+      }),
+      { ...event, startsAt: "2026-07-16T00:00:00.000Z", endsAt: "2027-01-15T23:59:59.000Z" },
+      readPage(
+        "https://code.devpost.com/",
+        "<h1>Code for Humanity</h1><p>Submissions due January 15</p>",
+      ),
+    );
+    expect(devpost.update.applyDeadline?.slice(0, 10)).toBe("2027-01-15");
+    expect(decideStatus(devpost.update, true, now)).toBe("ready");
+    const winter = validateExtraction(
+      extraction({
+        start: { value: "2026-12-28", evidence: "Dec 28 – Jan 3", confidence: "high" },
+        end: { value: "2026-01-03", evidence: "Dec 28 – Jan 3", confidence: "high" },
+      }),
+      { ...event, title: "Winter School 2026" },
+      readPage("https://school.example.org/", "<h1>Winter School 2026</h1><p>Dec 28 – Jan 3</p>"),
+    );
+    expect(winter.update.startsAt).toBe("2026-12-28T00:00:00.000Z");
+    expect(winter.update.endsAt).toBe("2027-01-03T23:59:59.000Z");
   });
 
   it("treats a year-less deadline the same way", () => {
@@ -907,6 +956,8 @@ describe("dates quoted without a year", () => {
       event,
       readPage("https://hack.devpost.com/", "<p>Apply by January 20</p><p>© 2024 Org</p>"),
     );
+    // The event starts 10 December 2026: the January 20 before it is eleven months earlier,
+    // which is no deadline of this event, and the page shows no year.
     expect(deadline.update.applyDeadline).toBeNull();
     expect(deadline.update.unverifiedFields).toContain("deadline");
   });
@@ -1141,32 +1192,56 @@ describe("real extractions the checks used to drop", () => {
     expect(either("Teams of 2-4 people.").participation).toBeNull();
   });
 
-  it("closes an undated event whose own year-less dates are past, and keeps future ones open", () => {
-    // `now` is 1 Dec 2026.
+  it("closes a stale year-less page and keeps a real upcoming rollover open", () => {
+    const december = new Date("2026-12-11T09:00:00Z");
     const yearless = (value: string, quote: string) =>
       validateExtraction(
         extraction({ start: { value, evidence: quote, confidence: "high" }, end: none }),
         undated,
         pageWith(`<h1>AI Night</h1><p>${quote}</p><p>© 2024 Org</p>`),
+        december,
       );
-    // Ten days ago in any reading: over.
+    // "12 March" seen in December, whatever year the model gave it: three months ahead is too far
+    // to roll into next year, so it is the March just gone, and the page is stale.
+    for (const value of ["2026-03-12", "2027-03-12"]) {
+      const stale = yearless(value, "12 March, 18:00");
+      expect(stale.update.startsAt).toBeNull();
+      expect(stale.update.unverifiedFields).toContain("dates");
+      expect(stale.weak).not.toContain("dates");
+      expect(decideStatus(stale.update, true, december, stale.unusedEndsAt)).toBe("closed");
+    }
+    // "15 January" seen in December is five weeks ahead: next year's. Visible (flagged, undated),
+    // and it closes once that day is over.
+    for (const value of ["2026-01-15", "2027-01-15"]) {
+      const upcoming = yearless(value, "15 January, 18:00");
+      expect(upcoming.update.startsAt).toBeNull();
+      expect(decideStatus(upcoming.update, true, december, upcoming.unusedEndsAt)).toBe("ready");
+      expect(undatedClosesAt(upcoming)).toBe("2027-01-15T23:59:59.000Z");
+    }
+    // Ten days ago: over. The weekday shows which year (21 November 2026 is a Saturday).
     const past = yearless("2026-11-21", "Saturday, 21 November");
-    expect(past.update.startsAt).toBeNull();
-    expect(decideStatus(past.update, true, now, past.unusedEndsAt)).toBe("closed");
-    const future = yearless("2027-03-03", "Tuesday, 3 March");
-    expect(decideStatus(future.update, true, now, future.unusedEndsAt)).toBe("ready");
-    // The model read last March, but the nearest March 3 is three months ahead: a stale page may
-    // still describe a coming edition, so it stays visible (flagged, undated) rather than hidden.
-    const ambiguous = yearless("2026-03-03", "Tuesday, 3 March");
-    expect(ambiguous.update.unverifiedFields).toContain("dates");
-    expect(decideStatus(ambiguous.update, true, now, ambiguous.unusedEndsAt)).toBe("ready");
-    // It still closes later, once the coming March 3 is over (stored; the scout closes it then).
-    expect(undatedClosesAt(ambiguous, now)).toBe("2027-03-03T23:59:59.000Z");
-    expect(undatedClosesAt(future, now)).toBe("2027-03-03T23:59:59.000Z");
-    // 29 February read into a year without one is the 28th.
-    expect(yearlessClosesAt("2024-02-29T23:59:59.000Z", new Date("2026-12-10T12:00:00Z"))).toBe(
-      "2027-02-28T23:59:59.000Z",
+    expect(past.update.startsAt).toBe("2026-11-21T00:00:00.000Z");
+    expect(decideStatus(past.update, true, december)).toBe("closed");
+    // "Tuesday, 3 March" was 2026 (3 March 2027 is a Wednesday): a stale page, even read as 2027.
+    const tuesday = yearless("2027-03-03", "Tuesday, 3 March");
+    expect(tuesday.update.startsAt).toBe("2026-03-03T00:00:00.000Z");
+    expect(decideStatus(tuesday.update, true, december)).toBe("closed");
+  });
+
+  it("keeps a running event open when only its end names a weekday", () => {
+    const december = new Date("2026-12-11T09:00:00Z");
+    const result = validateExtraction(
+      extraction({
+        start: { value: "2026-12-10", evidence: "From 10 December", confidence: "high" },
+        end: { value: "2026-12-14", evidence: "until Monday 14 December", confidence: "high" },
+      }),
+      undated,
+      pageWith("<h1>Residency</h1><p>From 10 December until Monday 14 December</p>"),
+      december,
     );
+    expect(result.update.startsAt).toBeNull();
+    expect(decideStatus(result.update, true, december, result.unusedEndsAt)).toBe("ready");
+    expect(undatedClosesAt(result)).toBe("2026-12-14T23:59:59.000Z");
   });
 
   it("lets an unconfirmed access answer tighten listed access, never loosen it", () => {

@@ -55,6 +55,14 @@ const STAGE_PATTERNS: { stage: Stage; pattern: RegExp }[] = [
 ];
 
 /**
+ * Greek age ranges in folded text: "ηλικιας 6 εως 13 ετων", "παιδια 9 13 ετων" (from "Παιδιά 9–13
+ * ετών"). "ετών" alone also counts years of experience ("εμπειρια 3 15 ετων"), so an age word
+ * (ηλικία, παιδιά, μαθητές) must come first.
+ */
+const GREEK_AGE_RANGE =
+  /(?:^|\s)ηλικ\p{L}*\s(\d{1,2})\s(?:εως\s|και\s)?(\d{2})(?:\s|$)|(?:^|\s)(?:παιδ|μαθητ)\p{L}*\s(?:\p{L}+\s){0,2}?(\d{1,2})\s(?:εως\s)?(\d{2})\sετων(?:\s|$)/u;
+
+/**
  * Detects generic unqualified "students" (e.g. "Open to students and recent graduates") when no
  * specific student tier (high school / undergrad / master / phd) was matched, so we never drop
  * undergrads/grads by matching only `early_career`.
@@ -72,27 +80,37 @@ export function parseEligibility(eligibility: string | null): ParsedEligibility 
   let minAge: number | null = null;
   let maxAge: number | null = null;
 
-  // Explicit age range: "ages 15-25", "aged 15 to 25", "age 18–24", "15–25 years old".
+  // Explicit age range: "ages 15-25", "aged 15 to 25", "age 18–24", "15–25 years old", and
+  // children's ranges ("kids aged 6 to 13", Greek "ηλικίας 6 έως 13 ετών"): a lower bound under
+  // MIN_VALID_AGE isn't kept, but the upper bound hides the event from anyone older.
   const rangeMatch =
-    /\b(?:ages?|aged|age range)\s*(\d{2})\s*(?:to|and|[-–—])\s*(\d{2})\b|\b(\d{2})\s*[-–—]\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b/i.exec(
+    /\b(?:ages?|aged|age range)\s*(\d{1,2})\s*(?:to|and|[-–—])\s*(\d{2})\b|\b(\d{1,2})\s*[-–—]\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b/i.exec(
       text,
-    );
+    ) ?? GREEK_AGE_RANGE.exec(folded);
   if (rangeMatch !== null) {
-    const low = validAge(Number(rangeMatch[1] ?? rangeMatch[3]));
+    const lowNumber = Number(rangeMatch[1] ?? rangeMatch[3]);
     const high = validAge(Number(rangeMatch[2] ?? rangeMatch[4]));
-    if (low !== null && high !== null && low <= high) {
-      minAge = low;
+    if (high !== null && lowNumber <= high) {
+      minAge = validAge(lowNumber);
       maxAge = high;
     }
   } else {
     // Lower bound with explicit age context or unambiguous `18+` (never `30+ countries` or `60 ECTS`).
     const minMatch =
-      /\b(\d{2})\s*\+(?=\s*(?:$|[,.;:()\-–—]|only\b|years?\s*old\b|y\.?o\.?\b|and\b|or\b|in\b|from\b))|\bminimum\s+age(?:\s+of)?\s*(\d{2})\b|\bat\s+least\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b|\b(?:aged?\s+over|older\s+than)\s*(\d{2})\b|\b(\d{2})\s*(?:years?\s*old\s*)?(?:and|or)\s+older\b/i.exec(
+      /\b(\d{2})\s*\+(?=\s*(?:$|[,.;:()\-–—]|only\b|years?\s*old\b|y\.?o\.?\b|and\b|or\b|in\b|from\b))|\bminimum\s+age(?:\s+of)?\s*(\d{2})\b|\bat\s+least\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b|\b(?:aged?\s+over|older\s+than)\s*(\d{2})\b|\b(\d{2})\s*(?:years?\s*old\s*)?(?:and|or)\s+older\b|\b(?:ages?|aged|be)\s+(\d{2})\s*(?:years?\s*old\s*)?(?:and|or)\s+(?:over|above)\b|\b(\d{2})\s*years?\s*old\s*(?:and|or)\s+(?:over|above)\b/i.exec(
         text,
       );
     if (minMatch !== null) {
       const parsed = validAge(
-        Number(minMatch[1] ?? minMatch[2] ?? minMatch[3] ?? minMatch[4] ?? minMatch[5]),
+        Number(
+          minMatch[1] ??
+            minMatch[2] ??
+            minMatch[3] ??
+            minMatch[4] ??
+            minMatch[5] ??
+            minMatch[6] ??
+            minMatch[7],
+        ),
       );
       if (parsed !== null) minAge = parsed;
     }
