@@ -77,14 +77,24 @@ describe("nearYouPicks", () => {
     expect(nearYouPicks(feed, { ...options, formatFilter: "local" })).toEqual([]);
   });
 
-  it("stays out when a nearby event is already among the first three", () => {
+  it("stays out when every pick is already in the first six tickets", () => {
     const nearbyFirst = [at(4, "local", 9), at(6, "local", 8), at(1, "online", 8)];
     expect(nearYouPicks(nearbyFirst, options)).toEqual([]);
-    // The replay feed: a nearby 9 first, an online 9, a nearby 6: no row to split three events.
+    // The replay feed: a nearby 9, an online 9, a nearby 6: no row to split three events.
     const replay = [at(1, "local", 9), at(2, "online", 9), at(3, "local", 6)];
     expect(nearYouPicks(replay, options)).toEqual([]);
-    const third = [at(1, "online", 9), at(2, "online", 9), at(3, "local", 8), at(4, "local", 7)];
-    expect(nearYouPicks(third, options)).toEqual([]);
+  });
+
+  it("shows when the tie-break lifts one nearby event but the rest stay buried (live case)", () => {
+    const live = [
+      at(1, "online", 9),
+      at(2, "online", 9),
+      at(3, "local", 8),
+      ...[10, 11, 12, 13, 14, 15, 16].map((id) => at(id, "online", 8)),
+      at(4, "local", 7),
+      at(5, "local", 7),
+    ];
+    expect(nearYouPicks(live, options).map(({ id }) => id)).toEqual([3, 4, 5]);
   });
 
   it("skips events under 6 and the person's own links", () => {
@@ -92,6 +102,7 @@ describe("nearYouPicks", () => {
       at(1, "online", 9),
       at(9, "online", 9),
       at(10, "online", 9),
+      ...[20, 21, 22].map((id) => at(id, "online", 8)),
       at(2, "local", 5),
       { ...at(4, "local", 8), addedByMe: true },
       at(5, "local", 7),
@@ -107,21 +118,12 @@ describe("nearYouPicks", () => {
     ]);
   });
 
-  it("counts any nearby event in the first three, own links included", () => {
-    const list = [
-      { ...at(1, "local", 9), addedByMe: true },
-      at(2, "online", 9),
-      at(3, "online", 9),
-      at(4, "local", 8),
-    ];
-    expect(nearYouPicks(list, options)).toEqual([]);
-  });
-
   it("reads Nearby as the country for a countrywide home", () => {
     const list = [
       at(1, "online", 9),
       at(4, "online", 9),
       at(5, "online", 8),
+      ...[20, 21, 22].map((id) => at(id, "online", 8)),
       at(2, "country", 7),
       at(3, "local", 7),
     ];
