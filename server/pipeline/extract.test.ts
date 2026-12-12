@@ -593,6 +593,37 @@ describe("review regressions", () => {
   });
 });
 
+describe("Devpost submission periods", () => {
+  it("keeps the corroborated start when the model copies the closing date", () => {
+    const recording = JSON.parse(
+      readFileSync("fixtures/answer-key/pages/devpost-hackrise.json", "utf8"),
+    ) as { event: StoredEvent; page: { text: string; url: string } };
+    const source = readPage(recording.page.url, "<p>" + recording.page.text + "</p>");
+    const listing = { ...event, ...recording.event };
+    const deadline = {
+      value: "2027-01-31",
+      evidence: "Deadline: Jan 31, 2027 @ 5:00pm IST",
+      confidence: "high" as const,
+    };
+    const raw = extraction({
+      start: deadline,
+      end: deadline,
+      apply_deadline: deadline,
+      timezone: none,
+    });
+    const { update } = validateExtraction(raw, listing, source);
+    expect(update.startsAt).toBe("2026-11-29T00:00:00.000Z");
+    expect(update.endsAt).toBe("2027-01-31T23:59:59.000Z");
+    expect(update.applyDeadline?.slice(0, 10)).toBe("2027-01-31");
+    expect(update.unverifiedFields).toContain("time");
+    // A changed single-day event must not be forced back to a stale range.
+    const changed = { ...source, text: source.text.replaceAll("2026-11-29", "2027-01-31") };
+    expect(validateExtraction(raw, listing, changed).update.startsAt).toBe(
+      "2027-01-31T00:00:00.000Z",
+    );
+  });
+});
+
 describe("MLH venue evidence", () => {
   it.each([
     ["deltahacks", "Hamilton"],
