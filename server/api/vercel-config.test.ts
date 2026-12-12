@@ -18,6 +18,15 @@ describe("vercel.json", () => {
     expect(config.functions["api/[...route].ts"]?.maxDuration).toBe(60);
   });
 
+  it("only proxies the two analytics capture endpoints", () => {
+    expect(config.rewrites.filter(({ source }) => source.startsWith("/ingest"))).toEqual(
+      ["eu", "us"].map((region) => ({
+        source: `/ingest/${region}`,
+        destination: `https://${region}.i.posthog.com/i/v1/analytics/events`,
+      })),
+    );
+  });
+
   it("keeps the empty app-shell fallback off /api", () => {
     expect(config.rewrites.at(-1)).toEqual({
       source: "/:page(app|onboarding|sources|signin|signup|forgot-password|reset-password)",

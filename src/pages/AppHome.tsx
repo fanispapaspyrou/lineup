@@ -8,6 +8,7 @@ import { FeedFilters } from "../components/FeedFilters.tsx";
 import { PosterStage } from "../components/PosterStage.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
 import { Button, Masthead, mastLinkClass, pageClass } from "../components/ui.tsx";
+import { trackOnSuccess } from "../lib/analytics.ts";
 import { useRecommendationViews } from "../lib/use-recommendation-views.ts";
 import { api } from "../lib/api.ts";
 import { flyIntoCards, type Landing } from "../lib/poster.ts";
@@ -471,8 +472,15 @@ export function AppHome() {
         ? { ...current, events: withOverrides(current.events, view) }
         : current,
     );
+    const changed = trackOnSuccess("event_status_changed", {
+      status: status ?? "cleared",
+      score: event.score,
+      view,
+      undo,
+    });
     sendStatus(event.id, status)
       .then(() => {
+        changed();
         if (status === "going" || event.status === "going") setGoingWrites((count) => count + 1);
         if (undo) {
           // The card left the list earlier; fetch it back into place and give it focus, since

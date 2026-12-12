@@ -1,5 +1,6 @@
 import { useLayoutEffect } from "react";
 import { Route, Routes, useLocation } from "react-router";
+import { Analytics } from "./components/Analytics.tsx";
 import { noteRoute } from "./lib/auth.ts";
 import { AppHome } from "./pages/AppHome.tsx";
 import { AuthPage } from "./pages/AuthPage.tsx";
@@ -29,6 +30,7 @@ export function App() {
   return (
     <>
       <ScrollToTop />
+      <Analytics />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />

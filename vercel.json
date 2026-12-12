@@ -11,6 +11,14 @@
       "destination": "/api/[...route]"
     },
     {
+      "source": "/ingest/eu",
+      "destination": "https://eu.i.posthog.com/i/v1/analytics/events"
+    },
+    {
+      "source": "/ingest/us",
+      "destination": "https://us.i.posthog.com/i/v1/analytics/events"
+    },
+    {
       "source": "/:page(app|onboarding|sources|signin|signup|forgot-password|reset-password)",
       "destination": "/app-shell.html"
     }

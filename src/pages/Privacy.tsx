@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AnalyticsSettings } from "../components/Analytics.tsx";
 import { Masthead } from "../components/ui.tsx";
 
 // Linked from the Google OAuth consent screen and the landing footer. Keep it true to docs/SPEC.md:
@@ -37,6 +38,22 @@ export function Privacy() {
             why, and who helps us run the service. Questions or requests: {contact}.
           </p>
         </header>
+
+        <Section title="Optional analytics">
+          <p>
+            If you allow analytics, PostHog receives page paths, sign-up requests, Google sign-in
+            redirects, successful sign-ins, profile saves and event status changes. We include the
+            feed view, score and action, without event titles, email addresses, form contents or
+            private links. We use a random ID for this tab until sign-in and your account ID while
+            signed in. We never record your screen.
+          </p>
+          <p>
+            Your choice is saved in this browser. You can turn analytics off here at any time. This
+            stops future PostHog events. Lineup still measures recommendation views and active days
+            as described below.
+          </p>
+          <AnalyticsSettings />
+        </Section>
 
         <Section title="What we collect">
           <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-accent">
