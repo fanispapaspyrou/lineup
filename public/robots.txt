@@ -1,0 +1,7 @@
+# Allow crawlers to see noindex on the private app and authentication shells.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /ingest/
+
+Sitemap: https://www.meetlineup.app/sitemap.xml

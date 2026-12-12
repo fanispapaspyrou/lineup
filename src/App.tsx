@@ -7,6 +7,11 @@ import { Landing } from "./pages/Landing.tsx";
 import { Onboarding } from "./pages/Onboarding.tsx";
 import { ForgotPassword, ResetPassword } from "./pages/PasswordPages.tsx";
 import { Privacy } from "./pages/Privacy.tsx";
+import {
+  AthensHackathonsPage,
+  HackathonsPage,
+  StudentOpportunitiesPage,
+} from "./pages/seo-routes.tsx";
 import { Sources } from "./pages/Sources.tsx";
 
 /** A new page starts at its top (the long onboarding form would otherwise open the feed mid-way).
@@ -34,6 +39,9 @@ export function App() {
         <Route path="/app" element={<AppHome />} />
         <Route path="/sources" element={<Sources />} />
         <Route path="/privacy" element={<Privacy />} />
+        <Route path="/hackathons" element={<HackathonsPage />} />
+        <Route path="/hackathons/athens" element={<AthensHackathonsPage />} />
+        <Route path="/tech-opportunities-for-students" element={<StudentOpportunitiesPage />} />
       </Routes>
     </>
   );

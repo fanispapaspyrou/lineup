@@ -5,6 +5,7 @@ import { InstallApp } from "../components/InstallApp.tsx";
 import { LandingRoute } from "../components/LandingRoute.tsx";
 import { accentLook, buttonBase, ghostLook, pageClass, Wordmark } from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
+import { HOME_FAQS } from "../seo/content.ts";
 import type { FeedEvent } from "../shared/api.ts";
 import { useLandingMotion } from "./landing-motion.ts";
 
@@ -82,6 +83,7 @@ export function Landing() {
               <Wordmark />
               {!signedIn && (
                 <Link
+                  reloadDocument
                   to="/signin"
                   className="-mr-3 inline-flex min-h-11 items-center rounded-control px-3 font-semibold text-dim transition-colors duration-150 hover:bg-surface hover:text-fg"
                 >
@@ -101,7 +103,11 @@ export function Landing() {
                   Scouted every morning. Scored 0 to 10 for you, with the reason why.
                 </p>
                 <div data-hero-rise className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link to={primary.to} className={`${buttonBase} ${accentLook} px-8`}>
+                  <Link
+                    reloadDocument
+                    to={primary.to}
+                    className={`${buttonBase} ${accentLook} px-8`}
+                  >
                     {primary.label}
                   </Link>
                   <InstallApp className={`${buttonBase} ${ghostLook}`} />
@@ -195,7 +201,7 @@ export function Landing() {
                 </div>
                 <div data-print className="-mt-2.5">
                   <ul>
-                    <EventCard event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
+                    <EventCard sample event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
                   </ul>
                 </div>
               </div>
@@ -203,6 +209,30 @@ export function Landing() {
                 Sample
               </figcaption>
             </figure>
+          </div>
+        </section>
+
+        <section aria-labelledby="faq">
+          <div className={`${pageClass} flex flex-col gap-8 py-16 lg:py-20`}>
+            <h2
+              id="faq"
+              data-section-title
+              className="type-display text-display-xl lg:text-display-2xl"
+            >
+              Frequently asked questions
+            </h2>
+            <div className="grid gap-6 md:grid-cols-2">
+              {HOME_FAQS.map((faq) => (
+                <section key={faq.question} data-reveal-item className="flex flex-col gap-2">
+                  <h3 data-reveal-body className="type-display text-display-md">
+                    {faq.question}
+                  </h3>
+                  <p data-reveal-body className="leading-relaxed text-dim">
+                    {faq.answer}
+                  </p>
+                </section>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -219,6 +249,7 @@ export function Landing() {
             <div data-reveal-item>
               <div data-reveal-body>
                 <Link
+                  reloadDocument
                   to={signedIn ? "/app" : "/signup"}
                   className={`${buttonBase} ${accentLook} px-8`}
                 >
@@ -234,9 +265,29 @@ export function Landing() {
           className={`${pageClass} flex items-center justify-between gap-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-dim`}
         >
           <Wordmark />
-          <Link to="/privacy" className="inline-flex min-h-11 items-center underline hover:text-fg">
-            Privacy
-          </Link>
+          <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link
+              reloadDocument
+              to="/hackathons"
+              className="inline-flex min-h-11 items-center underline hover:text-fg"
+            >
+              Hackathons
+            </Link>
+            <Link
+              reloadDocument
+              to="/tech-opportunities-for-students"
+              className="inline-flex min-h-11 items-center underline hover:text-fg"
+            >
+              Students
+            </Link>
+            <Link
+              reloadDocument
+              to="/privacy"
+              className="inline-flex min-h-11 items-center underline hover:text-fg"
+            >
+              Privacy
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

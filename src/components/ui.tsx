@@ -5,6 +5,7 @@ import { Link } from "react-router";
 export function Wordmark({ to = "/" }: { to?: string }) {
   return (
     <Link
+      reloadDocument={to === "/"}
       to={to}
       aria-label="lineup, home"
       className="type-display inline-flex min-h-11 items-baseline text-display-md leading-none text-fg"

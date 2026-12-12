@@ -223,7 +223,7 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
       footer={
         <p className="text-dim">
           By continuing you agree to our{" "}
-          <Link to="/privacy" className="underline hover:text-fg">
+          <Link reloadDocument to="/privacy" className="underline hover:text-fg">
             privacy policy
           </Link>
           .
