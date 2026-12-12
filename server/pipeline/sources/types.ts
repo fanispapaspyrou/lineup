@@ -1,7 +1,8 @@
-import type { SourceItem } from "../types.js";
+import type { SourceItem, RegistrationUpdate } from "../types.js";
 
 export interface SourceResult {
   items: SourceItem[];
+  registrations?: RegistrationUpdate[];
   /** Non-fatal problems, e.g. one malformed item. A thrown error means the whole source failed. */
   warnings: string[];
 }

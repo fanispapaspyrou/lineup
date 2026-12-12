@@ -408,7 +408,7 @@ describe("pollCustomSources", () => {
         new Map(),
         [],
         now,
-        { view: "all", min: 0, closingSoon: false, type: null, format: null },
+        { view: "all", min: 0, closingSoon: false, types: [], format: null },
         await eleni.linkEventIds(),
         false,
         await eleni.sourceEventIds(),

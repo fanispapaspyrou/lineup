@@ -26,7 +26,8 @@ export interface FeedQuery {
   min: number;
   /** Only opportunities with an application deadline in the next 14 days. */
   closingSoon?: boolean;
-  type: string | null;
+  /** Types to keep; empty keeps every type. */
+  types: readonly string[];
   format: FeedFormat | null;
 }
 
@@ -142,10 +143,25 @@ export function buildFeed(
         : candidates.filter((candidate) => statuses.get(candidate.event.id) === query.view);
   }
 
+  // A cancelled or full event stays in personal plans, outside scoring and discovery.
+  if (query.view === "going" || query.view === "saved") {
+    for (const event of events) {
+      if (
+        event.origin === "scout" &&
+        (event.registration === "cancelled" || event.registration === "sold-out") &&
+        statuses.get(event.id) === query.view &&
+        event.status === "ready" &&
+        inWindow(event, now)
+      ) {
+        pool.push(toCandidate(event, profile, tierFor(event, profile.cityId), now));
+      }
+    }
+  }
+
   const countrywide = profile.cityId !== null && homeById(profile.cityId)?.countrywide === true;
   const matching = pool.filter(
     (candidate) =>
-      (query.type === null || candidate.event.type === query.type) &&
+      (query.types.length === 0 || query.types.includes(candidate.event.type)) &&
       matchesFormat(candidate.tier, query.format, countrywide) &&
       (query.closingSoon !== true || isClosingSoon(candidate.event, now)),
   );

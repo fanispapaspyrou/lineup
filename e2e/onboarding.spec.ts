@@ -7,6 +7,12 @@ import { onboardAlex } from "./helpers.js";
 const cards = (page: Page) => page.getByTestId("event-card");
 
 test("signs up, onboards and shows the feed scored for the profile", async ({ page, request }) => {
+  const seen = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/api/recommendations") &&
+      (request.postData() ?? "").includes('"seen":[') &&
+      !(request.postData() ?? "").includes('"seen":[]'),
+  );
   const email = `alex+${String(Date.now())}@example.test`;
   await onboardAlex(page, email);
 
@@ -28,11 +34,18 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   await expect(page.getByRole("button", { name: "Nearby", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Travel", exact: true })).toHaveCount(0);
 
+  expect((await (await seen).response())?.ok()).toBe(true);
+  const opened = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/api/recommendations") &&
+      !(request.postData() ?? "").includes('"opened":[]'),
+  );
   // The ticket's details panel shows the 4 rubric sub-scores.
   await cards(page)
     .first()
     .getByRole("button", { name: "Athens Autonomous Robotics Competition" })
     .click();
+  expect((await (await opened).response())?.ok()).toBe(true);
   const breakdown = page.getByTestId("event-details").getByTestId("score-breakdown");
   await expect(breakdown).toContainText("Topic fit");
   await expect(breakdown).toContainText("3/3");
@@ -86,6 +99,7 @@ test("a returning user signs in straight to their lineup", async ({ page, reques
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { name: "Your lineup" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your next eight weeks" })).toHaveCount(0);
 
   // Active users: two sessions on the same (frozen replay) day count as one active day.
   const userId = await page.evaluate(() => {

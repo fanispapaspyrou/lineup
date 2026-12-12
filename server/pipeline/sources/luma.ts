@@ -2,6 +2,7 @@ import type { Http } from "../http.js";
 import type { SourceItem } from "../types.js";
 import { assertReadable, cleanText, feedName, fetchFeed, firstUrl, guessType } from "./feed.js";
 import {
+  calendarRegistrations,
   icsSchedule,
   icsOrganiser,
   icsText,
@@ -57,9 +58,9 @@ export class LumaSource implements Source {
   }
 
   async fetch(): Promise<SourceResult> {
-    const events = parseIcs(await fetchFeed(this.http, this.config.url)).filter(
-      (event) => !isCancelled(event),
-    );
+    const calendar = parseIcs(await fetchFeed(this.http, this.config.url));
+    const events = calendar.filter((event) => !isCancelled(event));
+    const registrations = calendarRegistrations(calendar, "luma", lumaEventUrl);
     const items: SourceItem[] = [];
     const warnings: string[] = [];
     let unreadable = 0;
@@ -95,6 +96,6 @@ export class LumaSource implements Source {
       });
     }
     assertReadable(events.length, unreadable);
-    return { items, warnings };
+    return { items, warnings, registrations };
   }
 }

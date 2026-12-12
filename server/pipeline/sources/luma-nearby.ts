@@ -2,7 +2,7 @@ import { z } from "zod";
 import { localDate } from "../dates.js";
 import type { Http } from "../http.js";
 import type { EventType } from "../event-type.js";
-import type { SourceItem } from "../types.js";
+import type { SourceItem, RegistrationUpdate } from "../types.js";
 import { assertReadable, cleanText, feedName, guessType } from "./feed.js";
 import type { Source, SourceResult } from "./types.js";
 
@@ -36,6 +36,7 @@ const addressSchema = z
   .nullish();
 
 const eventSchema = z.object({
+  cancelled_at: z.string().nullish(),
   api_id: z.string().min(1),
   name: z.string(),
   /** The event page's slug: luma.com/<url>. */
@@ -49,6 +50,8 @@ const eventSchema = z.object({
 
 const entrySchema = z.object({
   event: eventSchema,
+  registration_availability: z.string().nullish(),
+  waitlist_active: z.boolean().nullish(),
   calendar: z.object({ name: z.string().nullish() }).nullish(),
 });
 
@@ -161,6 +164,7 @@ export class LumaNearbySource implements Source {
 
   async fetch(): Promise<SourceResult> {
     const items: SourceItem[] = [];
+    const registrations: RegistrationUpdate[] = [];
     const warnings: string[] = [];
     let cursor: string | null = null;
     for (let page = 1; ; page++) {
@@ -182,6 +186,25 @@ export class LumaNearbySource implements Source {
       let unreadable = 0;
       for (const raw of data.entries) {
         const entry = entrySchema.safeParse(raw);
+        if (entry.success) {
+          const { event, registration_availability: state, waitlist_active: waiting } = entry.data;
+          const registration =
+            event.cancelled_at || state === "cancelled"
+              ? "cancelled"
+              : waiting || state === "waitlist"
+                ? "waitlist"
+                : state === "open" || state === "sold-out"
+                  ? state
+                  : null;
+          if (registration)
+            registrations.push({
+              source: "luma",
+              sourceId: lumaSourceId(event.api_id),
+              canonicalUrl: `https://luma.com/${encodeURIComponent(event.url)}`,
+              registration,
+            });
+          if (registration === "cancelled" || registration === "sold-out") continue;
+        }
         const item = entry.success
           ? toSourceItem(entry.data, this.homeZone, this.config.name)
           : null;
@@ -198,6 +221,6 @@ export class LumaNearbySource implements Source {
         break;
       }
     }
-    return { items, warnings };
+    return { items, warnings, registrations };
   }
 }

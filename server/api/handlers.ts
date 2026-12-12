@@ -228,11 +228,13 @@ const feedQuerySchema = z.object({
   view: z.enum(["all", "saved", "going", "dismissed"]).catch("all"),
   min: z.coerce.number().int().min(0).max(10).catch(0),
   closingSoon: z.boolean().catch(false),
-  type: z
+  /** One type or several, comma-separated: "hackathon,fellowship". Empty means every type. */
+  types: z
     .string()
-    .regex(/^[a-z_]{1,30}$/)
+    .regex(/^[a-z_]{1,30}(,[a-z_]{1,30}){0,19}$/)
     .nullable()
-    .catch(null),
+    .catch(null)
+    .transform((value) => (value === null ? [] : [...new Set(value.split(","))])),
   format: z.enum(["online", "local", "travel"]).nullable().catch(null),
 });
 
@@ -245,6 +247,9 @@ function toFeedEvent(item: FeedItem, addedByMe: boolean, goingCount: number): Fe
     organiser: event.organiser,
     url: event.canonicalUrl,
     registerUrl: event.registerUrl,
+    ...(event.registration && event.registration !== "open"
+      ? { registration: event.registration }
+      : {}),
     startsAt: event.startsAt,
     endsAt: event.endsAt,
     timezone: event.timezone,
@@ -281,7 +286,7 @@ export async function getFeed(request: Request, services: Services): Promise<Res
     view: params.get("view") ?? undefined,
     min: params.get("min") ?? undefined,
     closingSoon: params.get("closing") === "1",
-    type: params.get("type"),
+    types: params.get("type"),
     format: params.get("format"),
   });
   const mine = services.store.forUser(user.id, token);
@@ -310,6 +315,18 @@ export async function getFeed(request: Request, services: Services): Promise<Res
     preview: feed.preview,
   };
   return json(body);
+}
+
+const recommendationIds = z.array(z.number().int().positive()).max(50);
+const recommendationBody = z.strictObject({ seen: recommendationIds, opened: recommendationIds });
+
+export async function postRecommendations(request: Request, services: Services): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const parsed = recommendationBody.safeParse(await readJson(request));
+  if (!parsed.success) return json({ error: "invalid_recommendations" }, 400);
+  const { seen, opened } = parsed.data;
+  await services.store.forUser(user.id, token).recordRecommendations(seen, opened, services.now());
+  return json({ ok: true });
 }
 
 const statusBodySchema = z.object({

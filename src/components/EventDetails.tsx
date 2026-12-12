@@ -1,3 +1,4 @@
+import { registrationLabels } from "../shared/api.ts";
 import { lineOf } from "../lib/lines.ts";
 import {
   useEffect,
@@ -564,6 +565,9 @@ function DetailsBody({
       </div>
 
       <footer className="flex flex-col gap-2 border-t border-fg/10 bg-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7">
+        {event.registration && (
+          <p className="font-semibold text-accent">{registrationLabels[event.registration]}</p>
+        )}
         {href !== null && (
           <a
             href={href}

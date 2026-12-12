@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LlmBudget, monthStart } from "./enrich.js";
 import {
@@ -592,7 +593,114 @@ describe("review regressions", () => {
   });
 });
 
+describe("Devpost submission periods", () => {
+  it("keeps the corroborated start when the model copies the closing date", () => {
+    const recording = JSON.parse(
+      readFileSync("fixtures/answer-key/pages/devpost-hackrise.json", "utf8"),
+    ) as { event: StoredEvent; page: { text: string; url: string } };
+    const source = readPage(recording.page.url, "<p>" + recording.page.text + "</p>");
+    const listing = { ...event, ...recording.event };
+    const deadline = {
+      value: "2027-01-31",
+      evidence: "Deadline: Jan 31, 2027 @ 5:00pm IST",
+      confidence: "high" as const,
+    };
+    const raw = extraction({
+      start: deadline,
+      end: deadline,
+      apply_deadline: deadline,
+      timezone: none,
+    });
+    const { update } = validateExtraction(raw, listing, source);
+    expect(update.startsAt).toBe("2026-11-29T00:00:00.000Z");
+    expect(update.endsAt).toBe("2027-01-31T23:59:59.000Z");
+    expect(update.applyDeadline?.slice(0, 10)).toBe("2027-01-31");
+    expect(update.unverifiedFields).toContain("time");
+    // A changed single-day event must not be forced back to a stale range.
+    const changed = { ...source, text: source.text.replaceAll("2026-11-29", "2027-01-31") };
+    expect(validateExtraction(raw, listing, changed).update.startsAt).toBe(
+      "2027-01-31T00:00:00.000Z",
+    );
+  });
+});
+
+describe("MLH venue evidence", () => {
+  it.each([
+    ["deltahacks", "Hamilton"],
+    ["sbhacks", "Isla Vista"],
+    ["uottahack", "Ottawa"],
+  ])("retains the listed city for %s on a sparse page", (slug, city) => {
+    const recording = JSON.parse(
+      readFileSync("fixtures/answer-key/pages/mlh-" + slug + ".json", "utf8"),
+    ) as { event: StoredEvent; page: { text: string; url: string } };
+    const source = readPage(recording.page.url, "<p>" + recording.page.text + "</p>");
+    const listing = { ...event, ...recording.event };
+    expect(validateExtraction(extraction(), listing, source).update.city).toBe(city);
+    expect(
+      validateExtraction(extraction(), { ...listing, isOnline: true }, source).update.city,
+    ).toBeNull();
+  });
+});
+
+describe("internship evidence", () => {
+  it("does not mistake the UNDP living stipend for funded travel", () => {
+    const recording = JSON.parse(
+      readFileSync("fixtures/answer-key/pages/oppdesk-undp-internship.json", "utf8"),
+    ) as { event: StoredEvent; page: { text: string; url: string } };
+    const source = readPage(recording.page.url, "<p>" + recording.page.text + "</p>");
+    const evidence = "will provide a monthly stipend";
+    const raw = extraction({
+      payoff: { value: 3, confidence: "high", evidence },
+      travel_support: { value: "Monthly stipend", evidence, confidence: "high" },
+    });
+    expect(validateExtraction(raw, { ...event, ...recording.event }, source).update).toMatchObject({
+      payoff: 1,
+      travelSupport: null,
+      city: "Seoul",
+    });
+  });
+  it("caps a self-funded internship and flags a title-only host city as tentative", () => {
+    const title = "UNDP Seoul Policy Centre Internship";
+    const text =
+      "Monthly stipend for this internship. All other expenses connected with the internship will be borne by the intern.";
+    const source = readPage("https://example.org/", "<p>" + title + "</p><p>" + text + "</p>");
+    const raw = extraction({ payoff: { value: 3, confidence: "high", evidence: text } });
+    const vacancy = {
+      ...event,
+      title,
+      type: "internship" as const,
+      isOnline: false,
+      locationText: "",
+    };
+    const { update } = validateExtraction(raw, vacancy, source);
+    expect(update).toMatchObject({ payoff: 1, city: "Seoul" });
+    expect(update.unverifiedFields).toContain("location");
+    expect(validateExtraction(raw, { ...vacancy, isOnline: true }, source).update.city).toBeNull();
+    const funded = readPage(
+      "https://example.org/",
+      "<p>Monthly stipend with housing and travel paid</p>",
+    );
+    expect(
+      validateExtraction(
+        extraction({
+          payoff: {
+            value: 3,
+            confidence: "high",
+            evidence: "Monthly stipend with housing and travel paid",
+          },
+        }),
+        vacancy,
+        funded,
+      ).update.payoff,
+    ).toBe(3);
+  });
+});
+
 describe("worthEscalating", () => {
+  it("never pays to repair access on a confirmed non-tech listing", () => {
+    const result = validateExtraction(extraction(), event, page);
+    expect(worthEscalating({ ...result, isTech: false, weak: ["access"] })).toBe(false);
+  });
   it("re-checks weak critical fields only", () => {
     // The quote states another day: the model misread the page, so a re-check can help.
     const weakStart = validateExtraction(

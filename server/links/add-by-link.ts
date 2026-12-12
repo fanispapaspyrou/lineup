@@ -50,6 +50,8 @@ export type AddLinkError =
   | "llm_failed"
   | "budget"
   | "daily_cap"
+  | "sold-out"
+  | "cancelled"
   | "score_cap"
   | "timeout";
 
@@ -77,6 +79,8 @@ const MESSAGES: Record<AddLinkError, string> = {
   fetch_failed: "Couldn't open that page. Try again.",
   not_tech:
     "This doesn't look like a tech event page. Paste a link to a specific hackathon, conference, meetup, or program.",
+  "sold-out": "This event is sold out.",
+  cancelled: "This event was cancelled.",
   ended: "This event has already ended or closed.",
   too_far: "This event is more than 6 months away. Lineup shows it once it's closer.",
   unreadable: "Couldn't read the event details from that page. Try again.",
@@ -123,6 +127,8 @@ async function settle(
     if (kept === null) return fail("unreadable");
     event = kept;
   }
+  if (event.registration === "sold-out" || event.registration === "cancelled")
+    return fail(event.registration);
   if (event.status === "rejected") return fail("not_tech");
   if (event.status === "closed") return fail("ended");
   if (event.status === "extraction_failed") return fail("unreadable");
@@ -282,6 +288,8 @@ async function addByLinkUnbounded(
   const cached = await store.eventByUrl(url);
   const known =
     cached?.status === "duplicate" ? ((await store.keptCopyOf(cached.id)) ?? cached) : cached;
+  if (known?.registration === "sold-out" || known?.registration === "cancelled")
+    return fail(known.registration);
   const existingScores = await store.scoresFor(userId);
   const alreadyFresh =
     known !== null &&

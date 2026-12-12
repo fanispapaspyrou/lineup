@@ -5,6 +5,7 @@ import type { Database, Json } from "../db/database.types.js";
 import { eventTypeSchema } from "../pipeline/event-type.js";
 import { inWindow, profileHash } from "../scoring/match.js";
 import {
+  type RegistrationUpdate,
   PARTICIPATIONS,
   SKILL_LEVELS,
   type EventStatus,
@@ -59,7 +60,7 @@ type CustomSourceRow = Database["public"]["Tables"]["custom_sources"]["Row"];
 /** The events columns granted to signed-in users (migration 20261205150000). */
 const PUBLIC_EVENT_COLUMNS =
   "id, source, source_id, canonical_url, title, organiser, type, starts_at, ends_at, timezone, " +
-  "location_text, city, country, is_online, scouted_city_id, access_type, register_url, " +
+  "registration, location_text, city, country, is_online, scouted_city_id, access_type, register_url, " +
   "register_steps, apply_deadline, results_date, cost, travel_support, prizes, eligibility, " +
   "summary, tags, unverified_fields, status, origin, participation, skill_level, selectivity, " +
   "expected_size, perks, payoff, hands_on, min_age, max_age, audience";
@@ -107,6 +108,13 @@ function toStoredEvent(row: EventRow): StoredEvent {
 function toPublicEvent(row: PublicEventRow): PublicEvent {
   return {
     id: row.id,
+    ...(row.registration == null
+      ? {}
+      : {
+          registration: z
+            .enum(["open", "waitlist", "sold-out", "cancelled"])
+            .parse(row.registration),
+        }),
     status: statusSchema.parse(row.status),
     origin: originSchema.parse(row.origin),
     source: row.source,
@@ -385,6 +393,13 @@ export class SupabaseStore implements Store {
     );
   }
 
+  async refreshRegistrations(updates: RegistrationUpdate[]): Promise<void> {
+    check(
+      "registration refresh",
+      await this.db.rpc("refresh_registrations", { p_updates: updates.map((u) => ({ ...u })) }),
+    );
+  }
+
   async refreshListingText(event: ScoutedEvent, now: Date): Promise<void> {
     if (event.listingText === undefined) return;
     if (event.source === "luma" || event.source === "ics") {
@@ -477,6 +492,7 @@ export class SupabaseStore implements Store {
         .from("events")
         .select("*")
         .eq("status", "pending_extraction")
+        .or("registration.is.null,registration.in.(open,waitlist)")
         .eq("origin", "scout")
         .or(`ends_at.is.null,ends_at.gte.${now.toISOString()}`)
         .order("updated_at")
@@ -1069,6 +1085,13 @@ export class SupabaseStore implements Store {
     }
   }
 
+  async recommendationStats(since: Date) {
+    return checkData(
+      "recommendation stats",
+      await this.db.rpc("recommendation_stats", { p_since: since.toISOString() }).single(),
+    );
+  }
+
   async scoreQualitySince(since: Date): Promise<ScoreQualityRow[]> {
     const rows = checkData(
       "score quality stats",
@@ -1363,6 +1386,13 @@ class SupabaseUserStore implements UserStore {
         .overrideTypes<PublicEventRow[], { merge: false }>(),
     );
     return rows.map(toPublicEvent).filter((event) => inWindow(event, now));
+  }
+
+  async recordRecommendations(seen: number[], opened: number[]): Promise<void> {
+    check(
+      "record recommendations",
+      await this.db.rpc("record_recommendations", { p_seen: seen, p_opened: opened }),
+    );
   }
 
   scores(): Promise<UserScore[]> {

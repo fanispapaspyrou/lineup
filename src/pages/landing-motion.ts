@@ -75,7 +75,11 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
         );
         hero.from(all(root, "[data-hero-rise]"), { ...RISE, stagger: 0.08 }, 0.35);
         // The route stays visible from the first frame (it animates its own stations); it only settles up.
-        hero.from(all(root, "[data-hero-route]"), { y: 28, duration: 0.9, ease: "power3.out" }, 0.3);
+        hero.from(
+          all(root, "[data-hero-route]"),
+          { y: 28, duration: 0.9, ease: "power3.out" },
+          0.3,
+        );
         hero.call(onBillReady, [], 0.8);
 
         // Section titles rise out of their mask when they scroll in. Work started later joins
@@ -128,6 +132,28 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
           }, 150);
         });
         heightWatch.observe(root);
+
+        // The sample ticket prints: it feeds out of the slot top first, in line-sized steps.
+        const printed = root.querySelector("[data-print]");
+        if (printed !== null) {
+          gsap.set(printed, { clipPath: "inset(0 0 100% 0)", y: -48 });
+          ScrollTrigger.create({
+            trigger: printed,
+            start: "top 80%",
+            once: true,
+            onEnter: () => {
+              context.add(() => {
+                gsap.to(printed, {
+                  clipPath: "inset(0 0 0% 0)",
+                  y: 0,
+                  duration: 1.6,
+                  ease: "steps(22)",
+                  clearProps: "clipPath,transform",
+                });
+              });
+            },
+          });
+        }
 
         // Steps rail: the amber line follows the scroll (down on phones, across from lg), and each
         // station fills as the line reaches it. Both only go forward: scrolling back up keeps the

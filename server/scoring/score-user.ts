@@ -128,6 +128,7 @@ export function candidatesFor(
 ): Candidate[] {
   const candidates: Candidate[] = [];
   for (const event of events) {
+    if (event.registration === "sold-out" || event.registration === "cancelled") continue;
     const tier = tierFor(event, profile.cityId);
     const rawStatus = statuses.get(event.id);
     const status = rawStatus === "dismissed" || rawStatus === "hidden" ? rawStatus : undefined;

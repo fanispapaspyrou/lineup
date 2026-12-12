@@ -1,4 +1,5 @@
 import type {
+  RegistrationUpdate,
   EventStatus,
   ExtractionUpdate,
   ScoutedEvent,
@@ -214,6 +215,7 @@ export interface UserStore {
   saveProfile(input: ProfileInput, profileHash: string, now: Date): Promise<Profile>;
   /** Ready events that haven't ended and start within HORIZON_DAYS (or have no dates). */
   readyEvents(now: Date): Promise<PublicEvent[]>;
+  recordRecommendations(seen: number[], opened: number[], now: Date): Promise<void>;
   scores(): Promise<UserScore[]>;
   statuses(): Promise<Map<number, UserEventStatus>>;
   /**
@@ -253,6 +255,7 @@ export interface Store {
    */
   promoteToScout(canonicalUrl: string, now: Date): Promise<void>;
   /** Refreshes pending listing evidence and changed calendar times on ready scout events. */
+  refreshRegistrations(updates: RegistrationUpdate[]): Promise<void>;
   refreshListingText(event: ScoutedEvent, now: Date): Promise<void>;
   getEvent(eventId: number): Promise<StoredEvent | null>;
   /** The event stored under this canonical URL, in any status (add-by-link cache). */
@@ -386,6 +389,9 @@ export interface Store {
   /** Every (user, day) of activity on or after `sinceDay` (YYYY-MM-DD), oldest day first. */
   activitySince(sinceDay: string): Promise<ActivityDay[]>;
   /** First haiku scores >= 8 since `since`, joined with current user status (stats only). */
+  recommendationStats(
+    since: Date,
+  ): Promise<{ seen: number; opened: number; saved: number; going: number }>;
   scoreQualitySince(since: Date): Promise<ScoreQualityRow[]>;
 
   // Source scorecard (service role: npm run sources).

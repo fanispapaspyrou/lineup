@@ -91,7 +91,10 @@ try {
     // Then score new events for every onboarded user (SPEC "When it runs: Cron").
     // 20 min after up to ~18 min of extraction keeps the job inside its 45-minute limit.
     // Passing runId keeps cron calls out of users' daily interactive scoring allowance.
+    const scoringStart = Date.now();
     const scoring = await scoreAllUsers(deps, CRON_SCORING_BUDGET_MS, summary.runId);
+    const scoringMs = Date.now() - scoringStart;
+    const scoringUsage = ((100 * scoringMs) / CRON_SCORING_BUDGET_MS).toFixed(1);
     // Then send due daily/weekly digests (SPEC "Architecture decisions: GitHub Actions cron").
     let digestDeps: DigestDeps | string;
     if (values.replay === undefined) {
@@ -120,9 +123,9 @@ try {
     }
     const digests = typeof digestDeps === "string" ? digestDeps : await sendDueDigests(digestDeps);
     // stdout stays a single JSON summary line.
-    console.log(JSON.stringify({ ...summary, scoring, digests }));
+    console.log(JSON.stringify({ ...summary, scoring, scoringMs, digests }));
     await writeStepSummary(
-      `${summaryMarkdown(summary)}\n${digestMarkdown(digests)}\n### Scoring\n\n${String(scoring.users)} users${scoring.failed > 0 ? ` (${String(scoring.failed)} failed)` : ""}, ${String(scoring.llmScored)} LLM-scored, ${String(scoring.heuristic)} quick matches${scoring.notes.length > 0 ? ` (${scoring.notes.join("; ")})` : ""}\n`,
+      `${summaryMarkdown(summary)}\n${digestMarkdown(digests)}\n### Scoring\n\n${String(summary.escalations)} extraction escalations. Scoring took ${(scoringMs / 1000).toFixed(1)} s (${scoringUsage}% of the 20-minute window).\n\n${String(scoring.users)} users${scoring.failed > 0 ? ` (${String(scoring.failed)} failed)` : ""}, ${String(scoring.llmScored)} LLM-scored, ${String(scoring.heuristic)} quick matches${scoring.notes.length > 0 ? ` (${scoring.notes.join("; ")})` : ""}\n`,
     );
   }
   if (summary.failed) process.exitCode = 1;

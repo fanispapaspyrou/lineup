@@ -147,6 +147,7 @@ export function digestPicks(
     addedByMe,
     fromWatchedSources,
   )) {
+    if (candidate.event.registration === "waitlist") continue;
     const score = fresh.get(candidate.event.id);
     if (score === undefined || seen.has(candidate.event.id)) continue;
     picks.push({ event: candidate.event, score: score.score, reason: score.reason });
@@ -166,6 +167,7 @@ export function savedDeadlineReminders(
   return events
     .filter(
       (event) =>
+        (!event.registration || event.registration === "open") &&
         statuses.get(event.id) === "saved" &&
         !excludeIds.has(event.id) &&
         isClosingSoon(event, now, SAVED_DEADLINE_DAYS),
