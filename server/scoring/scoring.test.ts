@@ -1678,3 +1678,32 @@ describe("candidate order shares the scoring cut between formats", () => {
     expect(order.slice(0, 2).map(({ event: item }) => item.id)).toEqual([1039, 10]);
   });
 });
+
+describe("For you order on equal scores", () => {
+  it("puts nearby before online before further away", () => {
+    const traveller = { ...profile, formats: ["local", "online", "travel"] as Profile["formats"] };
+    const events = [
+      event({ id: 1, isOnline: true, city: null, country: null, locationText: "Online" }),
+      event({ id: 2, city: "Berlin", country: "Germany", locationText: "Berlin, Germany" }),
+      event({ id: 3, city: "Athens", country: "Greece" }),
+      event({ id: 4, isOnline: true, city: null, country: null, locationText: "Online" }),
+    ];
+    const scored = [1, 2, 3, 4].map((eventId) => ({
+      eventId,
+      score: eventId === 4 ? 9 : 8,
+      reason: "r",
+      model: "haiku" as const,
+      profileHash: traveller.profileHash,
+      scoredAt: now.toISOString(),
+    }));
+    const query: FeedQuery = { view: "all", min: 0, types: [], format: null };
+    const feed = buildFeed(traveller, events, new Map(), scored, now, query);
+    // A higher score still wins; the 8s tie and go nearby, online, abroad.
+    expect(feed.items.map(({ event: item, tier }) => `${String(item.id)}:${tier}`)).toEqual([
+      "4:online",
+      "3:local",
+      "1:online",
+      "2:abroad",
+    ]);
+  });
+});

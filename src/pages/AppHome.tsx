@@ -13,6 +13,7 @@ import { useRecommendationViews } from "../lib/use-recommendation-views.ts";
 import { api } from "../lib/api.ts";
 import { flyIntoCards, type Landing } from "../lib/poster.ts";
 import { homeById, isBetaHome } from "../shared/cities.ts";
+import { nearYouPicks } from "../lib/near-you.ts";
 import { copyPrompt, type AskAiProfile } from "../lib/ask-ai.ts";
 import { auth } from "../lib/auth.ts";
 import {
@@ -631,16 +632,29 @@ export function AppHome() {
     : [];
   // If nothing reaches 6+, show the lower-scored matches right away with a clear note rather than an empty wall.
   const onlyLowerAvailable = curateForYou && featured.length === 0 && lowerScored.length > 0;
-  const visibleFeatured = (onlyLowerAvailable ? lowerScored : featured).slice(
+  const homeCity = profile?.cityId == null ? undefined : homeById(profile.cityId);
+  // The best nearby events get their own row up top, so online programmes can't bury them.
+  const nearYou = curateForYou
+    ? nearYouPicks(featured, {
+        home: homeCity,
+        wantsNearby: profile?.formats.includes("local") === true,
+        formatFilter: query.format,
+        minScore: STRONG_MIN_SCORE,
+        pinnedId,
+      })
+    : [];
+  const mainFeatured =
+    nearYou.length === 0 ? featured : featured.filter((event) => !nearYou.includes(event));
+  const visibleFeatured = (onlyLowerAvailable ? lowerScored : mainFeatured).slice(
     0,
     activeUi.featuredLimit,
   );
   const remainingFeatured =
-    (onlyLowerAvailable ? lowerScored : featured).length - visibleFeatured.length;
+    (onlyLowerAvailable ? lowerScored : mainFeatured).length - visibleFeatured.length;
   const visibleLower =
     activeUi.showLower && !onlyLowerAvailable ? lowerScored.slice(0, activeUi.lowerLimit) : [];
   const remainingLower = lowerScored.length - visibleLower.length;
-  const renderedIds = [...visibleFeatured, ...visibleLower].map((event) => event.id);
+  const renderedIds = [...nearYou, ...visibleFeatured, ...visibleLower].map((event) => event.id);
   const handleCardStatus = (event: FeedEvent, status: UserEventStatus | null) => {
     setStatus(event, status, { renderedIds });
   };
@@ -993,6 +1007,30 @@ export function AppHome() {
                 ref={listRef}
                 className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-5 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
               >
+                {nearYou.length > 0 && homeCity !== undefined && (
+                  <h2 id="near-you" className="type-data text-dim">
+                    Near you in {homeCity.countrywide === true ? homeCity.country : homeCity.name}
+                  </h2>
+                )}
+                {nearYou.length > 0 && (
+                  <ol
+                    data-testid="near-you"
+                    aria-labelledby="near-you"
+                    className="grid grid-cols-1 gap-5 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-3"
+                  >
+                    {nearYou.map((event) => (
+                      <EventCard
+                        key={event.id}
+                        event={event}
+                        onStatus={handleCardStatus}
+                        onOpen={openDetails}
+                      />
+                    ))}
+                  </ol>
+                )}
+                {nearYou.length > 0 && (
+                  <h2 className="type-data mt-5 text-dim">Everything else, best match first</h2>
+                )}
                 <ol
                   className="grid grid-cols-1 gap-5 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-3"
                   aria-label={
