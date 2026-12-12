@@ -154,6 +154,9 @@ const NUMERAL: Record<Tier, string> = {
 };
 const RESIZE =
   "transition-[width,height,background-color,opacity,color] duration-500 ease-out motion-reduce:transition-none";
+/** Stations also grow their interchange ring, so the 8+ double ring eases in instead of popping. */
+const STATION_RESIZE =
+  "transition-[width,height,background-color,opacity,box-shadow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
 
 /** Source lanes: each line drops from its label, runs across, then joins the bundle. */
 function sourcePath(index: number, width: number): string {
@@ -435,14 +438,16 @@ export function LandingRoute({ canStart }: { canStart: boolean }) {
               <span className="flex w-10 shrink-0 justify-center pt-1">
                 <span
                   aria-hidden="true"
-                  className={`block rounded-pill border-[3px] ${RESIZE} ${STATION[tier]}`}
+                  className={`block rounded-pill border-[3px] ${STATION_RESIZE} ${STATION[tier]}`}
                   style={{
                     borderColor: line.color,
-                    // An 8+ is an interchange: a second ring, as on the app's route line.
+                    // An 8+ is an interchange: a second ring, as on the app's route line. Every
+                    // station carries the same two shadows (zero-width when off), so the ring can
+                    // grow out smoothly: "none" to a ring can't be interpolated and snaps.
                     boxShadow:
                       tier === "top"
                         ? `0 0 0 3px var(--color-ground), 0 0 0 6px ${line.color}`
-                        : "none",
+                        : `0 0 0 0 var(--color-ground), 0 0 0 0 ${line.color}`,
                   }}
                 />
               </span>

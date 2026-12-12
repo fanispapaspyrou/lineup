@@ -48,7 +48,7 @@ function maskedLines(target: Element, context: gsap.Context) {
 
 /**
  * The landing's motion, scoped to `scope`. Elements opt in with data attributes:
- * hero-title / hero-rise / hero-route for the entrance, section-title and reveal-item (with a
+ * hero-title / hero-rise / hero-chrome for the entrance, section-title and reveal-item (with a
  * data-rule and data-reveal-body inside) for scroll reveals, rail / rail-fill / step-num for the
  * scroll-drawn steps rail. Reduced motion leaves everything in its final state.
  */
@@ -74,12 +74,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
           0,
         );
         hero.from(all(root, "[data-hero-rise]"), { ...RISE, stagger: 0.08 }, 0.35);
-        // The route stays visible from the first frame (it animates its own stations); it only settles up.
-        hero.from(
-          all(root, "[data-hero-route]"),
-          { y: 28, duration: 0.9, ease: "power3.out" },
-          0.3,
-        );
+        // The route diagram starts where it sits (no rise): it animates its own stations.
         hero.call(onBillReady, [], 0.8);
 
         // Section titles rise out of their mask when they scroll in. Work started later joins

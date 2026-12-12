@@ -76,9 +76,9 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
       aria-busy={working}
       data-testid="add-by-link"
     >
-      {/* Phones keep the field's placeholder as the cue; the label stays for screen readers. */}
-      <label htmlFor={inputId} className="sr-only">
-        Add an event by link
+      {/* A plain cue above the field: this is where you add an event Lineup doesn't have yet. */}
+      <label htmlFor={inputId} className="type-data text-dim">
+        Add your own event<span className="sr-only"> by link</span>
       </label>
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
