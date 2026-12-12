@@ -148,7 +148,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
           gsap.set(paper, { yPercent: -100, transformOrigin: "50% 0%" });
           gsap.set(rows, { autoAlpha: 0, y: 8 });
           // Dark until it prints (the CSS resting state is the after-print glow).
-          if (glow !== null) gsap.set(glow, { opacity: 0, scaleX: 0.55, scaleY: 0.7 });
+          if (glow !== null) gsap.set(glow, { opacity: 0, scaleY: 0.6 });
           if (slot !== null) gsap.set(slot, { opacity: 0 });
           ScrollTrigger.create({
             trigger: printed,
@@ -171,11 +171,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
                 const print = gsap.timeline();
                 // The light swells out across the printer over the feed's ease-in: no blinking.
                 if (glow !== null) {
-                  print.to(
-                    glow,
-                    { opacity: 1, scaleX: 1, scaleY: 1, duration: 1.1, ease: "sine.out" },
-                    0,
-                  );
+                  print.to(glow, { opacity: 1, scaleY: 1, duration: 1.1, ease: "sine.out" }, 0);
                 }
                 if (slot !== null)
                   print.to(slot, { opacity: 1, duration: 0.8, ease: "sine.out" }, 0);
@@ -208,11 +204,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
                   .to(paper, { y: 6, rotation: -1.2, duration: 1.4, ease: "elastic.out(1, 0.4)" });
                 // After the tear-off it dims slowly to a low glow that stays on.
                 if (glow !== null) {
-                  print.to(
-                    glow,
-                    { opacity: 0.55, scaleX: 0.9, duration: 2.2, ease: "sine.inOut" },
-                    "<",
-                  );
+                  print.to(glow, { opacity: 0.55, duration: 2.2, ease: "sine.inOut" }, "<");
                 }
                 if (slot !== null)
                   print.to(slot, { opacity: 0.4, duration: 2.2, ease: "sine.inOut" }, "<");

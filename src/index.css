@@ -529,14 +529,18 @@
    motion blooms it and dims it to a low glow that stays on. Reduced motion shows that glow. */
 .printer-glow {
   position: absolute;
-  inset: -30px -28px -44px;
+  inset: -26px 4px -40px;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 42%,
-    color-mix(in srgb, var(--color-accent) 55%, transparent),
-    color-mix(in srgb, var(--color-accent) 22%, transparent) 40%,
-    transparent 75%
+  /* Even along the whole slot: the light fades up and down from it, not in from the ends. */
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--color-accent) 18%, transparent) 30%,
+    color-mix(in srgb, var(--color-accent) 42%, transparent) 42%,
+    color-mix(in srgb, var(--color-accent) 22%, transparent) 60%,
+    transparent
   );
+  border-radius: 24px;
   filter: blur(10px);
   opacity: 0;
 }
@@ -544,13 +548,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--color-accent) 18%,
-    var(--color-accent) 82%,
-    transparent
-  );
+  background: var(--color-accent);
   box-shadow: 0 0 8px 1px var(--color-accent-soft);
   opacity: 0;
 }
