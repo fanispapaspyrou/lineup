@@ -17,8 +17,9 @@ export default defineConfig(({ mode }) => {
       apiPlugin(),
       // Installable PWA (SPEC "Installable PWA"): app shell precached, /api network-first.
       VitePWA({
-        registerType: "autoUpdate",
-        injectRegister: "script-defer",
+        // Updates are applied by src/lib/updates.ts at a safe moment, not mid-use.
+        registerType: "prompt",
+        injectRegister: false,
         includeAssets: ["favicon.svg", "icons/apple-touch-icon.png"],
         manifest: {
           name: "Lineup",
@@ -48,6 +49,7 @@ export default defineConfig(({ mode }) => {
           // API routes (unsubscribe links, test endpoints) are never answered by the app shell.
           navigateFallbackDenylist: [/^\/api\//],
           cleanupOutdatedCaches: true,
+          clientsClaim: true,
           runtimeCaching: [
             {
               // The feed and profile reads work offline from the last good answer. The cache is

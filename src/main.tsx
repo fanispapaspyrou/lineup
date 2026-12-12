@@ -1,5 +1,7 @@
 // First: Chrome's one-shot install event can fire before React mounts.
 import "./lib/install.ts";
+// Then: pick up new deploys (the service worker would otherwise serve the old app).
+import "./lib/updates.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
