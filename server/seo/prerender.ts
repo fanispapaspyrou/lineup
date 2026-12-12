@@ -8,12 +8,12 @@ import { createServer } from "vite";
 import {
   HOME_FAQS,
   SEO_DATE,
-  SEO_PAGES,
   SITE_NAME,
   SITE_ORIGIN,
   type Faq,
   type SeoPageContent,
 } from "../../src/seo/content.js";
+import { ALL_SEO_PAGES, GUIDES_INDEX } from "../../src/seo/pages.js";
 
 const DIST = path.resolve("dist");
 const SEO_BLOCK = /<!-- seo:start -->[\s\S]*?<!-- seo:end -->/;
@@ -24,7 +24,7 @@ interface RouteSpec {
   title: string;
   description: string;
   page?: SeoPageContent;
-  kind: "home" | "privacy" | "guide";
+  kind: "home" | "privacy" | "index" | "guide";
 }
 
 const OG_DESCRIPTION =
@@ -45,7 +45,13 @@ const ROUTES: readonly RouteSpec[] = [
     description:
       "What Lineup collects, why, which processors help run the service, and the choices you have over your data.",
   },
-  ...SEO_PAGES.map((page) => ({
+  {
+    path: GUIDES_INDEX.path,
+    kind: "index",
+    title: GUIDES_INDEX.title,
+    description: GUIDES_INDEX.description,
+  },
+  ...ALL_SEO_PAGES.map((page) => ({
     path: page.path,
     kind: "guide" as const,
     title: page.title,
@@ -82,7 +88,10 @@ function organizationJsonLd(): Record<string, unknown> {
     "@type": "Organization",
     "@id": `${SITE_ORIGIN}/#organization`,
     name: SITE_NAME,
+    alternateName: "Lineup app",
     url: `${SITE_ORIGIN}/`,
+    description:
+      "Lineup is an installable web application that scouts tech opportunities and scores them 0 to 10 for each user.",
     logo: {
       "@type": "ImageObject",
       url: `${SITE_ORIGIN}/icons/icon-512.png`,
@@ -122,19 +131,41 @@ function jsonLdFor(route: RouteSpec): Record<string, unknown> {
     };
   }
 
-  const graph: Record<string, unknown>[] = [
-    organizationJsonLd(),
-    {
-      "@type": "WebPage",
-      "@id": `${url}#webpage`,
-      url,
-      name: route.title,
-      description: route.description,
-      isPartOf: { "@id": `${SITE_ORIGIN}/#website` },
-      about: { "@id": `${SITE_ORIGIN}/#organization` },
-      dateModified: SEO_DATE,
-    },
-  ];
+  const pageType =
+    route.kind === "index"
+      ? "CollectionPage"
+      : route.page?.kind === "article"
+        ? "Article"
+        : "WebPage";
+  const pageSchema: Record<string, unknown> = {
+    "@type": pageType,
+    "@id": `${url}#webpage`,
+    url,
+    name: route.title,
+    description: route.description,
+    isPartOf: { "@id": `${SITE_ORIGIN}/#website` },
+    about: { "@id": `${SITE_ORIGIN}/#organization` },
+    author: { "@id": `${SITE_ORIGIN}/#organization` },
+    datePublished: SEO_DATE,
+    dateModified: SEO_DATE,
+  };
+  if (route.page?.kind === "article") {
+    pageSchema.headline = route.page.heading;
+    pageSchema.mainEntityOfPage = url;
+  }
+  if (route.kind === "index") {
+    pageSchema.mainEntity = {
+      "@type": "ItemList",
+      itemListElement: ALL_SEO_PAGES.map((page, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        name: page.heading,
+        url: absoluteUrl(page.path),
+      })),
+    };
+  }
+
+  const graph: Record<string, unknown>[] = [organizationJsonLd(), pageSchema];
 
   if (route.page !== undefined) {
     graph.push({ ...faqJsonLd(route.page.faqs), "@id": `${url}#faq` });
@@ -152,12 +183,16 @@ function jsonLdFor(route: RouteSpec): Record<string, unknown> {
 }
 
 export function renderSeoBlock(
-  route: Pick<RouteSpec, "path" | "title" | "description"> & { jsonLd?: Record<string, unknown> },
+  route: Pick<RouteSpec, "path" | "title" | "description"> & {
+    jsonLd?: Record<string, unknown>;
+    page?: SeoPageContent;
+  },
 ): string {
   const url = absoluteUrl(route.path);
   const title = escapeHtml(route.title);
   const description = escapeHtml(route.description);
   const ogDescription = escapeHtml(route.path === "/" ? OG_DESCRIPTION : route.description);
+  const ogType = route.page?.kind === "article" ? "article" : "website";
   const jsonLd = route.jsonLd ?? jsonLdFor(route as RouteSpec);
   const json = JSON.stringify(jsonLd).replaceAll("<", "\\u003c");
   return `<!-- seo:start -->
@@ -165,7 +200,7 @@ export function renderSeoBlock(
     <meta name="description" content="${description}" />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="${url}" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content="${ogType}" />
     <meta property="og:site_name" content="${SITE_NAME}" />
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${ogDescription}" />
@@ -228,6 +263,7 @@ function renderRoute(
     Landing: React.ComponentType;
     Privacy: React.ComponentType;
     SeoPage: React.ComponentType<{ page: SeoPageContent }>;
+    SeoIndexPage: React.ComponentType;
     SessionContext: React.ComponentType<{
       value: { status: "signed-out" };
       children?: React.ReactNode;
@@ -235,13 +271,15 @@ function renderRoute(
     StaticRouter: React.ComponentType<{ location: string; children?: React.ReactNode }>;
   },
 ): string {
-  const { Landing, Privacy, SeoPage, SessionContext, StaticRouter } = modules;
+  const { Landing, Privacy, SeoPage, SeoIndexPage, SessionContext, StaticRouter } = modules;
   const page =
     route.kind === "home"
       ? React.createElement(Landing)
       : route.kind === "privacy"
         ? React.createElement(Privacy)
-        : React.createElement(SeoPage, { page: route.page as SeoPageContent });
+        : route.kind === "index"
+          ? React.createElement(SeoIndexPage)
+          : React.createElement(SeoPage, { page: route.page as SeoPageContent });
   return renderToString(
     React.createElement(
       StaticRouter,
@@ -274,6 +312,7 @@ export async function prerender(): Promise<void> {
       Landing: landingModule.Landing as React.ComponentType,
       Privacy: privacyModule.Privacy as React.ComponentType,
       SeoPage: seoModule.SeoPage as React.ComponentType<{ page: SeoPageContent }>,
+      SeoIndexPage: seoModule.SeoIndexPage as React.ComponentType,
       SessionContext: sessionModule.SessionContext as React.ComponentType<{
         value: { status: "signed-out" };
         children?: React.ReactNode;

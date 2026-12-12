@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { apiPlugin } from "./server/api/vite-plugin.js";
+import { ALL_SEO_PAGES } from "./src/seo/pages.js";
 
 /** Shared with session.tsx, which deletes it on sign-out. */
 const API_CACHE = "lineup-api";
@@ -45,13 +46,15 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
           navigateFallback: "/index.html",
-          // API routes (unsubscribe links, test endpoints) are never answered by the app shell.
+          // API and prerendered public routes are never answered by the navigation fallback.
           navigateFallbackDenylist: [
             /^\/api\//,
             /^\/$/,
             /^\/privacy\/?$/,
-            /^\/hackathons(?:\/athens)?\/?$/,
-            /^\/tech-opportunities-for-students\/?$/,
+            /^\/guides\/?$/,
+            ...ALL_SEO_PAGES.map(
+              ({ path }) => new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?$`),
+            ),
           ],
           cleanupOutdatedCaches: true,
           runtimeCaching: [

@@ -250,6 +250,12 @@ export function Landing() {
           <Wordmark />
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link
+              to="/guides"
+              className="inline-flex min-h-11 items-center underline hover:text-fg"
+            >
+              Guides
+            </Link>
+            <Link
               to="/hackathons"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >

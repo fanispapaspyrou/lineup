@@ -45,6 +45,7 @@ export interface SeoLink {
 
 export interface SeoPageContent {
   path: string;
+  kind?: "guide" | "article";
   title: string;
   description: string;
   heading: string;
