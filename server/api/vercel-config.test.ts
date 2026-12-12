@@ -18,10 +18,10 @@ describe("vercel.json", () => {
     expect(config.functions["api/[...route].ts"]?.maxDuration).toBe(60);
   });
 
-  it("keeps the SPA fallback off /api", () => {
+  it("keeps the empty app-shell fallback off /api", () => {
     expect(config.rewrites.at(-1)).toEqual({
       source: "/((?!api/).*)",
-      destination: "/index.html",
+      destination: "/app-shell.html",
     });
   });
 

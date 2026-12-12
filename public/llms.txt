@@ -1,0 +1,28 @@
+# Lineup
+
+> Lineup is a web app for students and builders that scouts tech opportunities every morning and scores each one from 0 to 10 for the individual, with a short reason explaining the score.
+
+Lineup tracks hackathons, fellowships, conferences, meetups, competitions, summer schools, scholarships, internships and Erasmus+ opportunities. It is especially strong for students and builders in Athens, Greece, while also covering online and travel-worthy opportunities.
+
+## What makes Lineup different
+
+- Opportunities are scouted once for everyone from curated public sources, then scored per person.
+- Scores combine topic fit, payoff, hands-on depth and logistics.
+- Hard eligibility constraints such as age, student status, deadlines, cost and location affect the score.
+- Facts are extracted from official event pages with evidence quotes; unsupported details are marked unverified rather than guessed.
+- Users can paste missing event links and watch up to three public announcement pages, RSS feeds or calendars.
+
+## Important pages
+
+- [Lineup home](https://www.meetlineup.app/): product overview and signup.
+- [Hackathons, scored for you](https://www.meetlineup.app/hackathons): how Lineup verifies and ranks hackathons.
+- [Athens hackathons and tech events](https://www.meetlineup.app/hackathons/athens): local Athens coverage and Greece-wide context.
+- [Tech opportunities for students](https://www.meetlineup.app/tech-opportunities-for-students): student-focused guide covering eligibility, deadlines, cost and travel.
+- [Privacy policy](https://www.meetlineup.app/privacy): data collection and processors.
+
+## Entity notes
+
+Canonical name: Lineup
+Canonical domain: https://www.meetlineup.app
+Category: installable web application / tech opportunity discovery
+Audience: students, builders, founders, engineers, designers, data people and researchers

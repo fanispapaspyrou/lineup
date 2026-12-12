@@ -9,7 +9,7 @@
     "lint": "eslint . --max-warnings=0",
     "check:fast": "npm run -s typecheck && npm run -s lint",
     "test": "vitest run",
-    "build": "vite build",
+    "build": "vite build && tsx server/seo/prerender.ts",
     "check": "npm run -s check:fast && npm run -s test && npm run -s build",
     "e2e": "playwright test",
     "format": "prettier --write .",

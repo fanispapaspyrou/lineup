@@ -5,6 +5,7 @@ import { InstallApp } from "../components/InstallApp.tsx";
 import { LandingRoute } from "../components/LandingRoute.tsx";
 import { accentLook, buttonBase, ghostLook, pageClass, Wordmark } from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
+import { HOME_FAQS } from "../seo/content.ts";
 import type { FeedEvent } from "../shared/api.ts";
 import { useLandingMotion } from "./landing-motion.ts";
 
@@ -195,6 +196,30 @@ export function Landing() {
           </div>
         </section>
 
+        <section aria-labelledby="faq">
+          <div className={`${pageClass} flex flex-col gap-8 py-16 lg:py-20`}>
+            <h2
+              id="faq"
+              data-section-title
+              className="type-display text-display-xl lg:text-display-2xl"
+            >
+              Frequently asked questions
+            </h2>
+            <div className="grid gap-6 md:grid-cols-2">
+              {HOME_FAQS.map((faq) => (
+                <section key={faq.question} data-reveal-item className="flex flex-col gap-2">
+                  <h3 data-reveal-body className="type-display text-display-md">
+                    {faq.question}
+                  </h3>
+                  <p data-reveal-body className="leading-relaxed text-dim">
+                    {faq.answer}
+                  </p>
+                </section>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section className="bg-surface">
           <div
             className={`${pageClass} flex flex-col items-center gap-8 py-16 text-center lg:py-24`}
@@ -223,9 +248,26 @@ export function Landing() {
           className={`${pageClass} flex items-center justify-between gap-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-dim`}
         >
           <Wordmark />
-          <Link to="/privacy" className="inline-flex min-h-11 items-center underline hover:text-fg">
-            Privacy
-          </Link>
+          <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link
+              to="/hackathons"
+              className="inline-flex min-h-11 items-center underline hover:text-fg"
+            >
+              Hackathons
+            </Link>
+            <Link
+              to="/tech-opportunities-for-students"
+              className="inline-flex min-h-11 items-center underline hover:text-fg"
+            >
+              Students
+            </Link>
+            <Link
+              to="/privacy"
+              className="inline-flex min-h-11 items-center underline hover:text-fg"
+            >
+              Privacy
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

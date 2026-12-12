@@ -46,7 +46,13 @@ export default defineConfig(({ mode }) => {
           globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
           navigateFallback: "/index.html",
           // API routes (unsubscribe links, test endpoints) are never answered by the app shell.
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/$/,
+            /^\/privacy\/?$/,
+            /^\/hackathons(?:\/athens)?\/?$/,
+            /^\/tech-opportunities-for-students\/?$/,
+          ],
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {
