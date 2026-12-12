@@ -19,7 +19,7 @@ import { negligiblePrizes, prizesPending } from "./prizes.js";
 import { SafeHttp } from "./safe-http.js";
 import { pollCustomSources } from "../sources/watched-sources.js";
 import { buildSources } from "./sources/index.js";
-import type { ScoutedEvent, StoredEvent } from "./types.js";
+import type { RegistrationUpdate, ScoutedEvent, StoredEvent } from "./types.js";
 
 export interface RunSummary {
   runId: number;
@@ -30,6 +30,7 @@ export interface RunSummary {
   itemsNew: number;
   extracted: number;
   llmCalls: number;
+  escalations: number;
   costUsd: number;
   errors: string[];
   /** The run row could not be written: the CLI exits non-zero so the scheduled job fails. */
@@ -316,6 +317,8 @@ export async function runPipeline(
   try {
     // Each adapter fails alone; the run continues with the others.
     const survivors: ScoutedEvent[] = [];
+    const registrations = new Map<string, RegistrationUpdate>();
+    const priority = { confirmed: 0, open: 1, waitlist: 2, "sold-out": 3, cancelled: 4 };
     const fetchErrors = new Map<string, string | null>();
     for (const source of sources) {
       if (source.cadence === "weekly" && deps.mode === "live") {
@@ -328,6 +331,13 @@ export async function runPipeline(
       try {
         const result = await source.fetch();
         fetchErrors.set(source.name, null);
+        for (const change of result.registrations ?? []) {
+          const key = change.source + ":" + change.sourceId;
+          const previous = registrations.get(key);
+          if (!previous || priority[change.registration] > priority[previous.registration]) {
+            registrations.set(key, change);
+          }
+        }
         if (source.cadence === "weekly" && deps.mode === "live") {
           await store.saveSetting(
             sourceLastRunKey(source.name),
@@ -361,6 +371,11 @@ export async function runPipeline(
     }
 
     for (const event of survivors) {
+      const state = registrations.get(event.source + ":" + event.sourceId)?.registration;
+      if (state === "sold-out" || state === "cancelled") {
+        itemsFiltered++;
+        continue;
+      }
       if ((await store.insertIfNew(event, startedAt)) !== null) itemsNew++;
       else {
         // Events stored before their source gave listing text (or whose listing changed) get it now.
@@ -370,6 +385,7 @@ export async function runPipeline(
       }
     }
 
+    if (registrations.size) await store.refreshRegistrations([...registrations.values()]);
     const deadlineAt = Date.now() + timeBudgetMs;
     if (options.revalidate === true) {
       // Maintenance only. Never fetch paid fallbacks, ingest new items or poll watched sources.
@@ -438,6 +454,7 @@ export async function runPipeline(
     itemsNew,
     extracted: llm.extracted,
     llmCalls: llm.llmCalls,
+    escalations: llm.escalations ?? 0,
     costUsd: Math.round(llm.costUsd * 1e6) / 1e6,
     errors,
     failed,

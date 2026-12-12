@@ -151,6 +151,8 @@ function jsonLdFor(route: RouteSpec): Record<string, unknown> {
   };
   if (route.page?.kind === "article") {
     pageSchema.headline = route.page.heading;
+    pageSchema.publisher = { "@id": `${SITE_ORIGIN}/#organization` };
+    pageSchema.image = `${SITE_ORIGIN}/og.png`;
     pageSchema.mainEntityOfPage = url;
   }
   if (route.kind === "index") {
@@ -206,6 +208,7 @@ export function renderSeoBlock(
     <meta property="og:description" content="${ogDescription}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:image" content="${SITE_ORIGIN}/og.png" />
+    <meta property="og:image:alt" content="Lineup — tech opportunities scored for you" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -220,13 +223,20 @@ export function injectPrerenderedHtml(shell: string, routePath: string, html: st
   if (!ROOT_HTML.test(shell)) throw new Error("dist/index.html does not contain an empty #root");
   return shell.replace(
     ROOT_HTML,
-    `<div id="root" data-prerendered-path="${escapeHtml(routePath)}">${html}</div>`,
+    () => `<div id="root" data-prerendered-path="${escapeHtml(routePath)}">${html}</div>`,
   );
 }
 
 export function withSeoBlock(shell: string, block: string): string {
   if (!SEO_BLOCK.test(shell)) throw new Error("index.html is missing the seo marker block");
-  return shell.replace(SEO_BLOCK, block);
+  return shell.replace(SEO_BLOCK, () => block);
+}
+
+export function privateShell(shell: string): string {
+  return withSeoBlock(
+    shell,
+    '<title>Lineup</title>\n    <meta name="robots" content="noindex,nofollow" />',
+  );
 }
 
 export function outputFileFor(routePath: string): string {
@@ -291,7 +301,8 @@ function renderRoute(
 
 export async function prerender(): Promise<void> {
   const shell = await readFile(path.join(DIST, "index.html"), "utf8");
-  await writeFile(path.join(DIST, "app-shell.html"), shell);
+  const appShell = privateShell(shell);
+  await writeFile(path.join(DIST, "app-shell.html"), appShell);
 
   const vite = await createServer({
     server: { middlewareMode: true },
@@ -341,7 +352,9 @@ export async function prerender(): Promise<void> {
       .digest("hex");
     const swPath = path.join(DIST, "sw.js");
     const sw = await readFile(swPath, "utf8");
-    await writeFile(swPath, replacePrecacheRevision(sw, "index.html", indexRevision));
+    const withHome = replacePrecacheRevision(sw, "index.html", indexRevision);
+    const shellRevision = createHash("md5").update(appShell).digest("hex");
+    await writeFile(swPath, replacePrecacheRevision(withHome, "app-shell.html", shellRevision));
     console.log(
       `prerendered ${String(ROUTES.length)} routes, wrote sitemap.xml and repaired sw.js`,
     );

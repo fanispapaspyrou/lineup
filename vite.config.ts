@@ -3,7 +3,6 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { apiPlugin } from "./server/api/vite-plugin.js";
-import { ALL_SEO_PAGES } from "./src/seo/pages.js";
 
 /** Shared with session.tsx, which deletes it on sign-out. */
 const API_CACHE = "lineup-api";
@@ -18,8 +17,9 @@ export default defineConfig(({ mode }) => {
       apiPlugin(),
       // Installable PWA (SPEC "Installable PWA"): app shell precached, /api network-first.
       VitePWA({
-        registerType: "autoUpdate",
-        injectRegister: "script-defer",
+        // Updates are applied by src/lib/updates.ts at a safe moment, not mid-use.
+        registerType: "prompt",
+        injectRegister: false,
         includeAssets: ["favicon.svg", "icons/apple-touch-icon.png"],
         manifest: {
           name: "Lineup",
@@ -45,18 +45,16 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-          navigateFallback: "/index.html",
-          // API and prerendered public routes are never answered by the navigation fallback.
-          navigateFallbackDenylist: [
-            /^\/api\//,
-            /^\/$/,
-            /^\/privacy\/?$/,
-            /^\/guides\/?$/,
-            ...ALL_SEO_PAGES.map(
-              ({ path }) => new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?$`),
-            ),
+          // prerender.ts supplies the final revisions after generating both HTML documents.
+          additionalManifestEntries: [{ url: "app-shell.html", revision: "0".repeat(32) }],
+          navigateFallback: "/app-shell.html",
+          // Workbox matches pathname + search. Never substitute marketing HTML for accounts,
+          // or the private shell for public guides, campaign links, asset paths or APIs.
+          navigateFallbackAllowlist: [
+            /^\/(?:app|onboarding|sources|signin|signup|forgot-password|reset-password)\/?(?:\?.*)?$/,
           ],
           cleanupOutdatedCaches: true,
+          clientsClaim: true,
           runtimeCaching: [
             {
               // The feed and profile reads work offline from the last good answer. The cache is

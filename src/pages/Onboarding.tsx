@@ -11,6 +11,7 @@ import {
   Loading,
   Masthead,
 } from "../components/ui.tsx";
+import { trackOnSuccess } from "../lib/analytics.ts";
 import { api, ApiFailure } from "../lib/api.ts";
 import { useSession } from "../lib/session-context.ts";
 import type { MeResponse } from "../shared/api.ts";
@@ -230,12 +231,14 @@ export function Onboarding() {
       focusFirstError(local);
       return;
     }
+    const saved = trackOnSuccess("profile_saved", { editing });
     setSaving(true);
     try {
       await api("/me", {
         method: "PUT",
         body: JSON.stringify(toPayload(form)),
       });
+      saved();
       void navigate("/app", { replace: true });
     } catch (caught) {
       const fields = caught instanceof ApiFailure ? caught.body.fields : undefined;
@@ -580,7 +583,11 @@ function focusFirstError(errors: Record<string, string>) {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
-      <Masthead to="/app" />
+      <Masthead to="/app">
+        <a href="/privacy" className="inline-flex min-h-11 items-center underline">
+          Privacy
+        </a>
+      </Masthead>
       <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 pt-10 sm:px-6">
         {children}
       </main>

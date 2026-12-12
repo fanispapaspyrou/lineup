@@ -105,6 +105,28 @@ describe("luma-nearby toSourceItem", () => {
     geo_address_info: { city: "Athina", country: "Greece" },
   };
 
+  it("passes availability separately, keeping waitlists and skipping full or cancelled events", async () => {
+    const entries = ["open", "sold-out", "waitlist", "sold-out", "cancelled", "unknown"].map(
+      (state, index) => ({
+        event: { ...base, api_id: String(index) },
+        registration_availability: state,
+        waitlist_active: index === 3,
+      }),
+    );
+    const http = new PageHttp({ [lumaNearbyPageUrl(athens, null)]: JSON.stringify({ entries }) });
+    const result = await new LumaNearbySource(http, athens, "Europe/Athens").fetch();
+    expect(result.items.map((item) => item.sourceId)).toEqual(
+      ["0", "2", "3", "5"].map(lumaSourceId),
+    );
+    expect(result.registrations?.map((r) => r.registration)).toEqual([
+      "open",
+      "sold-out",
+      "waitlist",
+      "waitlist",
+      "cancelled",
+    ]);
+  });
+
   it("reads dates in the event's own zone, else the home zone", () => {
     expect(toSourceItem({ event: base }, "UTC", "Athens")?.startDate).toBe("2026-12-11");
     const noZone = { event: { ...base, timezone: "Not/AZone" } };

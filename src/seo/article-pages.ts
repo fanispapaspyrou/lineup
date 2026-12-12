@@ -110,10 +110,43 @@ export const ARTICLE_SEO_PAGES: readonly SeoPageContent[] = [
       "Where Athens tech events actually live: Meetup groups, Luma calendars, university pages and community feeds, and how to track them without ten tabs.",
     heading: "Where Athens tech events actually live",
     intro:
-      "Athens tech events are scattered across Meetup groups, Luma calendars, university announcement pages and community sites. This guide maps where they hide and explains why a watched, scored feed beats manual tracking.",
+      "Athens tech events are scattered across Meetup groups, Luma calendars, university announcement pages and community sites. Use these public calendars to find a talk, check the venue and register directly with the organizer.",
     sections: [
       {
-        heading: "The sources, by kind",
+        heading: "Athens community directory",
+        paragraphs: [
+          "For a talk on campus, check the department notice for visitor access and the exact room. For a meetup, check the organizer’s RSVP link and waitlist before heading across town. These links were checked on 12 December 2026.",
+        ],
+        sources: [
+          {
+            label: "NKUA Informatics and Telecommunications",
+            description: "Department lectures, workshops and academic events.",
+            href: "https://www.di.uoa.gr/events",
+          },
+          {
+            label: "NTUA Career Office",
+            description: "Seminars and schools with their application instructions.",
+            href: "https://career-net.ntua.gr/category/seminars/",
+          },
+          {
+            label: "Athens Python Users",
+            description: "Talks and community meetings for Python developers.",
+            href: "https://www.meetup.com/athens-python-users-meetup/",
+          },
+          {
+            label: "Athens Kubernetes Meetup",
+            description: "Infrastructure and cloud-native engineering sessions.",
+            href: "https://www.meetup.com/athens-kubernetes-meetup/",
+          },
+          {
+            label: "Global AI Athens",
+            description: "AI community announcements and event registration.",
+            href: "https://www.meetup.com/global-ai-athens/",
+          },
+        ],
+      },
+      {
+        heading: "Where to look next",
         paragraphs: [
           "Developer meetups often live on Meetup. Startup, AI and community events often appear on Luma. University seminars, career-office opportunities and entrepreneurship programmes live on department pages and RSS feeds. Competitions and hackathons can appear on global platforms before local communities repost them.",
           "That fragmentation is the core problem. There is no single public page that reliably represents the Athens tech scene.",
@@ -188,6 +221,334 @@ export const ARTICLE_SEO_PAGES: readonly SeoPageContent[] = [
       { label: "Home", href: "/" },
       { label: "Guides", href: "/guides" },
       { label: "Athens tech scene" },
+    ],
+  },
+  {
+    path: "/guides/summer-programmes",
+    kind: "article",
+    title: "Tech fellowships and summer schools — Lineup",
+    description:
+      "Compare tech fellowships, mentored projects and summer schools by time commitment, funding, eligibility and what you can show afterwards.",
+    heading: "Which summer programme is worth applying for?",
+    intro:
+      "A summer school can teach you a method in a week. A research placement can take most of your summer. Before writing either application, decide what you want to have in hand by September.",
+    sections: [
+      {
+        heading: "Start with the work",
+        paragraphs: [
+          "If you want a research reference, check who supervises the project and how often you will meet. For a summer school, look for a lab or assessed project. For open source, read the contribution guide and try building the code before proposing a change.",
+        ],
+        sources: [
+          {
+            label: "CERN Summer Student Programme",
+            description:
+              "Look at research placements for computing, engineering, physics and maths students. Follow CERN’s current call for eligibility.",
+            href: "https://home.cern/summer-student-programme",
+          },
+          {
+            label: "Google Summer of Code",
+            description:
+              "Review the stages of a mentored open-source project and the contributor timeline.",
+            href: "https://summerofcode.withgoogle.com/how-it-works",
+          },
+        ],
+      },
+      {
+        heading: "Compare two offers on the same basis",
+        paragraphs: [
+          "Suppose a school waives €500 in tuition but leaves you €320 in transport and €430 in housing. Your cost is still €750 before food. For a paid placement, subtract those same expenses from your stipend. Ask when the first payment arrives before booking travel.",
+        ],
+      },
+      {
+        heading: "Give a referee enough context",
+        paragraphs: [
+          "Send the call, the closing time with its time zone and two sentences about the project you worked on together. Check whether the programme needs a letter uploaded by the referee or only contact details. Keep a second choice if your dates overlap with exams.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Is a fellowship always funded?",
+        answer: "No. Check the award, expenses it covers and payment schedule in the current call.",
+      },
+      {
+        question: "Can I apply before graduating?",
+        answer:
+          "Each call sets its own rules. Check when you need to be enrolled and how many semesters you must have completed.",
+      },
+      {
+        question: "What belongs in a short proposal?",
+        answer:
+          "State one question, the work you can finish in the available weeks, and how someone could check the result.",
+      },
+    ],
+    related: [
+      {
+        href: "/fellowships",
+        label: "Fellowships",
+        description: "Compare programmes against your goals.",
+      },
+      {
+        href: "/guides/application-deadlines",
+        label: "Application deadlines",
+        description: "Work back from the deadline and leave time for references.",
+      },
+      {
+        href: "/guides/erasmus-deadlines",
+        label: "Erasmus+ deadlines",
+        description: "Separate nomination, application and learning agreement dates.",
+      },
+    ],
+    breadcrumbs: [
+      { label: "Home", href: "/" },
+      { label: "Guides", href: "/guides" },
+      { label: "Tech fellowships and summer schools" },
+    ],
+  },
+  {
+    path: "/guides/erasmus-deadlines",
+    kind: "article",
+    title: "Erasmus+ deadlines for students — Lineup",
+    description:
+      "Track the home university call, host application and learning agreement separately so your exchange plans survive timetable changes.",
+    heading: "Plan an Erasmus+ semester around three deadlines",
+    intro:
+      "A destination university can still be accepting students when your department has already closed nominations. Start with your home institution and build your calendar from the current call.",
+    sections: [
+      {
+        heading: "1. Find the call that covers your department",
+        paragraphs: [
+          "For an Erasmus+ study exchange, contact the international office at your own institution. Check the academic year, the semester and the partner list for your degree. A previous year’s notice is useful for planning but cannot confirm this year’s deadline.",
+        ],
+        sources: [
+          {
+            label: "European Commission study exchange guide",
+            description: "Read how selection, academic recognition and financial support work.",
+            href: "https://erasmus-plus.ec.europa.eu/opportunities/individuals/students/studying-abroad",
+          },
+          {
+            label: "University of Athens Erasmus+ office",
+            description:
+              "Start here if you study at NKUA, then follow your department’s current instructions.",
+            href: "https://www.interel.uoa.gr/erasmus/",
+          },
+        ],
+      },
+      {
+        heading: "2. Track the host application separately",
+        paragraphs: [
+          "After selection, ask who sends the nomination and how the host confirms it. Record the host portal deadline separately. Keep the receipt and check language certificates, transcript translations and accommodation deadlines before the portal opens.",
+        ],
+      },
+      {
+        heading: "3. Agree on courses before committing",
+        paragraphs: [
+          "Match host modules to home requirements by semester, credits and assessment. For a computing lab, confirm access to equipment and the language used in practical sessions. Save an approved alternative if a course fills up. Follow both institutions’ instructions for signing or changing the learning agreement.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Is there one deadline for all Greek universities?",
+        answer: "No. Use the current call for your own institution and department.",
+      },
+      {
+        question: "Does nomination count as a host application?",
+        answer:
+          "Check with the host. A nomination may still require you to submit documents through a separate portal.",
+      },
+      {
+        question: "When should I check funding?",
+        answer:
+          "Before committing to housing or travel. Ask which expenses the grant covers and when you can expect each payment.",
+      },
+    ],
+    related: [
+      {
+        href: "/erasmus-and-exchanges",
+        label: "Exchange opportunities",
+        description: "Consider funding, location and eligibility together.",
+      },
+      {
+        href: "/guides/application-deadlines",
+        label: "Application deadlines",
+        description: "Work back from the deadline and leave time for references.",
+      },
+      {
+        href: "/guides/summer-programmes",
+        label: "Summer programmes",
+        description: "Compare supervision, funding and the work you will do.",
+      },
+    ],
+    breadcrumbs: [
+      { label: "Home", href: "/" },
+      { label: "Guides", href: "/guides" },
+      { label: "Erasmus+ deadlines for students" },
+    ],
+  },
+  {
+    path: "/guides/application-deadlines",
+    kind: "article",
+    title: "Application deadline checklist — Lineup",
+    description:
+      "A simple calendar for registration, applications and project submissions, with a worked example and a plan for ambiguous time zones.",
+    heading: "How to track hackathon and programme deadlines",
+    intro:
+      "Registration can close before the build weekend, and the final submission can have its own cutoff. Put each action on your calendar while the organizer’s page is still open.",
+    sections: [
+      {
+        heading: "Keep the original time next to your local time",
+        paragraphs: [
+          "Copy the date, year, exact time, time zone and source link into the calendar note. If the page says only “Friday”, ask the organizer and aim for Thursday. Use the time zone for the event date, since daylight saving changes can move the offset.",
+        ],
+      },
+      {
+        heading: "Work backwards from submission",
+        paragraphs: [
+          "Suppose proposals close on Friday at 18:00 in Athens. On Monday, confirm every teammate has an account. By Wednesday, collect the proposal and any permissions. On Thursday, upload a first version and open it from a second browser. On Friday, confirm the portal shows a submitted entry.",
+        ],
+      },
+      {
+        heading: "Separate a reminder from a receipt",
+        paragraphs: [
+          "In Lineup, save the opportunity and export the application deadline if it is available. Set your own calendar alerts. An exported calendar file is a snapshot. Recheck the organizer’s page before submitting and keep the confirmation email or receipt.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "What if only the event date is listed?",
+        answer:
+          "Leave the application deadline unknown. Contact the organizer and set a separate date to follow up.",
+      },
+      {
+        question: "Does saving an event register me?",
+        answer: "No. Register on the organizer’s site and check for confirmation.",
+      },
+      {
+        question: "Will a digest replace my calendar reminder?",
+        answer:
+          "No. A digest can highlight a saved deadline within seven days if digests are enabled. Keep your own alert for every required step.",
+      },
+    ],
+    related: [
+      {
+        href: "/hackathon-deadline-tracker",
+        label: "Deadline tracking",
+        description: "See how Lineup handles missing and upcoming deadlines.",
+      },
+      {
+        href: "/guides/how-to-choose-a-hackathon",
+        label: "Choosing a hackathon",
+        description: "Decide how much time to commit.",
+      },
+      {
+        href: "/guides/erasmus-deadlines",
+        label: "Erasmus+ deadlines",
+        description: "Separate nomination, application and learning agreement dates.",
+      },
+    ],
+    breadcrumbs: [
+      { label: "Home", href: "/" },
+      { label: "Guides", href: "/guides" },
+      { label: "Application deadline checklist" },
+    ],
+  },
+  {
+    path: "/guides/thessaloniki-tech-scene",
+    kind: "article",
+    title: "Thessaloniki tech communities — Lineup",
+    description:
+      "Start with PyThess, local JavaScript and DevOps groups, AI Builders SKG and Aristotle University events. Lineup coverage is in beta.",
+    heading: "Find a developer meetup in Thessaloniki",
+    intro:
+      "Thessaloniki coverage is in beta. Start with a community that works on your topic, then check its latest announcement for the venue, language and registration link. These are places to look, not a calendar of confirmed dates.",
+    sections: [
+      {
+        heading: "Bring a specific question to a meetup",
+        paragraphs: [
+          "For a Python project that works locally but fails in production, begin with PyThess for the code and the DevOps group for deployment. If the problem is in the browser, try the JavaScript group. Check recent talks before deciding where to spend the evening.",
+        ],
+        sources: [
+          {
+            label: "PyThess",
+            description: "Community news and meeting information for Python users.",
+            href: "https://www.pythess.org/",
+          },
+          {
+            label: "SKG JavaScript",
+            description: "Look for browser, tooling and JavaScript talks.",
+            href: "https://www.meetup.com/skg-js/",
+          },
+          {
+            label: "Thessaloniki DevOps",
+            description: "Look for infrastructure, deployment and reliability sessions.",
+            href: "https://www.meetup.com/thessaloniki-devops-meetup/",
+          },
+          {
+            label: "AI Builders SKG",
+            description: "Check the next session for hands-on AI topics and prerequisites.",
+            href: "https://www.meetup.com/ai-builders-skg/",
+          },
+        ],
+      },
+      {
+        heading: "Check the campus calendar separately",
+        paragraphs: [
+          "For seminars and academic talks, read the university announcement. Confirm whether the event is open to visitors, and copy the building and room number. A department name alone may be too vague to find the room on campus.",
+        ],
+        sources: [
+          {
+            label: "Aristotle University ECE",
+            description: "Events published by the School of Electrical and Computer Engineering.",
+            href: "https://ece.auth.gr/category/nea/ekdiloseis/",
+          },
+        ],
+      },
+      {
+        heading: "Use the beta feed as a shortlist",
+        paragraphs: [
+          "Set Thessaloniki as your home and pick nearby opportunities. If you also choose online or travel options, check the format before making plans. Add a missing public event by link. For a recurring series, watch the organizer’s public calendar instead of adding each meetup separately.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        question: "Is Thessaloniki coverage as broad as Athens?",
+        answer: "No. The local feed is in beta and some announcements will be missing.",
+      },
+      {
+        question: "Are all university seminars public?",
+        answer:
+          "Check the announcement for access rules and ask the department if it does not specify.",
+      },
+      {
+        question: "What if the group has no upcoming event listed?",
+        answer:
+          "Check its last announcement for a calendar change. Never rely on a past venue or a recurring date alone.",
+      },
+    ],
+    related: [
+      {
+        href: "/hackathons/greece",
+        label: "Hackathons in Greece",
+        description: "Look beyond local meetups for longer events.",
+      },
+      {
+        href: "/tech-opportunities-for-students",
+        label: "Student opportunities",
+        description: "Compare programmes, events and internships.",
+      },
+      {
+        href: "/guides/athens-tech-scene",
+        label: "Athens communities",
+        description: "Explore the Athens directory.",
+      },
+    ],
+    breadcrumbs: [
+      { label: "Home", href: "/" },
+      { label: "Guides", href: "/guides" },
+      { label: "Thessaloniki tech communities" },
     ],
   },
 ];

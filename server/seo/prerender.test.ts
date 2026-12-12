@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   injectPrerenderedHtml,
   outputFileFor,
+  privateShell,
   replacePrecacheRevision,
   sitemapXml,
   withSeoBlock,
@@ -20,6 +21,25 @@ describe("SEO prerender HTML helpers", () => {
     const output = injectPrerenderedHtml(shell, "/hackathons", "<main>Guide</main>");
     expect(output).toContain('data-prerendered-path="/hackathons"');
     expect(output).toContain("<main>Guide</main>");
+  });
+
+  it("keeps all public metadata out of the private offline and auth shell", () => {
+    const result = privateShell(
+      shell.replace(
+        "<title>Old</title>",
+        '<link rel="canonical" href="/" /><meta name="robots" content="index,follow" />',
+      ),
+    );
+    expect(result).toContain("noindex,nofollow");
+    expect(result).not.toContain("canonical");
+    expect(result.match(/<title>/g)).toHaveLength(1);
+    expect(result).toContain('<div id="root"></div>');
+  });
+
+  it("keeps literal dollar sequences in content and metadata", () => {
+    const text = "Prize $&";
+    expect(injectPrerenderedHtml(shell, "/", text)).toContain(text);
+    expect(withSeoBlock(shell, text)).toContain(text);
   });
 
   it("writes nested routes as directory indexes", () => {

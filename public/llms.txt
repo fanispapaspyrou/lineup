@@ -29,6 +29,16 @@ Lineup tracks hackathons, fellowships, conferences, meetups, competitions, summe
 - [AI hackathons](https://www.meetlineup.app/ai-hackathons): AI and machine-learning events.
 - [Privacy policy](https://www.meetlineup.app/privacy): data collection and processors.
 
+- [Athens communities](https://www.meetlineup.app/guides/athens-tech-scene)
+- [Thessaloniki communities, beta](https://www.meetlineup.app/guides/thessaloniki-tech-scene)
+- [Choosing a hackathon](https://www.meetlineup.app/guides/how-to-choose-a-hackathon)
+- [Summer programmes](https://www.meetlineup.app/guides/summer-programmes)
+- [Erasmus+ deadlines](https://www.meetlineup.app/guides/erasmus-deadlines)
+- [Application deadlines](https://www.meetlineup.app/guides/application-deadlines)
+- [Deadline tracker](https://www.meetlineup.app/hackathon-deadline-tracker)
+- [Student internships](https://www.meetlineup.app/internships-for-students)
+- [Erasmus+ and exchanges](https://www.meetlineup.app/erasmus-and-exchanges)
+
 ## Entity notes
 
 Canonical name: Lineup

@@ -14,13 +14,13 @@ export const PRODUCT_SEO_PAGES: readonly SeoPageContent[] = [
         heading: "The four parts of the score",
         paragraphs: [
           "Topic fit asks whether the opportunity matches your interests and goals. Payoff asks what you can realistically gain, such as prizes, funding, learning, career access or credibility. Hands-on depth asks whether you build, compete or practice rather than only listen. Getting there asks whether location, cost, travel support, format and timing make participation realistic.",
-          "The parts matter together. A famous fellowship with strict eligibility you fail is not a good match. A convenient online hackathon with little payoff is not either. The score is a decision aid, not a popularity ranking.",
+          "For example, a robotics challenge might earn 3 for fit, 2 for payoff, 2 for building a prototype and 2 for a nearby venue. That adds up to 9 before eligibility checks and caps.",
         ],
         bullets: [
-          "Topic fit: how closely the themes and community match your interests and goals.",
-          "Payoff: what the opportunity can realistically return for your effort.",
-          "Hands-on depth: whether you build, compete, practice or only attend.",
-          "Getting there: format, distance, cost, travel support, timing and practical access.",
+          "Topic fit (0–3 points) measures how closely the themes and community match your interests and goals.",
+          "Payoff (0–3 points) estimates what the opportunity can realistically return for your effort.",
+          "Hands-on depth (0–2 points) reflects whether you build, compete, practice or only attend.",
+          "Getting there (0–2 points) covers format, distance, cost, travel support, timing and practical access.",
         ],
       },
       {
@@ -145,7 +145,7 @@ export const PRODUCT_SEO_PAGES: readonly SeoPageContent[] = [
       {
         question: "Will Lineup remind me before a saved deadline closes?",
         answer:
-          "Yes. Digest emails can resurface saved opportunities whose deadlines are approaching, alongside new strong matches.",
+          "If digests are enabled, a saved deadline within seven days can appear in the digest. Set your own calendar alert for a time-critical application.",
       },
     ],
     related: [

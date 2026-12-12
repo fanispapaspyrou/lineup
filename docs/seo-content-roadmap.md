@@ -32,7 +32,13 @@ Category and product-intent pages:
 Editorial articles:
 
 - `/guides/how-to-choose-a-hackathon`
-- `/guides/athens-tech-scene`
+- `/guides/athens-tech-scene` with a directory of university and meetup sources
+- `/guides/thessaloniki-tech-scene` with beta coverage and local community links
+- `/guides/application-deadlines`
+- `/guides/erasmus-deadlines`
+- `/guides/summer-programmes`
+
+For each directory, confirm organizer URLs and recent activity monthly. Remove retired groups and update the displayed review date only after checking the links. Check current programme calls before adding any dates. [Launch checklist and copy](search-launch.md).
 
 ## Priority keyword clusters now covered
 
@@ -51,16 +57,11 @@ Editorial articles:
 
 ## Next editorial articles, in order
 
-1. Tech events and meetups in Athens: the complete student guide (expand beyond the current scene article with a maintained community directory)
-2. Fellowships, summer schools and funded programmes for tech students in Greece and Europe
-3. Erasmus+ and exchange options for computer-science students: what to track and when deadlines hit
-4. Where Athens CS students actually find opportunities, and what they miss
-5. Hackathon deadlines: a system for not missing application windows
-6. Thessaloniki tech scene for students: events, communities and opportunities
-7. How to put a hackathon on your CV
-8. Hackathons vs competitions vs datathons: what is the difference?
-9. How to form a hackathon team
-10. Devpost vs MLH vs a scored personal lineup: honest comparison
+1. Where Athens CS students actually find opportunities, and what they miss
+2. How to put a hackathon on your CV
+3. Hackathons vs competitions vs datathons
+4. How to form a hackathon team
+5. Devpost, MLH and personal recommendations
 
 ## Future landing pages, gated on substance
 

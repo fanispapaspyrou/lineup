@@ -5,15 +5,19 @@ import { Link } from "react-router";
 export function Wordmark({ to = "/" }: { to?: string }) {
   return (
     <Link
+      reloadDocument={to === "/"}
       to={to}
       aria-label="lineup, home"
-      className="type-display inline-flex min-h-11 items-baseline text-display-md leading-none text-fg"
+      className="type-display inline-flex min-h-11 items-center text-display-md leading-none text-fg"
     >
-      lineup
-      <span
-        aria-hidden="true"
-        className="ml-[0.07em] inline-block size-[0.3em] rounded-pill border-[0.08em] border-accent"
-      />
+      {/* Centred in its 44px row (a baseline row sat high); the ring keeps to the baseline inside. */}
+      <span className="inline-flex items-baseline">
+        lineup
+        <span
+          aria-hidden="true"
+          className="ml-[0.07em] inline-block size-[0.3em] rounded-pill border-[0.08em] border-accent"
+        />
+      </span>
     </Link>
   );
 }

@@ -296,6 +296,10 @@ test("acting in the details panel keeps the wall and focus in step", async ({ pa
   await openDetails(page, MEETUP);
   await panel.getByRole("button", { name: "Saved" }).click();
   await expect(panel.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+  // A passive confirmation can overlap Save on mobile. Click while it is still visible.
+  const restored = panel.getByText("Restored to your lineup");
+  await expect(restored).toBeVisible();
+  await expect(restored).toHaveCSS("pointer-events", "none");
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(cards(page).locator("h2")).toHaveText([MEETUP]);

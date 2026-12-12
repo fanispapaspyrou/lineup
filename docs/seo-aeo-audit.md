@@ -34,7 +34,7 @@ This branch implements the highest-impact fix without migrating frameworks: buil
    - Service-worker navigation fallback excludes the prerendered public routes, preventing the homepage HTML from being substituted for guide pages after installation.
 
 2. **Crawler infrastructure**
-   - Added a real `public/robots.txt` allowing search and AI answer-engine crawling while excluding private/API routes.
+   - Added a real `public/robots.txt` allowing search and AI answer-engine crawling while excluding API and analytics endpoints.
    - Build now emits a real `dist/sitemap.xml` covering the indexable public routes.
    - Added a concise `public/llms.txt` as a low-cost AI discovery hedge.
 
@@ -73,6 +73,10 @@ This branch implements the highest-impact fix without migrating frameworks: buil
    - Added two editorial articles:
      - `/guides/how-to-choose-a-hackathon`
      - `/guides/athens-tech-scene`
+     - `/guides/thessaloniki-tech-scene` (beta)
+     - `/guides/erasmus-deadlines`
+     - `/guides/application-deadlines`
+     - `/guides/summer-programmes`
    - Added `/guides` as an internal-linking hub for the full catalogue.
    - Copy is chunked into self-contained sections with direct answers, headings, bullets, FAQs, inline internal links and clear product claims.
    - Claims are constrained to implemented product behavior. The guides explicitly say unsupported facts are marked unverified rather than guessed.
@@ -80,7 +84,7 @@ This branch implements the highest-impact fix without migrating frameworks: buil
 
 6. **Index control**
    - `X-Robots-Tag: noindex, nofollow` headers for auth, onboarding, app, sources and the internal app-shell route.
-   - `robots.txt` excludes the same private routes.
+   - `robots.txt` allows crawling of private route shells to expose the noindex directive.
 
 ## Why this matters for AI search
 
@@ -95,7 +99,7 @@ Major AI crawlers and user-triggered fetchers often retrieve raw HTML rather tha
 
 ## Verification performed
 
-- `npm run check`: passed, including typecheck, lint, all 564 unit tests and production build.
+- `npm run check`: passed, including typecheck, lint, the unit tests and production build.
 - Prerender output inspected:
   - homepage HTML grew from the former shell size to roughly 28 KB and contains the landing copy;
   - each guide/article HTML file contains route-specific copy;
@@ -134,3 +138,7 @@ SEO and AI search changes take time. Baseline the following before expecting mov
   - “Athens hackathons for students”
   - “tech opportunities for students in Greece”
   - “hackathon discovery app scored for me”
+
+## Release checks
+
+The private application and authentication routes serve a separate noindex shell online and through the service worker. Crawlers may fetch the shell to read the directive. Unknown paths return 404. Public guide links load the destination document to keep the title, canonical URL and structured data together. The build hashes both final HTML entry points.

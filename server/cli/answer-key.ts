@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { applyRules } from "../pipeline/filter.js";
 import { loadScoutConfig } from "../pipeline/config.js";
 import { enrichPending, monthStart, type EnrichStats } from "../pipeline/enrich.js";
 import type { Http } from "../pipeline/http.js";
@@ -78,13 +79,28 @@ if (first === undefined) throw new Error("no answer-key pages");
 // Statuses (closed or not) are judged as of the day the pages were recorded.
 const now = new Date(first.recordedAt);
 
+const config = await loadScoutConfig(
+  new URL("../../config/sources.yaml", import.meta.url).pathname,
+);
+// Keep isolated field checks for historical pages even when discovery now filters them out.
+const excluded = new Set<number>();
 const store = new MemoryStore();
 const html = new Map<string, string>();
 const idByPage = new Map<string, number>();
 for (const [page, recording] of recordings) {
+  const rules = applyRules(recording.event, config, new Date(recording.recordedAt));
   html.set(recording.page.url, pageHtml(recording.page.text, recording.page.links));
   const id = await store.insertIfNew(recording.event, now);
   if (id === null) throw new Error(`${page}: duplicate event`);
+  if (!rules.keep) {
+    excluded.add(id);
+    // A keyword rejection is final. Historical pages with labelled fields still exercise extraction.
+    if (rules.reason.startsWith("excluded keyword")) {
+      const row = await store.getEvent(id);
+      if (!row) throw new Error("Missing answer-key event");
+      await store.applyExtraction(id, row, "rejected", now);
+    }
+  }
   idByPage.set(page, id);
 }
 const http: Http = {
@@ -114,9 +130,6 @@ if (budgetUsd < 0.5) {
 }
 
 const llm = new AnthropicLlm(new Anthropic({ apiKey, timeout: 90_000, maxRetries: 2 }), 90_000);
-const config = await loadScoutConfig(
-  new URL("../../config/sources.yaml", import.meta.url).pathname,
-);
 const errors: string[] = [];
 const stats: EnrichStats = { llmCalls: 0, costUsd: 0, extracted: 0 };
 await enrichPending(
@@ -142,6 +155,7 @@ for (const label of key.extraction) {
     event.status === "pending_extraction" ||
     event.status === "extraction_failed"
   ) {
+    process.exitCode = 1;
     console.log(`${label.page}: not extracted (${event?.status ?? "missing"})`);
     continue;
   }
@@ -150,6 +164,14 @@ for (const label of key.extraction) {
   }
 }
 
+// Only production survivors reach scoring. Isolated extraction was graded above.
+for (const id of excluded) {
+  const row = await store.getEvent(id);
+  if (row?.status === "ready") {
+    await store.requeueForExtraction([id], now);
+    await store.applyExtraction(id, row, "rejected", now);
+  }
+}
 const scoreResults: { page: string; profile: string; result: FieldResult }[] = [];
 for (const [name, input] of Object.entries(key.profiles)) {
   const profile = profileInputSchema.parse(input);

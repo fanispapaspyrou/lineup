@@ -1,3 +1,4 @@
+import { canonicalUrl } from "../normalize.js";
 import { addDays, isoDate, localDate, zonedToUtc } from "../dates.js";
 import type { EventType } from "../event-type.js";
 import type { Http } from "../http.js";
@@ -300,7 +301,9 @@ export class IcsSource implements Source {
   async fetch(): Promise<SourceResult> {
     const raw = await fetchFeed(this.http, this.config.url);
     const calendarName = icsCalendarName(raw);
-    const events = parseIcs(raw).filter((event) => !isCancelled(event));
+    const calendar = parseIcs(raw);
+    const events = calendar.filter((event) => !isCancelled(event));
+    const registrations = calendarRegistrations(calendar, "ics");
     const items: SourceItem[] = [];
     const warnings: string[] = [];
     let unreadable = 0;
@@ -339,6 +342,30 @@ export class IcsSource implements Source {
       });
     }
     assertReadable(events.length, unreadable);
-    return { items, warnings };
+    return { items, warnings, registrations };
   }
+}
+
+/** CONFIRMED reverses a cancellation. It says nothing about spare seats. */
+export function calendarRegistrations(
+  calendar: IcsEvent[],
+  source: string,
+  resolveUrl: (event: IcsEvent) => string | null = (event) =>
+    firstUrl(icsText(event, "URL") ?? "") ?? firstUrl(icsText(event, "DESCRIPTION") ?? ""),
+) {
+  return calendar.flatMap((event) => {
+    const url = resolveUrl(event);
+    const sourceId = icsText(event, "UID")?.trim() || url;
+    if (!sourceId || event.has("RECURRENCE-ID")) return [];
+    const status = icsText(event, "STATUS")?.trim().toUpperCase();
+    if (status !== "CANCELLED" && status !== "CONFIRMED") return [];
+    return [
+      {
+        source,
+        sourceId,
+        ...(url ? { canonicalUrl: canonicalUrl(url) } : {}),
+        registration: status === "CANCELLED" ? ("cancelled" as const) : ("confirmed" as const),
+      },
+    ];
+  });
 }

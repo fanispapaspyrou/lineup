@@ -43,7 +43,7 @@ export const CATEGORY_SEO_PAGES: readonly SeoPageContent[] = [
       {
         question: "Does Lineup cover hackathons outside Athens?",
         answer:
-          "Yes, but coverage outside Athens is younger. Other curated Greek cities and a country-level home are available in beta, and online opportunities appear for everyone.",
+          "Yes, but coverage outside Athens is younger. Other curated Greek cities and a country-level home are available in beta, and online opportunities appear when you select Online in your profile.",
       },
       {
         question: "Can Lineup watch my university's events page?",

@@ -150,6 +150,7 @@ export type Database = {
           prizes: string | null
           register_steps: string | null
           register_url: string | null
+          registration: string | null
           results_date: string | null
           scouted_city_id: string | null
           selectivity: string | null
@@ -201,6 +202,7 @@ export type Database = {
           prizes?: string | null
           register_steps?: string | null
           register_url?: string | null
+          registration?: string | null
           results_date?: string | null
           scouted_city_id?: string | null
           selectivity?: string | null
@@ -251,6 +253,7 @@ export type Database = {
           prizes?: string | null
           register_steps?: string | null
           register_url?: string | null
+          registration?: string | null
           results_date?: string | null
           scouted_city_id?: string | null
           selectivity?: string | null
@@ -423,6 +426,36 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      recommendation_views: {
+        Row: {
+          event_id: number
+          opened: boolean
+          seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: number
+          opened?: boolean
+          seen_at?: string
+          user_id: string
+        }
+        Update: {
+          event_id?: number
+          opened?: boolean
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recommendation_views_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       runs: {
         Row: {
@@ -691,6 +724,19 @@ export type Database = {
         Args: { p_keep?: number; p_user_id: string }
         Returns: undefined
       }
+      recommendation_stats: {
+        Args: { p_since: string }
+        Returns: {
+          going: number
+          opened: number
+          saved: number
+          seen: number
+        }[]
+      }
+      record_recommendations: {
+        Args: { p_opened: number[]; p_seen: number[] }
+        Returns: undefined
+      }
       record_source_run: {
         Args: { p_error?: string; p_name: string; p_now: string }
         Returns: {
@@ -708,6 +754,7 @@ export type Database = {
           status: string | null
         }[]
       }
+      refresh_registrations: { Args: { p_updates: Json }; Returns: undefined }
       reserve_llm_call: {
         Args: {
           p_run_id: number | null

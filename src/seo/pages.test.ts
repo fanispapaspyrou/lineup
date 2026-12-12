@@ -39,6 +39,13 @@ describe("SEO content catalogue", () => {
   it("points markdown-style inline links at known public routes", () => {
     const allowed = new Set([...INDEXABLE_PATHS, "/signup"]);
     for (const page of ALL_SEO_PAGES) {
+      for (const link of [...page.related, ...page.breadcrumbs]) {
+        if (link.href !== undefined) expect(allowed.has(link.href), link.href).toBe(true);
+      }
+      for (const section of page.sections) {
+        for (const source of section.sources ?? [])
+          expect(new URL(source.href).protocol).toBe("https:");
+      }
       const copy = [
         page.intro,
         ...page.sections.flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])]),

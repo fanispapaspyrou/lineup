@@ -75,7 +75,11 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
         );
         hero.from(all(root, "[data-hero-rise]"), { ...RISE, stagger: 0.08 }, 0.35);
         // The route stays visible from the first frame (it animates its own stations); it only settles up.
-        hero.from(all(root, "[data-hero-route]"), { y: 28, duration: 0.9, ease: "power3.out" }, 0.3);
+        hero.from(
+          all(root, "[data-hero-route]"),
+          { y: 28, duration: 0.9, ease: "power3.out" },
+          0.3,
+        );
         hero.call(onBillReady, [], 0.8);
 
         // Section titles rise out of their mask when they scroll in. Work started later joins
@@ -128,6 +132,78 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
           }, 150);
         });
         heightWatch.observe(root);
+
+        // The sample ticket prints. The paper glides out of the slot (one smooth feed, no steps),
+        // each printed line appears the moment it clears the slot, the printer's light blinks
+        // while it works, then the ticket tears off: a small tug down and a twist that settles
+        // with a soft spring, lifting off the page with its shadow.
+        const printed = root.querySelector<HTMLElement>("[data-print]");
+        const paper = root.querySelector<HTMLElement>("[data-print-paper]");
+        const light = root.querySelector("[data-printer-light]");
+        if (printed !== null && paper !== null) {
+          const rows = all(paper, ".ticket > *");
+          // Clip only above the slot; the sides and the bottom stay open for the twist and shadow.
+          gsap.set(printed, { clipPath: "inset(0px -64px -120px -64px)" });
+          gsap.set(paper, { yPercent: -100, transformOrigin: "50% 0%" });
+          gsap.set(rows, { autoAlpha: 0, y: 8 });
+          ScrollTrigger.create({
+            trigger: printed,
+            start: "top 75%",
+            once: true,
+            onEnter: () => {
+              context.add(() => {
+                const shown = new Set<Element>();
+                const height = paper.offsetHeight;
+                const reveal = () => {
+                  // How much paper is out of the slot, in px from the ticket's top.
+                  const out = height * (1 + Number(gsap.getProperty(paper, "yPercent")) / 100);
+                  for (const row of rows) {
+                    if (shown.has(row) || !(row instanceof HTMLElement)) continue;
+                    if (row.offsetTop + Math.min(row.offsetHeight, 24) > out) continue;
+                    shown.add(row);
+                    gsap.to(row, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power2.out" });
+                  }
+                };
+                const print = gsap.timeline();
+                if (light !== null) {
+                  print.to(
+                    light,
+                    { opacity: 1, duration: 0.18, repeat: 9, yoyo: true, ease: "sine.inOut" },
+                    0,
+                  );
+                }
+                print
+                  .to(
+                    paper,
+                    { yPercent: 0, duration: 2.2, ease: "power2.inOut", onUpdate: reveal },
+                    0.2,
+                  )
+                  .call(() => {
+                    // Anything the last frame missed.
+                    gsap.to(rows, { autoAlpha: 1, y: 0, duration: 0.3, ease: "power2.out" });
+                  })
+                  // Tear off: a short tug and twist…
+                  .to(
+                    paper,
+                    { y: 12, rotation: -2.4, duration: 0.22, ease: "power2.out" },
+                    "+=0.15",
+                  )
+                  .to(
+                    paper,
+                    {
+                      filter: "drop-shadow(0 22px 26px rgb(0 0 0 / 0.45))",
+                      duration: 0.5,
+                      ease: "power2.out",
+                    },
+                    "<",
+                  )
+                  // …then it settles, a little askew, like a ticket set down on the table.
+                  .to(paper, { y: 6, rotation: -1.2, duration: 1.4, ease: "elastic.out(1, 0.4)" });
+                if (light !== null) print.to(light, { opacity: 0.3, duration: 0.4 }, "<");
+              });
+            },
+          });
+        }
 
         // Steps rail: the amber line follows the scroll (down on phones, across from lg), and each
         // station fills as the line reaches it. Both only go forward: scrolling back up keeps the

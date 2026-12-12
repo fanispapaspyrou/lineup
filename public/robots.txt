@@ -1,14 +1,7 @@
-# Lineup allows search and AI answer-engine crawlers. Private, authenticated and API routes are excluded.
+# Allow crawlers to see noindex on the private app and authentication shells.
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /app
-Disallow: /onboarding
-Disallow: /sources
-Disallow: /signin
-Disallow: /signup
-Disallow: /forgot-password
-Disallow: /reset-password
-Disallow: /app-shell.html
+Disallow: /ingest/
 
 Sitemap: https://www.meetlineup.app/sitemap.xml

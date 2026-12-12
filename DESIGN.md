@@ -2,6 +2,10 @@
 name: Lineup
 description: Tech opportunities scouted once for everyone and scored 0 to 10 for you, drawn as a night metro map.
 colors:
+  paper: "#f2eee4"
+  ink: "#17181b"
+  ink-dim: "#55575d"
+  ink-danger: "#b3261e"
   ground: "#0e0f12"
   surface: "#17191e"
   surface-2: "#20232a"
@@ -80,8 +84,8 @@ spacing:
   gutter-desktop: "32px"
   wall-gap: "20px"
   page-max: "76rem"
-  ticket-stub: "5.5rem"
-  ticket-notch: "0.7rem"
+  ticket-tooth: "0.75rem"
+  ticket-score-box: "4.5rem"
 components:
   button-primary:
     backgroundColor: "{colors.fg}"
@@ -119,14 +123,13 @@ components:
     backgroundColor: "{colors.fg}"
     textColor: "{colors.ground}"
   ticket:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.fg}"
-    rounded: "{rounded.card}"
-    height: "224px"
-  ticket-stub-interchange:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.ground}"
-    width: "{spacing.ticket-stub}"
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "0"
+  ticket-score-interchange:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.accent}"
+    size: "{spacing.ticket-score-box}"
   details-panel:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.fg}"
@@ -144,7 +147,7 @@ Your season is a metro line. Every opportunity is a station on it, sized by how 
 
 The map has a strict legend. Line colour names an opportunity family. Amber names your line: what fits you best, the one action that moves you along, the live "now" marker and the keyboard's focus. State is a mark on the station, never a colour of its own. Type speaks in two registers: Archivo pushed wide and heavy for headlines and numerals, the way station names sit on signage, and IBM Plex Mono for the timetable (dates, counts, axis labels), never for prose.
 
-Data is drawn, not described: the next eight weeks are a route line, the score's four parts are segmented tracks on the ticket stub, the landing shows four source lines merging into a "You" interchange. Visuals are hand-built SVG and CSS; there is no photography and no illustration.
+Data is drawn or printed, not described: the next eight weeks are a route line, the score's four parts are printed line items on a paper ticket, and the landing shows four source lines merging into you. Text is kept to a title, one reason and data.
 
 **Key Characteristics:**
 
@@ -152,7 +155,7 @@ Data is drawn, not described: the next eight weeks are a route line, the score's
 - One amber signal (#f5b324) for "your line"; four line colours for opportunity families.
 - Score is size and amber, never line colour.
 - Wide heavy display type for headlines and numerals; mono for data only.
-- Tickets are transit cards: score stub, notches, punched perforation.
+- Tickets are printed paper: thermal stock with zigzag torn edges, dashed printed rules, dotted leaders, a barcode, and a rubber stamp for state.
 - One centred page grid shared from masthead to footer.
 
 ## Colors
@@ -161,7 +164,7 @@ A night palette: near-black ground, warm off-white type, one amber signal and fo
 
 ### Primary
 
-- **Your-Line Amber** (#f5b324): scores 8 and up (the ticket stub, the interchange station fill, the score in route labels), the one primary action per screen (Get started, Create your lineup), the now marker, the route line itself, closing-soon deadlines, the text caret, selection and the focus outline. Text on amber is always Ground.
+- **Your-Line Amber** (#f5b324): scores 8 and up (the numeral in a ticket's ink score box, the interchange station fill, the score in route labels), the one primary action per screen (Get started, Create your lineup), the now marker, the route line itself, closing-soon deadlines, the text caret, selection and the focus outline. Text on amber is always Ground.
 - **Amber Halo** (rgb(245 179 36 / 0.28)): the input focus ring and soft amber tags in the details panel.
 
 ### Secondary: the four lines
@@ -181,7 +184,7 @@ Line colours appear as station rings, route strokes, a short 14×3px stroke befo
 - **Signage White** (#f1efe9): primary text, the primary button, pressed tiles, the Going fill on a station.
 - **Soft White** (#d8d5ce): primary button hover.
 - **Timetable Grey** (#a2a6ae): secondary text, axis labels, unpressed nav, the outline of a pending score.
-- **Track Rule** (#2b2f37): hairlines, the masthead border, the perforation dots, dashed placeholder outlines.
+- **Track Rule** (#2b2f37): hairlines, the masthead border, dashed placeholder outlines.
 - **Signal Red** (#ff7a6b): errors, invalid fields, Not eligible tags, Remove.
 
 ### Named Rules
@@ -201,8 +204,8 @@ Line colours appear as station rings, route strokes, a short 14×3px stroke befo
 ### Hierarchy
 
 - **Display 3xl** (800, 4rem, 0.96, wide): landing hero and closing headline at desktop, the app's "Your lineup" from sm, the panel score numeral.
-- **Display 2xl** (800, 3rem, 1): hero and page titles on phones, auth and onboarding titles, the ticket stub numeral.
-- **Display xl** (800, 2.25rem, 1.02): landing section headings on phones; a pending score on the stub.
+- **Display 2xl** (800, 3rem, 1): hero and page titles on phones, auth and onboarding titles, the ticket score numeral.
+- **Display xl** (800, 2.25rem, 1.02): landing section headings on phones; (no longer used for the pending score).
 - **Display lg** (800, 1.75rem, 1.06): landing station numerals; event title in the panel from sm.
 - **Display md** (800, 1.375rem, 1.12): the wordmark, panel section heads, empty and error state heads.
 - **Title** (700, 1.3125rem, 1.25, -0.01em): event titles on tickets, clamped to three lines.
@@ -247,7 +250,7 @@ The masthead is Ground at 90% with a medium backdrop blur, the one translucent l
 
 Three radii: controls 0.75rem (buttons, inputs, menus, segments), cards 1rem (tickets, panel, scoring board) and full pills (stations, strokes, the route line). Route geometry follows metro drafting: strokes at 0, 45 and 90 degrees with round caps, 3px in the app and 4 to 5px on the landing. Stations are rings with a 3px border; interchanges add a Ground gap and a second ring.
 
-The ticket is the signature form: a 5.5rem stub, two 0.7rem half-circle notches cut by mask at the stub's top and bottom, and a perforation of punched 3px dots every 9px (never a dashed border). Placeholders are the dashed 1.5px outline of a ticket not yet printed.
+The ticket is the signature form: a paper ticket (Paper #f2eee4, Ink #17181b) with square corners and zigzag top and bottom edges cut by a conic-gradient mask (0.75rem teeth). Printed rules are 2px ink dashes at 35% (`.print-rule`); line items join label and value with a dotted leader (`.print-leader`). The rubber stamp (`.ticket-stamp`) is display type in a 3px double border, rotated -9°, multiplied onto the paper.
 
 ## Components
 
@@ -269,7 +272,7 @@ Filters are words, not boxes: no pills and no coloured dots (the user rejects pi
 
 ### Ticket (signature)
 
-`src/components/EventCard.tsx`. A transit card on Surface, at least 224px tall. The stub carries the score numeral (display 2xl) and, once AI-scored, ScoreBars: four segmented tracks of 6px, one per score part, filled in white (Ground on an amber stub). A score of 8+ turns the whole stub amber; a pending score is an outlined dash in Timetable Grey. The body reads: line dot plus type and place, an optional tag (Added by you, Not eligible), the title (Title, three lines max), one line of reason at 75% white, the deadline in mono (closing soon in amber), then a ruled footer with dates in mono and three 44px icon actions: Save (pressed: white), Going (pressed: amber), Dismiss. The whole ticket opens the details panel.
+`src/components/EventCard.tsx`. A printed paper ticket. The top row holds a 4.5rem score box: an Ink block with an amber numeral for 8+ (amber only ever sits on ink, never on paper), a 3px Ink outline with an Ink numeral for 6–7, and a dashed Ink-dim outline with a dash while the AI score is pending. Next to it: the family stroke, type and place, and the going count. Then the title (bold, 3 lines max), the reason in Ink-dim (2 lines max), a printed rule, the four score parts as mono line items ("Topic fit ····· 3/3"), Dates and Apply by (or Entry) the same way, a "Closes in N days" label printed inverted (Ink block, Paper text), another rule, and the foot: Save / Going / Dismiss (Ink-dim icons; pressed is an Ink block, with an amber icon for Going) and a barcode generated from the event id. Status is stamped over the barcode: Saved, Going, or Void in Ink-danger. Hover lifts the ticket 3px and tilts it -0.4°. Tickets print in: `print` keyframes feed each one out top first in 18 steps, queued 140ms apart; reduced motion fades instead.
 
 ### Route line (signature)
 
@@ -301,7 +304,7 @@ The Masthead: Ground at 90% with blur, a Track Rule bottom border, 64px tall on 
 - **Do** set dates, deadlines and counts in `.type-data` (IBM Plex Mono, tabular figures).
 - **Do** set headlines and score numerals in `.type-display` (Archivo, width 118%, weight 800).
 - **Do** put every surface on `pageClass`: max width 76rem, 16/24/32px gutters.
-- **Do** draw data as hand-built SVG or CSS: route lines, station rings, segmented tracks.
+- **Do** draw data as hand-built SVG or CSS: route lines, station rings, printed line items.
 - **Do** use GSAP only for the landing (`src/pages/landing-motion.ts`) and the scoring board handoff (`PosterStage`, `src/lib/poster.ts`); CSS transitions and keyframes everywhere else (the landing route adds only SVG `animateMotion` dots on its source lines and a frame-counted numeral roll).
 - **Do** leave final states under reduced motion: fades stay, movement, rings and sweeps stop.
 
@@ -312,5 +315,5 @@ The Masthead: Ground at 90% with blur, a Track Rule bottom border, 64px tall on 
 - **Don't** set prose, buttons or headings in mono.
 - **Don't** use photography, stock imagery or illustration.
 - **Don't** add resting shadows to cards; tickets lift on hover only.
-- **Don't** draw the perforation as a dashed border; it is punched dots.
+- **Don't** put amber on paper: it fails contrast. On a ticket, amber appears only on an Ink block.
 - **Don't** introduce a light theme or a second page width.

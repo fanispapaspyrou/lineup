@@ -16,7 +16,7 @@ const STEPS = [
 ];
 
 const CALLOUTS = [
-  { title: "Score out of 10", body: "Four bars: topic, payoff, hands-on, getting there." },
+  { title: "Score out of 10", body: "Itemised: topic, payoff, hands-on, getting there." },
   { title: "Why it fits you", body: "One line, written for your profile." },
   { title: "Deadlines up front", body: "Checked on the event page, never guessed." },
   { title: "Who's going", body: "Opt in, and see who else is going." },
@@ -83,6 +83,7 @@ export function Landing() {
               <Wordmark />
               {!signedIn && (
                 <Link
+                  reloadDocument
                   to="/signin"
                   className="-mr-3 inline-flex min-h-11 items-center rounded-control px-3 font-semibold text-dim transition-colors duration-150 hover:bg-surface hover:text-fg"
                 >
@@ -91,8 +92,10 @@ export function Landing() {
               )}
             </header>
 
-            <div className="grid grid-cols-1 gap-12 pb-16 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-center lg:gap-8 lg:pb-20 lg:pt-12">
-              <div className="flex flex-col items-start gap-6 lg:col-span-5 lg:pr-6">
+            <div className="grid grid-cols-1 gap-12 pb-16 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-start lg:gap-8 lg:pb-20 lg:pt-12">
+              {/* Pinned to the top, not centred: the route grows when its first reason lands, and a
+                centred headline would jump with it. */}
+              <div className="flex flex-col items-start gap-6 lg:col-span-5 lg:pr-6 lg:pt-14">
                 <h1 data-hero-title className="type-display text-display-2xl lg:text-display-3xl">
                   Never miss the tech opportunities that matter.
                 </h1>
@@ -100,7 +103,11 @@ export function Landing() {
                   Scouted every morning. Scored 0 to 10 for you, with the reason why.
                 </p>
                 <div data-hero-rise className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link to={primary.to} className={`${buttonBase} ${accentLook} px-8`}>
+                  <Link
+                    reloadDocument
+                    to={primary.to}
+                    className={`${buttonBase} ${accentLook} px-8`}
+                  >
                     {primary.label}
                   </Link>
                   <InstallApp className={`${buttonBase} ${ghostLook}`} />
@@ -185,9 +192,22 @@ export function Landing() {
             </div>
             <figure className="flex min-w-0 flex-col gap-3 lg:col-span-7 lg:pl-8">
               <div inert className="w-full max-w-lg lg:ml-auto">
-                <ul>
-                  <EventCard event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
-                </ul>
+                {/* The printer: a slot the sample ticket feeds out of when it scrolls in. */}
+                <div
+                  aria-hidden="true"
+                  className="relative z-10 -mx-3 flex h-5 items-center gap-3 rounded-control bg-surface-2 px-3"
+                >
+                  <span className="h-1 flex-1 rounded-pill bg-ground" />
+                  <span data-printer-light className="size-1.5 rounded-pill bg-accent opacity-30" />
+                </div>
+                {/* The slot clips the paper's top edge while it feeds; the paper itself moves. */}
+                <div data-print className="-mt-2.5">
+                  <div data-print-paper>
+                    <ul>
+                      <EventCard sample event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
+                    </ul>
+                  </div>
+                </div>
               </div>
               <figcaption className="type-data w-full max-w-lg text-right text-dim lg:ml-auto">
                 Sample
@@ -233,6 +253,7 @@ export function Landing() {
             <div data-reveal-item>
               <div data-reveal-body>
                 <Link
+                  reloadDocument
                   to={signedIn ? "/app" : "/signup"}
                   className={`${buttonBase} ${accentLook} px-8`}
                 >
@@ -250,24 +271,28 @@ export function Landing() {
           <Wordmark />
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link
+              reloadDocument
               to="/guides"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >
               Guides
             </Link>
             <Link
+              reloadDocument
               to="/hackathons"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >
               Hackathons
             </Link>
             <Link
+              reloadDocument
               to="/tech-opportunities-for-students"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >
               Students
             </Link>
             <Link
+              reloadDocument
               to="/privacy"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >
