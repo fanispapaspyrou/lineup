@@ -134,12 +134,12 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
         heightWatch.observe(root);
 
         // The sample ticket prints. The paper glides out of the slot (one smooth feed, no steps),
-        // each printed line appears the moment it clears the slot, the printer's light blinks
-        // while it works, then the ticket tears off: a small tug down and a twist that settles
+        // each printed line appears the moment it clears the slot, the whole slot glows softly
+        // while it works and slowly fades after, then the ticket tears off: a small tug down and a twist that settles
         // with a soft spring, lifting off the page with its shadow.
         const printed = root.querySelector<HTMLElement>("[data-print]");
         const paper = root.querySelector<HTMLElement>("[data-print-paper]");
-        const light = root.querySelector("[data-printer-light]");
+        const glow = root.querySelector("[data-printer-glow]");
         if (printed !== null && paper !== null) {
           const rows = all(paper, ".ticket > *");
           // Clip only above the slot; the sides and the bottom stay open for the twist and shadow.
@@ -165,12 +165,9 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
                   }
                 };
                 const print = gsap.timeline();
-                if (light !== null) {
-                  print.to(
-                    light,
-                    { opacity: 1, duration: 0.18, repeat: 9, yoyo: true, ease: "sine.inOut" },
-                    0,
-                  );
+                // One soft rise over the feed's ease-in: no blinking.
+                if (glow !== null) {
+                  print.to(glow, { opacity: 0.5, duration: 0.9, ease: "sine.out" }, 0);
                 }
                 print
                   .to(
@@ -199,7 +196,8 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
                   )
                   // …then it settles, a little askew, like a ticket set down on the table.
                   .to(paper, { y: 6, rotation: -1.2, duration: 1.4, ease: "elastic.out(1, 0.4)" });
-                if (light !== null) print.to(light, { opacity: 0.3, duration: 0.4 }, "<");
+                // The glow lingers a beat after the tear-off, then dies away slowly.
+                if (glow !== null) print.to(glow, { opacity: 0, duration: 1.8, ease: "sine.inOut" }, "<");
               });
             },
           });
