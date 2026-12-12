@@ -3,7 +3,7 @@ import { hasTravelFunding } from "../../src/shared/travel.js";
 import { cityById } from "../../src/shared/cities.js";
 import { MAX_TAGS, TAG_VOCABULARY } from "../../src/shared/tags.js";
 import { calendarSchedule } from "./calendar.js";
-import { isoDate, localDate, zonedToUtc } from "./dates.js";
+import { isoDate, localDate, parseMonthDayRange, zonedToUtc } from "./dates.js";
 import { parseEligibility } from "./eligibility.js";
 import { canonicalUrl, foldText, matchCity } from "./normalize.js";
 import type { Page } from "./page.js";
@@ -1123,10 +1123,22 @@ export function validateExtraction(
       ? checkDate("dates", extraction.end, true, { after: startRelated })
       : null;
   // An unconfirmed page date doesn't replace a date the source itself listed.
-  const start =
-    startCheck !== null && (startCheck.verified || event.startsAt === null)
-      ? startCheck.local
+  // Devpost often displays only a prominent deadline. If the model used that as
+  // the start, require both the listing range and page metadata before repairing it.
+  const period =
+    event.source === "devpost" && event.listingText
+      ? parseMonthDayRange(/^Submission period: (.*)$/m.exec(event.listingText)?.[1] ?? "")
       : null;
+  const pageStart = period && /"startDate"\s*:\s*"(\d{4}-\d{2}-\d{2})(?:T|")/.exec(page.text)?.[1];
+  const start =
+    period &&
+    period.start < period.end &&
+    pageStart === period.start &&
+    startCheck?.local.date === period.end
+      ? { date: period.start, time: null }
+      : startCheck !== null && (startCheck.verified || event.startsAt === null)
+        ? startCheck.local
+        : null;
   const end =
     start !== null && endCheck !== null && (endCheck.verified || event.endsAt === null)
       ? endCheck.local
