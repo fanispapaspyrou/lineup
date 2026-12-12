@@ -7,8 +7,8 @@ import { EventDetails } from "../components/EventDetails.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
 import { PosterStage } from "../components/PosterStage.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
-import { RouteLine } from "../components/RouteLine.tsx";
 import { Button, Masthead, mastLinkClass, pageClass } from "../components/ui.tsx";
+import { useRecommendationViews } from "../lib/use-recommendation-views.ts";
 import { api } from "../lib/api.ts";
 import { flyIntoCards, type Landing } from "../lib/poster.ts";
 import { homeById, isBetaHome } from "../shared/cities.ts";
@@ -375,7 +375,11 @@ export function AppHome() {
     setSearchParams(params, { replace: true });
   };
 
+  const recordOpen = useRecommendationViews(
+    query.view === "all" && load.state === "ready" && load.key === queryKey && !posterShown,
+  );
   const openDetails = (event: FeedEvent) => {
+    if (!event.addedByMe) recordOpen(event.id);
     const params = new URLSearchParams(searchParams);
     params.set("event", String(event.id));
     pushedDetails.current = true;
@@ -766,7 +770,7 @@ export function AppHome() {
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="type-display text-display-2xl outline-none sm:text-display-3xl"
+              className="-ml-1 type-display text-display-2xl outline-none sm:-ml-1.5 sm:text-display-3xl"
             >
               Your lineup
             </h1>
@@ -799,16 +803,6 @@ export function AppHome() {
             <AddByLink onAdded={addedByLink} />
           </div>
         </div>
-
-        {/* The route is what's ahead of you: never the dismissed pile. */}
-        {load.state === "ready" &&
-          !posterShown &&
-          query.view !== "dismissed" &&
-          shown.length > 0 && (
-            <div className="border-t border-rule pb-6 pt-8">
-              <RouteLine events={shown} onOpen={openDetails} />
-            </div>
-          )}
 
         {/* The filter bar stays put while the wall scrolls under it. */}
         {/* The backdrop bleeds to the page edge for the sticky bar; its rules keep to the grid. */}

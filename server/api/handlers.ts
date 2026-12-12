@@ -245,6 +245,9 @@ function toFeedEvent(item: FeedItem, addedByMe: boolean, goingCount: number): Fe
     organiser: event.organiser,
     url: event.canonicalUrl,
     registerUrl: event.registerUrl,
+    ...(event.registration && event.registration !== "open"
+      ? { registration: event.registration }
+      : {}),
     startsAt: event.startsAt,
     endsAt: event.endsAt,
     timezone: event.timezone,
@@ -310,6 +313,18 @@ export async function getFeed(request: Request, services: Services): Promise<Res
     preview: feed.preview,
   };
   return json(body);
+}
+
+const recommendationIds = z.array(z.number().int().positive()).max(50);
+const recommendationBody = z.strictObject({ seen: recommendationIds, opened: recommendationIds });
+
+export async function postRecommendations(request: Request, services: Services): Promise<Response> {
+  const { user, token } = await requireSession(request, services);
+  const parsed = recommendationBody.safeParse(await readJson(request));
+  if (!parsed.success) return json({ error: "invalid_recommendations" }, 400);
+  const { seen, opened } = parsed.data;
+  await services.store.forUser(user.id, token).recordRecommendations(seen, opened, services.now());
+  return json({ ok: true });
 }
 
 const statusBodySchema = z.object({

@@ -52,7 +52,13 @@ export interface MeResponse {
   scoringCapped?: boolean;
 }
 
+export const registrationLabels = {
+  "sold-out": "Sold out",
+  cancelled: "Cancelled",
+  waitlist: "Waitlist only",
+};
 export interface FeedEvent {
+  registration?: keyof typeof registrationLabels;
   id: number;
   title: string;
   type: string;

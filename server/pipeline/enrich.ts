@@ -429,6 +429,10 @@ export async function enrichPending(
       !revalidate &&
       answer.model === HAIKU &&
       worthEscalating(validated) &&
+      // If the event is already over, rechecking only access cannot change that.
+      (validated.weak.some((field) => field !== "access") ||
+        decideStatus(validated.update, validated.isTech, now(), validated.unusedEndsAt) ===
+          "ready") &&
       escalations < config.limits.maxEscalationsPerRun
     ) {
       escalations++;

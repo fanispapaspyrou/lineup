@@ -109,6 +109,27 @@ describe("parseLink", () => {
 });
 
 describe("addByLink", () => {
+  it("avoids paid work on full and cancelled public listings", async () => {
+    const { store, mine, deps } = await setup();
+    await addByLink(deps, mine, URL_A);
+    await store.promoteToScout(URL_A, now);
+    const row = await store.eventByUrl(URL_A);
+    if (!row) throw new Error("Missing listing");
+    const source = "luma",
+      sourceId = "evt-promoted@events.lu.ma";
+    const before = store.llmCalls.length;
+    await store.refreshRegistrations([
+      { source, sourceId, registration: "sold-out", canonicalUrl: URL_A },
+    ]);
+    expect(await addByLink(deps, mine, URL_A)).toMatchObject({ error: "sold-out" });
+    await store.requeueForExtraction([row.id], now);
+    await store.refreshRegistrations([
+      { source, sourceId, registration: "cancelled", canonicalUrl: URL_A },
+    ]);
+    expect(await addByLink(deps, mine, URL_A)).toMatchObject({ error: "cancelled" });
+    expect(store.llmCalls).toHaveLength(before);
+  });
+
   it("adds a ready event, falling back to a Quick match when scoring is down", async () => {
     const { store, mine, deps } = await setup();
     const stages: string[] = [];

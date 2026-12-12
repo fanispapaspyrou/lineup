@@ -1,3 +1,4 @@
+import { registrationLabels } from "../shared/api.ts";
 import type { ReactNode } from "react";
 import { formatDay } from "../lib/format.ts";
 import { lineOf } from "../lib/lines.ts";
@@ -128,6 +129,7 @@ export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
       className="ticket-shell flex min-w-0"
       data-testid="event-card"
       data-event-id={event.id}
+      data-recommendation={!event.addedByMe && event.scoreSource === "llm" ? "" : undefined}
       data-flip-id={event.id}
     >
       <article
@@ -174,6 +176,9 @@ export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
             )}
           </div>
 
+          {event.registration && (
+            <p className="font-semibold text-accent">{registrationLabels[event.registration]}</p>
+          )}
           {(event.addedByMe ||
             (event.scoreSource === "llm" && event.scoreParts?.eligible === false)) && (
             <p className="flex flex-wrap gap-1.5" data-fly-part>
