@@ -9,8 +9,8 @@ const UPDATED = "10 December 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 border-t border-ink pt-6">
-      <h2 className="font-bill text-bill-md">{title}</h2>
+    <section className="flex flex-col gap-3 border-t border-fg pt-6">
+      <h2 className="type-display text-display-md">{title}</h2>
       {children}
     </section>
   );
@@ -30,8 +30,8 @@ export function Privacy() {
       <Masthead />
       <main className="mx-auto flex max-w-2xl flex-col gap-10 px-4 pb-20 pt-12 text-lg leading-relaxed sm:px-6">
         <header className="flex flex-col gap-4">
-          <h1 className="font-bill text-bill-2xl sm:text-bill-3xl">Privacy policy</h1>
-          <p className="text-muted">Last updated {UPDATED}</p>
+          <h1 className="type-display text-display-2xl sm:text-display-3xl">Privacy policy</h1>
+          <p className="text-dim">Last updated {UPDATED}</p>
           <p>
             Lineup finds tech events and scores them for you. This page explains what we collect,
             why, and who helps us run the service. Questions or requests: {contact}.

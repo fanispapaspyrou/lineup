@@ -77,12 +77,12 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
       data-testid="add-by-link"
     >
       {/* Phones keep the field's placeholder as the cue; the label stays for screen readers. */}
-      <label htmlFor={inputId} className="max-sm:sr-only font-semibold">
+      <label htmlFor={inputId} className="sr-only">
         Add an event by link
       </label>
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
-          <LinkIcon className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" />
+          <LinkIcon className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-dim" />
           <input
             id={inputId}
             type="text"
@@ -99,20 +99,20 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
             readOnly={working}
             aria-invalid={state.kind === "error"}
             aria-describedby={state.kind === "error" ? errorId : undefined}
-            className={`${inputClass} pl-12 ${working ? "text-muted" : ""}`}
+            className={`${inputClass} pl-12 ${working ? "text-dim" : ""}`}
           />
         </div>
         <button
           type="submit"
           disabled={working}
-          className={`${buttonBase} shrink-0 bg-ink px-5 text-paper hover:bg-ink-soft`}
+          className={`${buttonBase} shrink-0 bg-fg px-5 text-ground hover:bg-fg-soft`}
         >
           {working ? "Adding…" : state.kind === "error" ? "Try again" : "Add"}
         </button>
       </div>
       {working && (
         <ol
-          className="flex animate-rise items-center gap-2 text-muted"
+          className="flex animate-rise items-center gap-2 text-dim"
           aria-label="Progress"
           role="status"
           aria-live="polite"
@@ -121,14 +121,14 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
             const step = reached(stage);
             return (
               <li key={stage} className="flex items-center gap-2">
-                {index > 0 && <span aria-hidden="true" className="h-px w-4 bg-ink/25" />}
+                {index > 0 && <span aria-hidden="true" className="h-px w-4 bg-fg/25" />}
                 <span
-                  className={`flex items-center gap-1.5 ${step === "now" ? "font-semibold text-ink" : step === "done" ? "text-ink" : ""}`}
+                  className={`flex items-center gap-1.5 ${step === "now" ? "font-semibold text-fg" : step === "done" ? "text-fg" : ""}`}
                   aria-current={step === "now" ? "step" : undefined}
                 >
                   <span
                     aria-hidden="true"
-                    className={`size-2 rounded-pill transition-colors duration-300 ${step === "now" ? "animate-pulse bg-accent" : step === "done" ? "bg-ink" : "bg-line"}`}
+                    className={`size-2 rounded-pill transition-colors duration-300 ${step === "now" ? "animate-pulse bg-accent" : step === "done" ? "bg-fg" : "bg-rule"}`}
                   />
                   {label}
                 </span>
@@ -142,11 +142,11 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
           <p className="text-danger">{state.message}</p>
           {(state.errorCode === "not_tech" || state.errorCode === "not_html") &&
             url.trim() !== "" && (
-              <p className="text-muted">
+              <p className="text-dim">
                 Trying to follow an announcements or calendar page?{" "}
                 <Link
                   to={`/sources?url=${encodeURIComponent(url.trim())}`}
-                  className="font-semibold text-ink underline underline-offset-4 hover:text-accent"
+                  className="font-semibold text-fg underline underline-offset-4 hover:text-accent"
                 >
                   Watch it in Sources →
                 </Link>

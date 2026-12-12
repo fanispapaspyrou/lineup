@@ -1,288 +1,316 @@
 ---
 name: Lineup
-description: Tech events billed by how well they fit you, on a festival poster of warm paper and ink.
+description: Tech opportunities scouted once for everyone and scored 0 to 10 for you, drawn as a night metro map.
 colors:
-  paper: "#f6f3ee"
-  card: "#fffdf9"
-  ink: "#15130f"
-  ink-soft: "#2a2620"
-  muted: "#5f5a52"
-  muted-on-ink: "#b9b1a4"
-  line: "#d9d1c4"
-  accent: "#e8491d"
-  accent-ink: "#b8340f"
-  accent-soft: "#fde7de"
-  danger: "#b42318"
+  ground: "#0e0f12"
+  surface: "#17191e"
+  surface-2: "#20232a"
+  fg: "#f1efe9"
+  fg-soft: "#d8d5ce"
+  dim: "#a2a6ae"
+  rule: "#2b2f37"
+  accent: "#f5b324"
+  accent-soft: "rgb(245 179 36 / 0.28)"
+  danger: "#ff7a6b"
+  line-build: "#f0594a"
+  line-learn: "#4f93f2"
+  line-fund: "#3fba76"
+  line-go: "#ad8ff6"
 typography:
-  bill-4xl:
-    fontFamily: "Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "6rem"
+  display-3xl:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "4rem"
     fontWeight: 800
-    lineHeight: 0.86
-    letterSpacing: "-0.02em"
-    fontVariation: "'wdth' 75"
-  bill-3xl:
-    fontFamily: "Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "4.5rem"
-    fontWeight: 800
-    lineHeight: 0.88
-    letterSpacing: "-0.02em"
-    fontVariation: "'wdth' 75"
-  bill-2xl:
-    fontFamily: "Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "3.5rem"
-    fontWeight: 800
-    lineHeight: 0.9
-    letterSpacing: "-0.02em"
-    fontVariation: "'wdth' 75"
-  bill-xl:
-    fontFamily: "Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "2.5rem"
-    fontWeight: 800
-    lineHeight: 0.95
-    letterSpacing: "-0.02em"
-    fontVariation: "'wdth' 75"
-  bill-lg:
-    fontFamily: "Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "2rem"
-    fontWeight: 800
-    lineHeight: 0.95
-    letterSpacing: "-0.02em"
-    fontVariation: "'wdth' 75"
-  bill-md:
-    fontFamily: "Bricolage Grotesque, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.625rem"
+    lineHeight: 0.96
+    letterSpacing: "-0.025em"
+    fontVariation: "'wdth' 118"
+  display-2xl:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "3rem"
     fontWeight: 800
     lineHeight: 1
-    letterSpacing: "-0.02em"
-    fontVariation: "'wdth' 75"
-  body-lg:
-    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.125rem"
-    fontWeight: 400
-    lineHeight: 1.55
+    letterSpacing: "-0.025em"
+    fontVariation: "'wdth' 118"
+  display-xl:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 800
+    lineHeight: 1.02
+    letterSpacing: "-0.025em"
+    fontVariation: "'wdth' 118"
+  display-lg:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 800
+    lineHeight: 1.06
+    letterSpacing: "-0.025em"
+    fontVariation: "'wdth' 118"
+  display-md:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 800
+    lineHeight: 1.12
+    letterSpacing: "-0.025em"
+    fontVariation: "'wdth' 118"
+  title:
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.3125rem"
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: "-0.01em"
   body:
-    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Archivo, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
-  label:
-    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+  data:
+    fontFamily: "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
     fontSize: "1rem"
-    fontWeight: 600
+    fontWeight: 400
     lineHeight: 1.5
+    letterSpacing: "0em"
+    fontFeature: "'tnum' 1"
 rounded:
-  control: "12px"
-  card: "16px"
+  control: "0.75rem"
+  card: "1rem"
   pill: "999px"
 spacing:
-  gutter: "16px"
-  gutter-sm: "24px"
-  row: "24px"
-  rail: "352px"
-  rail-gap: "64px"
+  gutter-phone: "16px"
+  gutter-tablet: "24px"
+  gutter-desktop: "32px"
+  wall-gap: "20px"
+  page-max: "76rem"
+  ticket-stub: "5.5rem"
+  ticket-notch: "0.7rem"
 components:
   button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    typography: "{typography.label}"
+    backgroundColor: "{colors.fg}"
+    textColor: "{colors.ground}"
     rounded: "{rounded.control}"
     padding: "0 24px"
     height: "48px"
   button-primary-hover:
-    backgroundColor: "{colors.ink-soft}"
+    backgroundColor: "{colors.fg-soft}"
   button-accent:
     backgroundColor: "{colors.accent}"
-    textColor: "{colors.ink}"
-    typography: "{typography.label}"
+    textColor: "{colors.ground}"
     rounded: "{rounded.control}"
-    padding: "0 24px"
+    padding: "0 32px"
     height: "48px"
   button-ghost:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.label}"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.fg}"
     rounded: "{rounded.control}"
     padding: "0 24px"
     height: "48px"
   input:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.fg}"
     rounded: "{rounded.control}"
     padding: "0 16px"
     height: "48px"
   chip:
-    backgroundColor: "{colors.card}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.fg}"
     rounded: "{rounded.pill}"
     padding: "0 16px"
     height: "44px"
   chip-pressed:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-  chip-hot-pressed:
+    backgroundColor: "{colors.fg}"
+    textColor: "{colors.ground}"
+  ticket:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.card}"
+    height: "224px"
+  ticket-stub-interchange:
     backgroundColor: "{colors.accent}"
-    textColor: "{colors.ink}"
-  masthead:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    height: "64px"
-  toast:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.control}"
+    textColor: "{colors.ground}"
+    width: "{spacing.ticket-stub}"
+  details-panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.fg}"
+    rounded: "{rounded.card}"
+    width: "30rem"
 ---
 
 # Design System: Lineup
 
 ## Overview
 
-**Creative North Star: "The Festival Bill"**
+**Creative North Star: "The Night Metro Map"**
 
-Every event is billed by how well it fits the reader. On the landing that is a gig poster; inside the app it is a wall of printed admission tickets. A strong match is a headliner: a bigger ticket with an orange stub and the largest condensed type on the page. A middling match is a regular ticket with an ink score on a paper stub. A Quick match is pencilled in with an outlined numeral. Hierarchy is carried by ticket size, stub colour and type size.
+Your season is a metro line. Every opportunity is a station on it, sized by how well it fits you, and the best ones are interchanges. The whole product is drawn the way a transit authority draws its network after dark: a near-black ground, off-white type, route strokes in four line colours, station rings, and one amber line that is yours. It refuses the dark-dashboard default (cards, charts and a glowing accent everywhere) as firmly as it refuses decoration: every mark on the map carries a meaning.
 
-The material is warm paper and printer's ink. An ink masthead band crowns every app page; signal orange is the one loud colour, owning the landing hero as a full field and, inside the app, marking only what matters most. Bricolage Grotesque at its condensed width does all the billing; Geist does the quiet work of UI and body copy. Density is comfortable at 390px and opens into a three-column ticket wall under a sticky filter bar on a projector.
+The map has a strict legend. Line colour names an opportunity family. Amber names your line: what fits you best, the one action that moves you along, the live "now" marker and the keyboard's focus. State is a mark on the station, never a colour of its own. Type speaks in two registers: Archivo pushed wide and heavy for headlines and numerals, the way station names sit on signage, and IBM Plex Mono for the timetable (dates, counts, axis labels), never for prose.
 
-Motion is printed, not performed: scores settle onto the bill when they arrive, the bill re-sorts itself, and the landing sample bill prints in once. Light theme only.
+Data is drawn, not described: the next eight weeks are a route line, the score's four parts are segmented tracks on the ticket stub, the landing shows four source lines merging into a "You" interchange. Visuals are hand-built SVG and CSS; there is no photography and no illustration.
 
 **Key Characteristics:**
 
-- Events as admission tickets: score stub, notches, perforation, warm card stock.
-- Score numeral size and colour both encode fit (headliner / support / pencilled).
-- Ink masthead band, paper ground, one signal orange.
-- Condensed 800 display for billing; mixed case throughout, no caps labels.
-- Tactile controls: 12px corners, pill chips, a 0.97 press.
+- Dark everywhere: one night ground (#0e0f12) with two lifted surfaces, no light theme.
+- One amber signal (#f5b324) for "your line"; four line colours for opportunity families.
+- Score is size and amber, never line colour.
+- Wide heavy display type for headlines and numerals; mono for data only.
+- Tickets are transit cards: score stub, notches, punched perforation.
+- One centred page grid shared from masthead to footer.
 
 ## Colors
 
-Warm, low-chroma neutrals around a single saturated signal orange.
+A night palette: near-black ground, warm off-white type, one amber signal and four saturated route colours that stay small (strokes and rings).
 
 ### Primary
 
-- **Signal Orange** (accent): the landing hero field, headliner ticket stubs, the "8+ only" and "Closing soon" chips when on, the Going action when pressed, the live scoring dot, focus outlines, caret and selection. Also allowed as decoration on paper (link underlines, list markers), never as body text on paper.
-- **Burnt Orange Ink** (accent-ink): the orange that may be read as text or small icons on paper (unverified warnings, goer icon, link hover); it clears contrast where the signal orange does not.
-- **Orange Wash** (accent-soft): only the 3px focus halo on inputs.
+- **Your-Line Amber** (#f5b324): scores 8 and up (the ticket stub, the interchange station fill, the score in route labels), the one primary action per screen (Get started, Create your lineup), the now marker, the route line itself, closing-soon deadlines, the text caret, selection and the focus outline. Text on amber is always Ground.
+- **Amber Halo** (rgb(245 179 36 / 0.28)): the input focus ring and soft amber tags in the details panel.
+
+### Secondary: the four lines
+
+- **Build Red** (#f0594a): hackathons and competitions.
+- **Learn Blue** (#4f93f2): conferences, meetups, workshops, summer schools, and anything unrecognised.
+- **Funding Green** (#3fba76): fellowships and scholarships.
+- **Work & Study Violet** (#ad8ff6): internships and Erasmus.
+
+Line colours appear as station rings, route strokes, a short 14×3px stroke before a type name and in the legend, the line-split bar and the landing's source labels. The mapping lives in `src/lib/lines.ts` (`lineOf(type)`); never colour a family by hand.
 
 ### Neutral
 
-- **Poster Paper** (paper): page ground everywhere; text colour on ink.
-- **Fresh Sheet** (card): fill for inputs, chips and ghost buttons, a step lighter than paper so controls read as pressable.
-- **Printer's Ink** (ink): text, masthead and footer bands, primary buttons, pressed chips, the headliner rule.
-- **Soft Ink** (ink-soft): hover for ink surfaces.
-- **Faded Ink** (muted): secondary text on paper; stroke of the pencilled numeral.
-- **Ink Margin** (muted-on-ink): secondary text on ink surfaces.
-- **Pencil Line** (line): skeleton fills and scrollbar track. Rules and control borders use ink at 25-30% opacity instead.
-- **Correction Red** (danger): error text and the invalid input border.
+- **Night Ground** (#0e0f12): page background, text on amber and on light buttons, the gap ring around interchanges.
+- **Platform Surface** (#17191e): tickets, inputs, onboarding tiles, the details panel, alternating landing bands.
+- **Lit Surface** (#20232a): ticket hover, skeleton sweep.
+- **Signage White** (#f1efe9): primary text, the primary button, pressed tiles, the Going fill on a station.
+- **Soft White** (#d8d5ce): primary button hover.
+- **Timetable Grey** (#a2a6ae): secondary text, axis labels, unpressed nav, the outline of a pending score.
+- **Track Rule** (#2b2f37): hairlines, the masthead border, the perforation dots, dashed placeholder outlines.
+- **Signal Red** (#ff7a6b): errors, invalid fields, Not eligible tags, Remove.
 
 ### Named Rules
 
-**The One Signal Rule.** Orange is a signal, not a theme colour. In the app it marks headliner scores, the hot filter, the active tab, the Going state, live status and focus; nothing else is filled orange.
-**The Readable Orange Rule.** Orange text on paper uses accent-ink. Signal orange appears as text on paper only at headliner numeral sizes (bill-3xl and up), and as type colour on ink.
-**The Orange Field Rule.** On the orange field, text and the primary action are ink; the wordmark's full stop turns paper so it does not vanish.
+**The Your-Line Rule.** Amber means "this is on your line" and nothing else: a score of 8+, the one primary action, the now marker, focus. If a screen has two amber buttons, one of them is wrong.
+
+**The Legend Rule.** A line colour names an opportunity family and never a score, a state or a warning. Score is carried by station size and amber; a red ring means Build, not bad.
 
 ## Typography
 
-**Display Font:** Bricolage Grotesque, self-hosted variable (wdth 75-100, weight 500-800), with ui-sans-serif fallback
-**Body Font:** Geist, self-hosted variable (weight 400-600), with ui-sans-serif fallback
+**Display Font:** Archivo (variable, self-hosted `public/fonts/archivo-*.woff2`), with ui-sans-serif, system-ui fallback. Set through `.type-display`: width 118%, weight 800, tracking -0.025em. Wide and heavy like station signage; it carries headlines and every score numeral.
 
-**Character:** a condensed, slightly quirky grotesque shouted at poster sizes, paired with a neutral, engineered sans for everything you read or tap.
+**Body Font:** Archivo at normal width, weight 400 for reading, 600 for labels and buttons, 700 for event titles.
+
+**Data Font:** IBM Plex Mono 400 and 500 (self-hosted `public/fonts/plex-mono-*.woff2`) through `.type-data`: tabular figures, no tracking. The timetable voice: dates, deadlines, counts, axis labels, "Sample" tags.
 
 ### Hierarchy
 
-- **Billing** (800, wdth 75, -0.02em): every heading, event title, score numeral and the wordmark, through the bill-md to bill-4xl ramp. Line height tightens as size grows (1 down to 0.86); score numerals use a 0.8 line height and tabular figures.
-- **Body Large** (400, 1.125rem): ledes under page titles, the headliner's "why it fits" line, the privacy page.
-- **Body** (400, 1rem): UI text, meta lines, chips, inputs.
-- **Label** (600, 1rem): field labels, button text, the event type, view tabs. Mixed case.
+- **Display 3xl** (800, 4rem, 0.96, wide): landing hero and closing headline at desktop, the app's "Your lineup" from sm, the panel score numeral.
+- **Display 2xl** (800, 3rem, 1): hero and page titles on phones, auth and onboarding titles, the ticket stub numeral.
+- **Display xl** (800, 2.25rem, 1.02): landing section headings on phones; a pending score on the stub.
+- **Display lg** (800, 1.75rem, 1.06): landing station numerals; event title in the panel from sm.
+- **Display md** (800, 1.375rem, 1.12): the wordmark, panel section heads, empty and error state heads.
+- **Title** (700, 1.3125rem, 1.25, -0.01em): event titles on tickets, clamped to three lines.
+- **Body** (400, 1rem, 1.5): reasons, copy, controls.
+- **Data** (Plex Mono 400, 1rem, tabular): dates, deadlines, going counts, week labels, line counts.
+
+Score numerals sit on a tight numeral leading (0.86) and roll in through `animate-settle`.
 
 ### Named Rules
 
-**The Billing Step Rule.** Ticket size and type size follow the score. A headliner ticket has an ink bill-3xl/4xl numeral on an orange stub and a bill-lg/xl title; a support ticket has an ink bill-2xl numeral on a paper stub and a bill-md title; a pencilled ticket has an outlined bill-xl numeral. Never bill two tiers at the same size.
-**The No Caps Rule.** Mixed case everywhere; no uppercase tracked labels.
+**The Timetable Rule.** Mono sets data and only data. If a mono string reads as a sentence, it should be Archivo.
 
 ## Layout
 
-Mobile-first single column with 16px gutters (24px from sm, 32px from lg). The lineup uses a 1280px container (its masthead matches): the title, live status and add-by-link share a header row (add-by-link 448px wide on the right from lg), then the filter bar (sticky at the top from sm, with a paper fill and a 1px ink/10 baseline; it scrolls away on phones so the wall gets the screen), then the ticket wall. From xl the wall sits on one shared 6-column grid so every row shares gutters: a lone headliner spans 6, two span 3 each, three span 2; regular tickets span 2. Below xl: headliners one per row (two from lg), tickets one column on phones and two from sm. Gaps are 20px. Focused elements scroll clear of the sticky bar (`scroll-padding-top: 10rem` from sm). Other pages center a 768px column; landing and footer share the 1152px container. Auth sits in a 448px column; privacy in a 672px reading column.
+One page grid for every surface (`pageClass` in `src/components/ui.tsx`): centred, max width 76rem, side padding 16px on phones, 24px from 640px, 32px from 1024px. Masthead, landing sections, the app and the footer share these edges.
 
-Tickets carry 20px vertical padding with 8px between their parts; the stub is 84px wide (124px for a headliner from sm). Quick filters and type chips each scroll in a masked row on phones and wrap from sm. Fixed elements respect safe-area insets; the feed reserves bottom padding for the toast.
+- **Landing:** a 12-column split from 1024px: copy on the left 5 columns, the route diagram on the right 7. Sections alternate Night Ground and Platform Surface bands with 64 to 80px of vertical padding.
+- **App:** title row, then the eight-week route line across the full grid width, filters, then the ticket wall: 1 column, 2 from 640px, 3 from 1280px, 20px gaps, every ticket in a row the same height (`auto-rows-fr`).
+- **Filter rows** stay one line and scroll sideways on phones with a right-edge fade, never wrapping into a wall.
+- **Breakpoints:** Tailwind defaults (640, 768, 1024, 1280). The details panel switches from bottom sheet to side drawer at 768px.
+- **Rhythm:** Tailwind's 4px scale; 8, 12, 16 and 20px are the working gaps inside components.
+- **Targets:** every control is at least 44px tall (`min-h-11`); primary buttons and inputs are 48px.
 
 ## Elevation & Depth
 
-Mostly flat. Depth comes from tonal bands (ink masthead, orange field, ink closing band). Tickets are the one resting surface with a shadow, because they are physical objects on the wall; things that float above the page take the float shadow.
+Flat by default, layered by tone: Ground, then Surface, then Lit Surface on hover. Shadows exist only for things that float above the page.
 
-### Shadow Vocabulary
+**Shadow Vocabulary**
 
-- **Float** (`box-shadow: 0 12px 32px -8px rgb(21 19 15 / 0.45)`): the toast and the landing sample bill only.
-- **Focus Halo** (`box-shadow: 0 0 0 3px #fde7de`): focused inputs, with the border turning ink.
-- **Ticket** (`filter: drop-shadow(0 1px 1px ink/7%) drop-shadow(0 8px 14px ink/9%)`): resting tickets. A drop-shadow, not a box-shadow, so it follows the notches.
-- **Ticket lifted** (`drop-shadow(0 2px 2px ink/7%) drop-shadow(0 18px 26px ink/16%)`): a hovered ticket.
-- **Raised Segment** (`shadow-control`): the active view tab inside its tray.
-- **Panel** (`0 -12px 40px -12px ink/35%` for the sheet, `-16px 0 48px -16px` for the drawer): the details panel over a 38% ink backdrop.
+- **Toast** (`0 16px 40px -12px rgb(0 0 0 / 0.7)`): toasts, popover menus, the install dialog.
+- **Control** (`0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(241 239 233 / 0.06)`): the pressed segment of the view switcher.
+- **Focus** (`0 0 0 3px` Amber Halo): focused inputs.
+- **Sheet** (`0 -1px 0 rgb(241 239 233 / 0.08), 0 -16px 48px -12px rgb(0 0 0 / 0.8)`) and its drawer twin: the details panel only, over a `rgb(5 6 8 / 0.66)` backdrop.
+
+The masthead is Ground at 90% with a medium backdrop blur, the one translucent layer.
 
 ### Named Rules
 
-**The Ticket Rule.** An event is a ticket, never a generic card: it always has the score stub, the two notches cut at the perforation and the punched-dot perforation. Nothing nests inside a ticket except its own text and footer actions; details live in the panel, not in an expanding ticket.
+**The Lift Rule.** A ticket lifts 3px and brightens to Lit Surface on hover; nothing in the page flow gets a resting shadow.
 
 ## Shapes
 
-Three corner values. Controls (buttons, inputs, action buttons, toast, skeleton blocks) take gently rounded 12px corners. Chips, the "Added by you" tag, the Who's Going toggle and status dots are fully round. Card radius (16px) belongs to tickets, the details panel's leading corners and the landing's ink sample-bill panel. Empty, no-match and error states sit in a dashed 2px line outline with the card radius: a ticket not yet printed. Landing section openers stay square, defined by rules.
+Three radii: controls 0.75rem (buttons, inputs, menus, segments), cards 1rem (tickets, panel, scoring board) and full pills (stations, strokes, the route line). Route geometry follows metro drafting: strokes at 0, 45 and 90 degrees with round caps, 3px in the app and 4 to 5px on the landing. Stations are rings with a 3px border; interchanges add a Ground gap and a second ring.
+
+The ticket is the signature form: a 5.5rem stub, two 0.7rem half-circle notches cut by mask at the stub's top and bottom, and a perforation of punched 3px dots every 9px (never a dashed border). Placeholders are the dashed 1.5px outline of a ticket not yet printed.
 
 ## Components
 
 ### Buttons
 
-Tactile and decisive: 48px tall, 12px corners, semibold, press to 0.97 on the CSS `scale` property over 150ms.
+Solid, rounded, unambiguous. 48px tall, 0.75rem radius, Archivo 600, 24px side padding (32px for the landing actions). Press scales to 0.97 over 150ms; disabled is 50% opacity with no press.
 
-- **Primary:** ink fill, paper text, hover soft ink. The default action on paper, and "Get started" on the orange field.
-- **Accent:** orange fill, ink text, hover 90% orange. Reserved for the call to action on ink surfaces.
-- **Ghost:** fresh-sheet fill, 1px ink/25 border that turns full ink on hover.
-- **Disabled:** 50% opacity, no press.
+- **Primary** (Signage White on Ground text, hover Soft White): the default action.
+- **Accent** (amber, Ground text, hover 90% amber): reserved for the single action on your line.
+- **Ghost** (Surface fill, 1px white-at-20% border, hover border white-at-60%): secondary actions.
 
-### Chips
+### Inputs
 
-- **Style:** pill, fresh-sheet fill, 1px ink/20 border, ink text; hover border goes full ink. 44px tall in forms, 40px in the filter bar. Type chips are a quieter second tier: ink/5 fill, no border.
-- **State:** pressed fills ink with paper text. The "hot" filters (8+ only, Closing soon) fill orange with ink text. State rides on aria-pressed.
+48px, Surface fill, 1px white-at-15% border, 16px padding, Timetable Grey placeholder. Hover raises the border to 35%; focus turns it amber with the Amber Halo ring; invalid turns it Signal Red. Labels are Archivo 600 with an optional dim hint on the same baseline.
+
+### Chips and filters
+
+Filters are words, not boxes: no pills and no coloured dots (the user rejects pill-and-dot chips as generic). A filter is a 44px-tall text button, dim when off (hover white). Pressed, it turns white and semibold, and a 3px stroke draws in under it: amber for the "your line" filters (8+ only, Closing soon), the family's line colour for a type, white for a format. Each row is one line that scrolls sideways. The views (For you, Saved, Going, Dismissed) are larger semibold tabs with a white underline stroke on the active one. Onboarding's form chips are tiles with the control radius (0.75rem) and no dots: Surface with a 1px white-at-15% border when off, Signage White fill with Ground text when on.
 
 ### Ticket (signature)
 
-The event, billed in three tiers. The stub holds the score numeral and "of 10" at the top (scores settle in with scale 1.25 to 1 plus a 4px blur over 380ms, keyed so a new score replays it) and, at the bottom, the people-going count and the printed start date (day in billing type over the short month, above a hairline), as on a real ticket stub. The body: type and place, status tags (Added by you, Not eligible, Closes in N days), the condensed title (three lines at most), dates and organiser, the "why it fits" line (two lines, three and Body Large on a headliner), and a footer above a 1px ink/10 rule with the deadline or access on the left (it wraps, never truncates) and 44px buttons for Save, Going (labelled on headliners) and, after a hairline divider, Dismiss (Restore and Remove in Dismissed). Going's icon is a small ticket; Dismiss is an eye struck through; × only ever means Close. The title is the button that opens the details; its hit area stretches over the whole ticket, and the footer buttons sit above it. Hover (fine pointers only) lifts 3px and zooms 1.5% over 200ms with the lifted shadow; keyboard focus on the title does the same and shows the focus ring. When scores land, tickets FLIP to their new place in both axes over 450ms.
+`src/components/EventCard.tsx`. A transit card on Surface, at least 224px tall. The stub carries the score numeral (display 2xl) and, once AI-scored, ScoreBars: four segmented tracks of 6px, one per score part, filled in white (Ground on an amber stub). A score of 8+ turns the whole stub amber; a pending score is an outlined dash in Timetable Grey. The body reads: line dot plus type and place, an optional tag (Added by you, Not eligible), the title (Title, three lines max), one line of reason at 75% white, the deadline in mono (closing soon in amber), then a ruled footer with dates in mono and three 44px icon actions: Save (pressed: white), Going (pressed: amber), Dismiss. The whole ticket opens the details panel.
+
+### Route line (signature)
+
+`src/components/RouteLine.tsx`. The next eight weeks as one amber line, today at the left with a pulsing amber now marker. Each event is a station on its start date with its ring in the line colour; size follows score (12px under 6, 18px at 6+, 20px for interchanges). An 8+ is an interchange: amber fill with a second ring. Going fills the station white; Saved adds a small white dot at its shoulder; a pending score is a dashed ring. Stations closer than 30px stack above the line on a short branch in the line colour (two deep on wide screens, one on phones) and the overflow counts as "+N" in mono. The best stations get a label (amber score in mono, then title). Under the line: a mono count, a split bar by line colour and the per-line legend.
+
+### Landing route (signature)
+
+`src/components/LandingRoute.tsx`. Four source lines (Build, Learn, Funding, Work & study) drop from their labels and merge into a "You" interchange: a capsule with a 3px white border holding the interests as text toggles (pressed: amber text with an amber underline stroke). One amber line leaves it and runs down a column of stations sized by sample score, with a wide display numeral (amber at 8+, white at 5+, grey below) and the title, mono place and date. Changing interests re-sizes stations and rolls the numerals. Labelled "Sample".
 
 ### Details panel
 
-A native modal dialog: a 480px drawer from the right from md, a bottom sheet (88% of the viewport, 16px top corners) on phones. It slides in from its edge over 400ms on the drawer curve `cubic-bezier(0.32, 0.72, 0, 1)`; reduced motion fades. Header: the score numeral, type and place, title, dates, a 44px close button. Body: "Why it fits you" with the reason in Body Large and the score breakdown as pip rows (one pip per point, ink for scored, line for missing) plus the cap note; About; the facts list (access, prizes, travel support, selectivity, cost); Who's Going; unverified warnings; then a quiet "Dismiss, not for me". Footer: "Open event page" (primary, full width) over a four-up row of Save, Going, Calendar and Ask AI, icon over label on phones. Escape, the close button, the backdrop and Back all close it; focus returns to the ticket's title.
+`src/components/EventDetails.tsx`. A native dialog on Surface: a bottom sheet up to 88dvh on phones, a 30rem right drawer from 768px, rounded on its open edge, sliding in on the drawer ease. Carries the panel score numeral (display 3xl), the title, why it fits and the facts.
 
-### Inputs / Fields
+### Scoring board
 
-- **Style:** 48px, fresh-sheet fill, 1px ink/25 border, 12px corners, 16px padding (48px left when a leading icon sits inside).
-- **Focus:** border turns ink plus the orange-wash focus halo; hover darkens the border to ink/50; the caret is orange.
-- **Error:** danger border via aria-invalid, danger text below with role="alert".
+`src/components/PosterStage.tsx`. While first scores arrive: a Surface card with a heavy white rule above and below the place name, titles in three wide-display tiers sized from the card width, the one being read lit amber with an amber underline, a thin amber progress line, then the titles hand off into tickets.
 
 ### Navigation
 
-- **Masthead:** a 64px ink band with the paper wordmark and 44px link targets that hover to soft ink.
-- **View tabs:** a four-up segmented control in an ink/5 tray; the active tab is a raised fresh-sheet segment with ink text, inactive tabs are muted.
-- **Wordmark:** "lineup." in bill-md, the full stop in signal orange (paper on the orange field).
-
-### Toast
-
-Ink, 12px corners, float shadow, slides up from the bottom over 320ms with an orange text Undo action.
+The Masthead: Ground at 90% with blur, a Track Rule bottom border, 64px tall on the page grid. Wordmark left ("lineup" in display md with a small amber ring for its full stop, a station on your line), text links right in Timetable Grey that turn white on a Surface hover.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- **Do** take every colour, size, radius and easing from the `@theme` tokens in `src/index.css`.
-- **Do** bill by score: size and colour step down together from headliner to support to pencilled.
-- **Do** bill each event as a ticket with its stub, notches and perforation; landing lists keep their ink rules.
-- **Do** use the strong ease-out `cubic-bezier(0.23, 1, 0.32, 1)` for UI transitions and keep them at 150ms for state changes.
-- **Do** keep reduced motion to fades only: no translate, scale, blur, FLIP or press shrink.
-- **Do** give every tappable target at least 44px.
+- **Do** use amber (#f5b324) only for your line: scores 8+, the one primary action, the now marker, the route line, focus.
+- **Do** take every family colour from `lineOf(type)` in `src/lib/lines.ts`.
+- **Do** show state as a mark on the station or ticket: Going fills, Saved adds a dot, a pending score is dashed or outlined.
+- **Do** set dates, deadlines and counts in `.type-data` (IBM Plex Mono, tabular figures).
+- **Do** set headlines and score numerals in `.type-display` (Archivo, width 118%, weight 800).
+- **Do** put every surface on `pageClass`: max width 76rem, 16/24/32px gutters.
+- **Do** draw data as hand-built SVG or CSS: route lines, station rings, segmented tracks.
+- **Do** use GSAP only for the landing (`src/pages/landing-motion.ts`) and the scoring board handoff (`PosterStage`, `src/lib/poster.ts`); CSS transitions and keyframes everywhere else (the landing route adds only SVG `animateMotion` dots on its source lines and a frame-counted numeral roll).
+- **Do** leave final states under reduced motion: fades stay, movement, rings and sweeps stop.
 
 ### Don't:
 
-- **Don't** turn tickets into generic rounded cards: no ticket without its stub, no nested boxes inside one, no expanding ticket (details go in the panel).
-- **Don't** fill anything orange in the app beyond headliner stubs, the hot filters, the Going state, live status and focus.
-- **Don't** set signal orange as small text on paper; use accent-ink.
-- **Don't** use uppercase tracked labels or eyebrow text above headings.
-- **Don't** animate anything on page load except the landing sample bill.
+- **Don't** colour a score, a state or a warning with a line colour.
+- **Don't** put two amber actions on one screen.
+- **Don't** set prose, buttons or headings in mono.
+- **Don't** use photography, stock imagery or illustration.
+- **Don't** add resting shadows to cards; tickets lift on hover only.
+- **Don't** draw the perforation as a dashed border; it is punched dots.
+- **Don't** introduce a light theme or a second page width.

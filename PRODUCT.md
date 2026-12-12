@@ -2,40 +2,40 @@
 
 Full spec: docs/SPEC.md. This file records the visual direction (frontend-workflow, fast mode).
 
-## Direction: the festival bill (v2, Dec 2026)
+## Direction: night metro map (v3, Dec 2026; replaces the festival bill)
 
-- Thesis: your feed is a festival bill, and events are billed by how well they fit you. A 9 is a
-  headliner (biggest condensed type, orange score); a 5 is lower on the bill (smaller type, ink
-  score); a Quick match is pencilled in (outlined score, no fill).
-- The lineup as a ticket wall (Dec 2026, replaces bill rows in the app): every opportunity is a
-  printed admission ticket on warm card stock. A stub on the left holds the score (orange stub for
-  8+, paper stub with ink numeral for 6–7, outlined numeral for a Quick match), cut by two notches
-  and a punched perforation. The body bills type and place, the condensed title, dates and
-  organiser, the one-line reason, and a footer with the deadline plus Save / Going / Dismiss.
-  The 1–3 best AI-scored 8+ matches are headliners: bigger tickets across the top; the rest sit in
-  a 1 / 2 / 3-column grid. Hover lifts a ticket 3px and zooms it 1.5% with a deeper drop shadow.
-  Tapping a ticket opens its details (score breakdown, about, facts, Who's Going, Calendar,
-  Ask AI, Open event page) in a side drawer, a bottom sheet on phones; the open ticket is in the
-  URL (`?event=ID`), so Back closes it and a link reopens it.
-- Ground: warm paper. Ink owns the masthead band on every page; signal orange owns the landing
-  hero as a full field and marks only headliner scores, the primary action and live status in the app.
-- Fonts: **Bricolage Grotesque** at its condensed width (wdth 75, weight 700–800) for billing
-  (page titles, event titles, score numerals); **Geist** for body and UI. Mixed case, never caps labels.
-- Colour: paper `#f6f3ee`, card `#fffdf9`, ink `#15130f`, ink-soft `#2a2620`, muted `#5f5a52`,
-  muted-on-ink `#b9b1a4`, line `#d9d1c4`, accent `#e8491d` (text on paper uses `#b8340f`;
-  ink text on the orange field is 4.8:1).
-- Shape: controls 12px radius, chips fully round, tickets 16px with notches. Comfortable at 390px.
-- Desktop (1440×900 projector): title and add-by-link across the top, a sticky filter bar (view
-  tabs and quick filters on one row, every type chip visible on a second row), then the wall.
-- Motion: CSS in the app; GSAP (+ScrollTrigger, SplitText) on the landing only. One authored moment: when LLM scores land, numerals settle in and the bill
-  reorders (FLIP). Presses scale to 0.97; nothing animates on page load except the landing bill.
-- Landing bill (Dec 2026): the hero rehearses that moment. Rows print unscored ("Scouted today"),
-  numerals count in, rows FLIP to their rank, then headliners grow and their reason unfolds.
-  Interest chips (AI, Robotics, Startups, Design) re-run it, so visitors re-bill Alex's sample.
-  Reduced motion jumps to the final state. Copy says "opportunities", not "events".
-- Landing motion (calm, endorphix-like tempo, `src/pages/landing-motion.ts`): the headline rises
-  line by line out of a mask, copy and actions rise 14px, then the bill arrives and starts scoring.
-  Below, each ink rule draws left to right before its text rises; section titles rise out of masks.
-  In How it works an orange rail fills with the scroll and bills each pencilled-in numeral as it
-  arrives (reverses on the way up). No smooth-scroll hijacking. Reduced motion: final state, static.
-- Tokens live in `src/index.css` `@theme`; components use tokens only. Light theme only for now.
+Why it changed: a designer's review asked for less text, more visuals and strict alignment. The
+user chose dark everywhere, Archivo + IBM Plex Mono, and simplified tickets.
+
+- Thesis: your lineup is a metro line through the coming weeks. Every opportunity is a station,
+  sized by how well it fits you. An 8+ is an interchange: amber, with a second ring. Four families
+  are four lines: Build (hackathons, competitions) red, Learn (conferences, meetups, workshops,
+  summer schools) blue, Funding (fellowships, scholarships) green, Work & study (internships,
+  Erasmus) violet. Line colours mean family only, never score.
+- Amber means "your line" only: 8+ scores, the one primary action, the now marker and focus.
+- State is a mark on the station: Going fills it and Saved adds a dot.
+- App: the title and add-by-link sit on one baseline. Under them is the route line for the next 8
+  weeks: today on the left with a live now marker, stations stacking upwards when they crowd, and
+  a legend of family counts. Next comes a sticky filter bar of words, not chips: pressed ones get
+  an underline stroke, and each row is one sideways-scrolling line. No pill-and-dot chips anywhere. Then the ticket wall: equal-height transit cards in a 1 / 2 / 3-column grid, with no
+  headliner tickets.
+- Ticket: the stub holds the score numeral. It is amber for 8+ and dark below that, with four
+  score-breakdown bars (topic fit, payoff, hands-on, getting there). The body has a family stroke +
+  type + place, the title (3 lines max), a short reason (2 lines max), the deadline in mono, then
+  dates + Save / Going / Dismiss. Hover lifts the card and lightens it, with no drop shadow.
+- Landing: the hero is the metro diagram. Four source lines merge into the "You" interchange,
+  whose interests (text toggles) re-score Alex's sample. One amber line then leaves past score-sized
+  stations. Below it come How it works as a three-station rail, a sample ticket with four
+  callouts, and a short close. Sections are separated by a tone change (surface bands), not rules.
+- Fonts: **Archivo** (variable). Display uses font-stretch 118% at weight 800 (`.type-display`),
+  for page titles, section titles and score numerals; body and UI use its normal width. **IBM
+  Plex Mono** 400/500 is for data only: dates, counts, axes, deadlines (`.type-data`).
+  Self-hosted in `public/fonts`.
+- Colour: ground `#0e0f12`, surface `#17191e`, surface-2 `#20232a`, fg `#f1efe9`, dim `#a2a6ae`
+  (7.2:1 on surface), rule `#2b2f37`, accent `#f5b324`, danger `#ff7a6b`. Lines: build `#f0594a`,
+  learn `#4f93f2`, fund `#3fba76`, go `#ad8ff6`. Every text pair clears 5.6:1.
+- Grid: one page grid, `max-w-page` (76rem) with 16/24/32px gutters, on every screen.
+- Motion: CSS in the app, except GSAP for the scoring board (PosterStage); GSAP on the landing. Score digits roll up with one overshoot
+  (`settle`), and the now marker pulses. Reduced motion leaves every final state in place.
+- Tokens live in `src/index.css` `@theme`; components use tokens only. Dark theme only. DESIGN.md
+  holds the full system.

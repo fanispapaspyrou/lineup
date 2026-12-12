@@ -53,7 +53,7 @@ export function InstallApp({ className }: { className: string }) {
         <dialog
           ref={dialog}
           aria-labelledby="install-title"
-          className="m-auto w-[min(100%-2rem,24rem)] rounded-card border border-ink/15 bg-card p-0 text-ink shadow-toast backdrop:bg-ink/50"
+          className="m-auto w-[min(100%-2rem,24rem)] rounded-card border border-fg/15 bg-surface p-0 text-fg shadow-toast backdrop:bg-ground/70"
           onClick={(event) => {
             // Only the backdrop closes it: the dialog has no padding, so a tap on the content
             // lands on the inner panel, never on the dialog element itself.
@@ -61,12 +61,12 @@ export function InstallApp({ className }: { className: string }) {
           }}
         >
           <div className="p-6">
-            <h2 id="install-title" className="font-bill text-bill-md">
+            <h2 id="install-title" className="type-display text-display-md">
               Add Lineup to your Home Screen
             </h2>
             <ol className="mt-5 flex flex-col gap-4">
               <li className="flex gap-3">
-                <span className="w-5 shrink-0 font-bill text-bill-md leading-numeral text-accent">
+                <span className="w-5 shrink-0 type-display text-display-md leading-numeral text-accent">
                   1
                 </span>
                 <span>
@@ -77,7 +77,7 @@ export function InstallApp({ className }: { className: string }) {
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="w-5 shrink-0 font-bill text-bill-md leading-numeral text-accent">
+                <span className="w-5 shrink-0 type-display text-display-md leading-numeral text-accent">
                   2
                 </span>
                 <span>
@@ -89,7 +89,7 @@ export function InstallApp({ className }: { className: string }) {
             <form method="dialog" className="mt-6">
               <button
                 type="submit"
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-ink px-6 font-semibold text-paper transition-colors duration-150 hover:bg-ink-soft"
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-control bg-fg px-6 font-semibold text-ground transition-colors duration-150 hover:bg-fg-soft"
               >
                 Got it
               </button>

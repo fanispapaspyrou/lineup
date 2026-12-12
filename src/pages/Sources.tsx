@@ -225,19 +225,15 @@ export function Sources() {
         <Link to="/onboarding" className={mastLinkClass}>
           Profile
         </Link>
-        <button
-          type="button"
-          onClick={() => void auth.signOut()}
-          className={`${mastLinkClass} text-muted-on-ink hover:text-paper`}
-        >
+        <button type="button" onClick={() => void auth.signOut()} className={mastLinkClass}>
           Sign out
         </button>
       </Masthead>
 
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-9 px-4 pb-28 pt-8 sm:px-6 sm:pt-12">
         <header className="flex flex-col gap-2">
-          <h1 className="font-bill text-bill-2xl sm:text-bill-3xl">Your sources</h1>
-          <p className="text-lg text-muted">
+          <h1 className="type-display text-display-2xl sm:text-display-3xl">Your sources</h1>
+          <p className="text-lg text-dim">
             Watch up to {String(limit)} department announcements pages, RSS feeds, or calendars.
             Lineup checks them daily and surfaces only matching events and opportunities.
           </p>
@@ -257,7 +253,7 @@ export function Sources() {
           </FieldLabel>
           <div className="flex gap-2">
             <div className="relative min-w-0 flex-1">
-              <LinkIcon className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" />
+              <LinkIcon className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-dim" />
               <input
                 id={inputId}
                 type="text"
@@ -275,19 +271,19 @@ export function Sources() {
                 readOnly={submitting}
                 aria-invalid={formError !== null}
                 aria-describedby={formError !== null ? errorId : undefined}
-                className={`${inputClass} pl-12 ${submitting ? "text-muted" : ""}`}
+                className={`${inputClass} pl-12 ${submitting ? "text-dim" : ""}`}
               />
             </div>
             <button
               type="submit"
               disabled={loading || submitting || atLimit}
-              className={`${buttonBase} shrink-0 bg-ink px-5 text-paper hover:bg-ink-soft`}
+              className={`${buttonBase} shrink-0 bg-fg px-5 text-ground hover:bg-fg-soft`}
             >
               {submitting ? "Checking…" : "Watch"}
             </button>
           </div>
           {atLimit && (
-            <p className="text-muted">
+            <p className="text-dim">
               You&apos;re watching {String(limit)} of {String(limit)} sources. Remove one below to
               watch another.
             </p>
@@ -296,10 +292,10 @@ export function Sources() {
             <div id={errorId} role="alert" className="flex flex-col gap-1">
               <p className="text-danger">{formError.message}</p>
               {formError.code === "single_event" && (
-                <p className="text-muted">
+                <p className="text-dim">
                   <Link
                     to="/app"
-                    className="font-semibold text-ink underline underline-offset-4 hover:text-accent"
+                    className="font-semibold text-fg underline underline-offset-4 hover:text-accent"
                   >
                     Go to your lineup feed to paste this event →
                   </Link>
@@ -310,13 +306,13 @@ export function Sources() {
         </form>
 
         <section className="flex flex-col gap-3" aria-labelledby="watched-heading">
-          <h2 id="watched-heading" className="font-semibold text-ink">
+          <h2 id="watched-heading" className="font-semibold text-fg">
             Watching
           </h2>
           {loading ? (
             <Loading label="Loading your sources…" />
           ) : loadError !== null ? (
-            <div className="flex items-center justify-between gap-4 rounded-card border border-ink/20 bg-card p-4">
+            <div className="flex items-center justify-between gap-4 rounded-card border border-fg/20 bg-surface p-4">
               <p className="text-danger">{loadError}</p>
               <button
                 type="button"
@@ -325,13 +321,13 @@ export function Sources() {
                   setLoadError(null);
                   setReloadNonce((n) => n + 1);
                 }}
-                className="min-h-11 shrink-0 rounded-control border border-ink/25 px-4 font-semibold text-ink hover:border-ink"
+                className="min-h-11 shrink-0 rounded-control border border-fg/25 px-4 font-semibold text-fg hover:border-fg"
               >
                 Retry
               </button>
             </div>
           ) : watched.length === 0 ? (
-            <div className="rounded-card border border-dashed border-ink/20 px-5 py-6 text-muted">
+            <div className="rounded-card border border-dashed border-fg/20 px-5 py-6 text-dim">
               No personal sources yet. Paste a university announcements page (like AUEB), Luma
               calendar, or RSS feed above and Lineup will monitor it for you.
             </div>
@@ -341,12 +337,12 @@ export function Sources() {
                 <li
                   key={source.id}
                   data-testid="watched-source"
-                  className="flex flex-col gap-3 rounded-card border border-ink/15 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-card border border-fg/15 bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-ink">{source.title}</p>
-                      <span className="rounded-pill border border-ink/15 bg-paper px-2.5 py-0.5 text-sm text-muted">
+                      <p className="font-semibold text-fg">{source.title}</p>
+                      <span className="rounded-pill border border-fg/15 bg-ground px-2.5 py-0.5 text-sm text-dim">
                         {KIND_LABELS[source.kind]}
                       </span>
                     </div>
@@ -355,17 +351,15 @@ export function Sources() {
                         href={safeHttpUrl(source.url) ?? undefined}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-1 block truncate text-muted underline-offset-4 hover:text-ink hover:underline"
+                        className="mt-1 block truncate text-dim underline-offset-4 hover:text-fg hover:underline"
                       >
                         {displayUrl(source.url)}
                       </a>
                     ) : (
-                      <span className="mt-1 block truncate text-muted">
-                        {displayUrl(source.url)}
-                      </span>
+                      <span className="mt-1 block truncate text-dim">{displayUrl(source.url)}</span>
                     )}
                     <p
-                      className={`mt-1 ${source.pausedAt !== null ? "font-medium text-danger" : "text-muted"}`}
+                      className={`mt-1 ${source.pausedAt !== null ? "font-medium text-danger" : "text-dim"}`}
                     >
                       {source.pausedAt !== null
                         ? "Paused · couldn't reach this page 3 times in a row"
@@ -377,7 +371,7 @@ export function Sources() {
                     disabled={removingId === source.id}
                     onClick={() => void handleRemove(source)}
                     aria-label={`Remove ${source.title}`}
-                    className="min-h-11 shrink-0 self-start rounded-control border border-ink/20 bg-paper px-4 font-medium text-ink transition-colors duration-150 hover:border-danger hover:text-danger disabled:opacity-50 sm:self-center"
+                    className="min-h-11 shrink-0 self-start rounded-control border border-fg/20 bg-ground px-4 font-medium text-fg transition-colors duration-150 hover:border-danger hover:text-danger disabled:opacity-50 sm:self-center"
                   >
                     {removingId === source.id ? "Removing…" : "Remove"}
                   </button>
@@ -395,16 +389,16 @@ export function Sources() {
               onClick={() => {
                 setShowGlobal((open) => !open);
               }}
-              className="flex min-h-12 w-full items-center justify-between border-y border-ink/15 py-3 text-left font-semibold text-ink transition-colors hover:text-accent"
+              className="flex min-h-12 w-full items-center justify-between border-y border-fg/15 py-3 text-left font-semibold text-fg transition-colors hover:text-accent"
             >
               <span>Tracked globally by Lineup ({String(globalSources.length)} sources)</span>
               <ChevronIcon
-                className={`size-5 shrink-0 text-muted transition-transform duration-150 ${showGlobal ? "rotate-180" : ""}`}
+                className={`size-5 shrink-0 text-dim transition-transform duration-150 ${showGlobal ? "rotate-180" : ""}`}
               />
             </button>
             {showGlobal && (
               <ul
-                className="divide-y divide-ink/10 rounded-card border border-ink/15 bg-card"
+                className="divide-y divide-fg/10 rounded-card border border-fg/15 bg-surface"
                 data-testid="global-sources-list"
               >
                 {globalSources.map((source) => (
@@ -412,8 +406,8 @@ export function Sources() {
                     key={`${source.kind}:${source.name}`}
                     className="flex items-center justify-between gap-4 px-4 py-3"
                   >
-                    <span className="font-medium text-ink">{source.name}</span>
-                    <span className="shrink-0 text-sm capitalize text-muted">{source.cadence}</span>
+                    <span className="font-medium text-fg">{source.name}</span>
+                    <span className="shrink-0 text-sm capitalize text-dim">{source.cadence}</span>
                   </li>
                 ))}
               </ul>
@@ -426,7 +420,7 @@ export function Sources() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-4 rounded-control bg-ink px-4 py-3 text-paper shadow-lg"
+          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-4 rounded-control border border-fg/10 bg-surface-2 px-4 py-3 text-fg shadow-lg"
         >
           <span>{toast.message}</span>
           {toast.undoUrl !== undefined && (
@@ -436,7 +430,7 @@ export function Sources() {
                 const target = toast.undoUrl;
                 if (target !== undefined) void handleUndo(target);
               }}
-              className="min-h-9 shrink-0 rounded-control px-3 font-semibold text-accent hover:bg-ink-soft"
+              className="min-h-9 shrink-0 rounded-control px-3 font-semibold text-accent hover:bg-fg/8"
             >
               Undo
             </button>

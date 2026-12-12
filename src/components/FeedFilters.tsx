@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { lineOf } from "../lib/lines.ts";
 import {
   FILTER_TYPES,
   FORMATS,
@@ -8,45 +9,50 @@ import {
   type FeedQuery,
 } from "../lib/feed-query.ts";
 
+/**
+ * A filter is a word you press, not a box: pressed, it turns bright and a short stroke underlines
+ * it (amber for the "your line" filters, the family's line colour for a type).
+ */
 function FilterChip({
   pressed,
   onToggle,
   children,
-  hot = false,
-  quiet = false,
+  bar = "var(--color-fg)",
 }: {
   pressed: boolean;
   onToggle: () => void;
   children: ReactNode;
-  hot?: boolean;
-  /** Type chips: a lighter, smaller second tier under the quick filters. */
-  quiet?: boolean;
+  /** The underline's colour when pressed. */
+  bar?: string;
 }) {
-  const on = hot ? "border-accent bg-accent text-ink" : "border-ink bg-ink text-paper";
-  const off = quiet
-    ? "border-transparent bg-ink/5 text-ink hover:bg-ink/10"
-    : "border-ink/20 bg-card text-ink hover:border-ink";
   return (
     <button
       type="button"
       aria-pressed={pressed}
       onClick={onToggle}
-      className={`min-h-10 shrink-0 whitespace-nowrap rounded-pill border px-3.5 transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 ${
-        pressed ? on : off
+      className={`relative inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-1 transition-colors duration-150 ease-out ${
+        pressed ? "font-semibold text-fg" : "text-dim hover:text-fg"
       }`}
     >
       {children}
+      <span
+        aria-hidden="true"
+        className={`absolute inset-x-1 bottom-1.5 h-[3px] rounded-pill transition-[opacity,scale] duration-200 ease-out ${
+          pressed ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
+        }`}
+        style={{ background: bar }}
+      />
     </button>
   );
 }
 
 function Divider() {
-  return <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 self-center bg-ink/20" />;
+  return <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 self-center bg-rule" />;
 }
 
-/** Phones scroll each row sideways; wider screens wrap. */
+/** Every row is one line that scrolls sideways, so the filters never stack into a wall. */
 const rowClass =
-  "-mx-4 flex gap-2 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:[mask-image:none]";
+  "-mx-4 flex gap-5 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] sm:mx-0 sm:px-0";
 
 export function FeedFilters({
   query,
@@ -74,12 +80,8 @@ export function FeedFilters({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-        {/* The four views as a segmented control: which pile of tickets you're looking at. */}
-        <div
-          role="group"
-          aria-label="Show"
-          className="grid shrink-0 grid-cols-4 gap-1 rounded-control bg-ink/5 p-1 lg:w-96"
-        >
+        {/* The four views as tabs: which pile of tickets you're looking at. */}
+        <div role="group" aria-label="Show" className="flex shrink-0 gap-6">
           {VIEWS.map((view) => {
             const active = query.view === view.value;
             return (
@@ -90,19 +92,29 @@ export function FeedFilters({
                 onClick={() => {
                   onChange({ ...query, view: view.value });
                 }}
-                className={`min-h-10 rounded-control px-2 font-semibold transition-[background-color,color,box-shadow] duration-150 ease-out ${
-                  active ? "bg-card text-ink shadow-control" : "text-muted hover:text-ink"
+                className={`relative min-h-11 text-lg font-semibold transition-colors duration-150 ease-out ${
+                  active ? "text-fg" : "text-dim hover:text-fg"
                 }`}
               >
                 {view.label}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 bottom-1 h-[3px] rounded-pill bg-fg transition-[opacity,scale] duration-200 ease-out ${
+                    active ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
+                  }`}
+                />
               </button>
             );
           })}
         </div>
 
-        <div role="group" aria-label="Filters" className={`${rowClass} lg:justify-end`}>
+        <div
+          role="group"
+          aria-label="Filters"
+          className={`${rowClass} lg:justify-end lg:overflow-visible lg:[mask-image:none]`}
+        >
           <FilterChip
-            hot
+            bar="var(--color-accent)"
             pressed={query.topOnly}
             onToggle={() => {
               onChange({ ...query, topOnly: !query.topOnly });
@@ -111,7 +123,7 @@ export function FeedFilters({
             8+ only
           </FilterChip>
           <FilterChip
-            hot
+            bar="var(--color-accent)"
             pressed={query.closingSoon}
             onToggle={() => {
               onChange({ ...query, closingSoon: !query.closingSoon });
@@ -139,7 +151,7 @@ export function FeedFilters({
           {visibleTypes.map((type) => (
             <FilterChip
               key={type}
-              quiet
+              bar={lineOf(type).color}
               pressed={query.type === type}
               onToggle={() => {
                 onChange({ ...query, type: query.type === type ? null : type });

@@ -64,7 +64,7 @@ export function SendDigestNow({ email }: { email: string | null }) {
       </Button>
       <p
         role="status"
-        className={`min-h-6 ${message?.error === true ? "text-danger" : "text-muted"}`}
+        className={`min-h-6 ${message?.error === true ? "text-danger" : "text-dim"}`}
       >
         {message?.text ?? ""}
       </p>

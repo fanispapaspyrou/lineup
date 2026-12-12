@@ -1,45 +1,34 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 
-export function Wordmark({
-  to = "/",
-  onInk = false,
-  onAccent = false,
-}: {
-  to?: string;
-  onInk?: boolean;
-  /** On the orange field the full stop turns paper, or it would vanish. */
-  onAccent?: boolean;
-}) {
+/** The wordmark: its full stop is a station on your line. */
+export function Wordmark({ to = "/" }: { to?: string }) {
   return (
     <Link
       to={to}
-      className={`font-bill text-bill-md leading-none ${onInk ? "text-paper" : "text-ink"}`}
+      aria-label="lineup, home"
+      className="type-display inline-flex min-h-11 items-baseline text-display-md leading-none text-fg"
     >
-      lineup<span className={onAccent ? "text-paper" : "text-accent"}>.</span>
+      lineup
+      <span
+        aria-hidden="true"
+        className="ml-[0.07em] inline-block size-[0.3em] rounded-pill border-[0.08em] border-accent"
+      />
     </Link>
   );
 }
 
-/** The ink band across the top of every page: the poster's masthead. */
-export function Masthead({
-  to = "/",
-  wide = false,
-  children,
-}: {
-  to?: string;
-  /** Match the lineup's wider ticket wall instead of the reading column. */
-  wide?: boolean;
-  children?: ReactNode;
-}) {
+/** The page grid every surface shares, so edges line up from masthead to footer. */
+export const pageClass = "mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8";
+
+/** The bar across the top of every page: wordmark left, navigation right, on the page grid. */
+export function Masthead({ to = "/", children }: { to?: string; children?: ReactNode }) {
   return (
-    <header className="bg-ink text-paper">
-      <div
-        className={`mx-auto flex min-h-16 w-full items-center justify-between gap-2 px-3 pt-[env(safe-area-inset-top)] sm:gap-4 sm:px-6 ${wide ? "max-w-7xl lg:px-8" : "max-w-6xl"}`}
-      >
-        <Wordmark to={to} onInk />
+    <header className="border-b border-rule bg-ground/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <div className={`${pageClass} flex min-h-16 items-center justify-between gap-2 sm:gap-4`}>
+        <Wordmark to={to} />
         {children !== undefined && (
-          <nav className="flex items-center gap-0.5 sm:gap-1">{children}</nav>
+          <nav className="-mr-2 flex items-center gap-0.5 sm:gap-1">{children}</nav>
         )}
       </div>
     </header>
@@ -48,16 +37,20 @@ export function Masthead({
 
 /** A link or button in the masthead. */
 export const mastLinkClass =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 font-medium text-paper transition-colors duration-150 hover:bg-ink-soft sm:px-3";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 font-medium text-dim transition-colors duration-150 hover:bg-surface hover:text-fg sm:px-3";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost" | "accent";
 };
 
+/** Primary is the light button; accent (amber) is reserved for the one action on your line. */
+export const accentLook = "bg-accent text-ground hover:bg-accent/90";
+export const ghostLook = "border border-fg/20 bg-surface text-fg hover:border-fg/60";
+
 const BUTTON_LOOK = {
-  primary: "bg-ink text-paper hover:bg-ink-soft",
-  accent: "bg-accent text-ink hover:bg-accent/90",
-  ghost: "border border-ink/25 bg-card text-ink hover:border-ink",
+  primary: "bg-fg text-ground hover:bg-fg-soft",
+  accent: accentLook,
+  ghost: ghostLook,
 } as const;
 
 export const buttonBase =
@@ -81,13 +74,13 @@ export function FieldLabel({
       <label htmlFor={htmlFor} className="shrink-0 font-semibold">
         {children}
       </label>
-      {hint !== undefined && <span className="text-muted">{hint}</span>}
+      {hint !== undefined && <span className="text-dim">{hint}</span>}
     </div>
   );
 }
 
 export const inputClass =
-  "min-h-12 w-full rounded-control border border-ink/25 bg-card px-4 text-base text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-muted hover:border-ink/50 focus:border-ink focus:shadow-focus focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-ink/25 aria-[invalid=true]:border-danger";
+  "min-h-12 w-full rounded-control border border-fg/15 bg-surface px-4 text-base text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-dim hover:border-fg/35 focus:border-accent focus:shadow-focus focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-fg/15 aria-[invalid=true]:border-danger";
 
 export function ErrorText({ id, children }: { id?: string; children: ReactNode }) {
   return (
@@ -115,8 +108,10 @@ export function Chip({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onToggle}
-      className={`min-h-11 rounded-pill border px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
-        pressed ? "border-ink bg-ink text-paper" : "border-ink/25 bg-card text-ink hover:border-ink"
+      className={`inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
+        pressed
+          ? "border-fg bg-fg text-ground"
+          : "border-fg/15 bg-surface text-fg hover:border-fg/50"
       }`}
     >
       {children}
@@ -147,7 +142,7 @@ export function GoogleMark() {
 /** A short page wait (session, profile, sources): a sweeping line beside what is loading. */
 export function Loading({ label }: { label: string }) {
   return (
-    <p className="flex animate-rise items-center gap-3 text-muted" role="status">
+    <p className="flex animate-rise items-center gap-3 text-dim" role="status">
       <span aria-hidden="true" className="skeleton h-1.5 w-12 rounded-pill" />
       {label}
     </p>

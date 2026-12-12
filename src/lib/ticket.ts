@@ -66,3 +66,40 @@ export function stubDate(event: FeedEvent): { day: string; month: string } | nul
   };
   return { day: part({ day: "numeric" }), month: part({ month: "short" }) };
 }
+
+/**
+ * "20–21 Feb", "30 Jan – 2 Feb" or "15 Jan": a ticket's compact date, in the event's zone. A
+ * range that crosses a year names both years: "5 Jan 2027 – 3 Jan 2028".
+ */
+export function shortDates(event: FeedEvent): string | null {
+  if (event.startsAt === null) return null;
+  const parts = (iso: string) => {
+    const date = new Date(iso);
+    const format = (options: Intl.DateTimeFormatOptions) => {
+      try {
+        return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: event.timezone }).format(
+          date,
+        );
+      } catch {
+        return new Intl.DateTimeFormat("en-GB", options).format(date);
+      }
+    };
+    return {
+      day: format({ day: "numeric" }),
+      month: format({ month: "short" }),
+      year: format({ year: "numeric" }),
+    };
+  };
+  const start = parts(event.startsAt);
+  if (event.endsAt === null) return `${start.day} ${start.month}`;
+  const end = parts(event.endsAt);
+  if (start.year !== end.year) {
+    return `${start.day} ${start.month} ${start.year} – ${end.day} ${end.month} ${end.year}`;
+  }
+  if (start.month === end.month) {
+    return start.day === end.day
+      ? `${start.day} ${start.month}`
+      : `${start.day}–${end.day} ${start.month}`;
+  }
+  return `${start.day} ${start.month} – ${end.day} ${end.month}`;
+}

@@ -46,7 +46,7 @@ export function ForgotPassword() {
   };
 
   const backToSignIn = (
-    <p className="text-muted">
+    <p className="text-dim">
       Remembered it?{" "}
       <Link to="/signin" className={textLinkClass}>
         Sign in
@@ -60,7 +60,7 @@ export function ForgotPassword() {
         title="Check your inbox"
         lede={
           <>
-            If <strong className="font-semibold text-ink">{sentTo}</strong> has a Lineup account, a
+            If <strong className="font-semibold text-fg">{sentTo}</strong> has a Lineup account, a
             reset link is on its way. It works once, for an hour.
           </>
         }
@@ -76,7 +76,7 @@ export function ForgotPassword() {
           </Button>
           {error !== null && <ErrorText>{error}</ErrorText>}
         </div>
-        <p className="text-muted">
+        <p className="text-dim">
           Signed up with Google? There's no password to reset:{" "}
           <Link to="/signin" className={textLinkClass}>
             continue with Google
@@ -164,7 +164,7 @@ export function ResetPassword() {
           "You'll use it the next time you sign in."
         ) : (
           <>
-            For <strong className="font-semibold text-ink">{session.session.user.email}</strong>.
+            For <strong className="font-semibold text-fg">{session.session.user.email}</strong>.
             You'll use it the next time you sign in.
           </>
         )

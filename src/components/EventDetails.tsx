@@ -1,3 +1,4 @@
+import { lineOf } from "../lib/lines.ts";
 import {
   useEffect,
   useId,
@@ -75,31 +76,31 @@ function ScoreBreakdown({
       <dl className="flex flex-col gap-2">
         {PART_LABELS.map(({ key, label, max }) => (
           <div key={key} className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3">
-            <dt className="text-muted">{label}</dt>
+            <dt className="text-dim">{label}</dt>
             {/* A row of pips per point: filled for points scored. */}
             <span aria-hidden="true" className="flex gap-1">
               {Array.from({ length: max }, (_, index) => (
                 <span
                   key={index}
-                  className={`h-2 flex-1 rounded-pill ${index < parts[key] ? "bg-ink" : "bg-line"}`}
+                  className={`h-2 flex-1 rounded-pill ${index < parts[key] ? "bg-fg" : "bg-rule"}`}
                 />
               ))}
             </span>
-            <dd className="font-semibold tabular-nums text-ink">
+            <dd className="font-semibold tabular-nums text-fg">
               {parts[key]}/{max}
             </dd>
           </div>
         ))}
       </dl>
-      {capNote !== null && <p className="text-muted">{capNote}</p>}
+      {capNote !== null && <p className="text-dim">{capNote}</p>}
     </div>
   );
 }
 
 const menuPanelClass =
-  "absolute bottom-full z-20 mb-1.5 flex animate-pop flex-col rounded-control border border-ink/20 bg-card p-1.5 shadow-toast";
+  "absolute bottom-full z-20 mb-1.5 flex animate-pop flex-col rounded-control border border-fg/20 bg-surface p-1.5 shadow-toast";
 const menuItemClass =
-  "flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-left font-medium text-ink transition-colors duration-150 hover:bg-ink/5 active:scale-97";
+  "flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-left font-medium text-fg transition-colors duration-150 hover:bg-fg/5 active:scale-97";
 
 /** "N going" (opted-in goers only); tapping it lists their names and social links. */
 function WhosGoing({
@@ -139,20 +140,20 @@ function WhosGoing({
         onClick={() => {
           setOpen((value) => !value);
         }}
-        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-pill border border-ink/25 bg-card px-3 font-medium transition-[border-color,scale] duration-150 ease-out hover:border-ink active:scale-97"
+        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-pill border border-fg/25 bg-surface px-3 font-medium transition-[border-color,scale] duration-150 ease-out hover:border-fg active:scale-97"
       >
-        <PeopleIcon className="size-4 text-accent-ink" />
+        <PeopleIcon className="size-4 text-dim" />
         <span>{count} going</span>
         <ChevronIcon open={open} />
       </button>
       {open && (
         <div id={listId} className="animate-rise">
           {goers === null ? (
-            <p className="text-muted">Loading who's going…</p>
+            <p className="text-dim">Loading who's going…</p>
           ) : goers === "error" ? (
-            <p className="text-muted">Couldn't load who's going.</p>
+            <p className="text-dim">Couldn't load who's going.</p>
           ) : goers.length === 0 ? (
-            <p className="text-muted">No one has shared that they're going yet.</p>
+            <p className="text-dim">No one has shared that they're going yet.</p>
           ) : (
             <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Who's going">
               {goers.map((goer, index) => {
@@ -166,7 +167,7 @@ function WhosGoing({
                         href={socialHref}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
-                        className="font-medium underline underline-offset-4 hover:text-accent-ink"
+                        className="font-medium underline underline-offset-4 hover:text-fg-soft"
                       >
                         {goer.displayName}
                       </a>
@@ -210,11 +211,11 @@ function PanelButton({
   const on = pressed === true;
   const tone = on
     ? accent
-      ? "border-accent bg-accent text-ink hover:bg-accent/90"
-      : "border-ink bg-ink text-paper hover:bg-ink-soft"
+      ? "border-accent bg-accent text-ground hover:bg-accent/90"
+      : "border-fg bg-fg text-ground hover:bg-fg-soft"
     : danger
       ? "border-danger/30 text-danger hover:bg-danger/10"
-      : "border-ink/20 text-ink hover:border-ink";
+      : "border-fg/20 text-fg hover:border-fg";
   return (
     <button
       ref={buttonRef}
@@ -225,7 +226,7 @@ function PanelButton({
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHaspopup}
       aria-label={ariaLabel}
-      className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-control border bg-card px-1 font-medium [&>svg]:shrink-0 transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 ${tone}`}
+      className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-control border bg-surface px-1 font-medium [&>svg]:shrink-0 transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 ${tone}`}
     >
       {children}
       <span>{label}</span>
@@ -423,7 +424,7 @@ function DetailsBody({
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-start gap-3 border-b border-ink/10 px-5 pb-4 pt-5 sm:gap-4 sm:px-7 sm:pb-5 sm:pt-7">
+      <header className="flex items-start gap-3 border-b border-fg/10 px-5 pb-4 pt-5 sm:gap-4 sm:px-7 sm:pb-5 sm:pt-7">
         <div
           role="img"
           aria-label={
@@ -432,17 +433,26 @@ function DetailsBody({
           className="flex w-12 shrink-0 flex-col items-start sm:w-16"
         >
           <ScoreNumeral event={event} size="panel" />
-          {bill !== "pencilled" && <span className="mt-1 text-muted">of 10</span>}
+          {bill !== "pencilled" && <span className="mt-1 text-dim">of 10</span>}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="text-muted">
-            <span className="font-semibold text-ink">{type}</span>
-            {where}
+          <p className="flex items-center gap-2 text-dim">
+            <span
+              aria-hidden="true"
+              className={`h-[3px] w-3.5 shrink-0 rounded-pill ${lineOf(event.type).dot}`}
+            />
+            <span>
+              <span className="font-semibold text-fg">{type}</span>
+              {where}
+            </span>
           </p>
-          <h2 id="details-title" className="font-bill text-bill-md break-words sm:text-bill-lg">
+          <h2
+            id="details-title"
+            className="break-words text-display-md font-bold leading-tight sm:text-display-lg"
+          >
             {event.title}
           </h2>
-          <p className="text-muted">
+          <p className="text-dim">
             {formatEventDates(event.startsAt, event.endsAt, event.timezone)}
             {event.organiser !== null && <>, by {event.organiser}</>}
           </p>
@@ -451,7 +461,7 @@ function DetailsBody({
           type="button"
           onClick={onClose}
           aria-label="Close details"
-          className="-mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-control text-muted transition-[color,background-color,scale] duration-150 ease-out hover:bg-ink/5 hover:text-ink active:scale-97"
+          className="-mr-2 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-control text-dim transition-[color,background-color,scale] duration-150 ease-out hover:bg-fg/5 hover:text-fg active:scale-97"
         >
           <CloseIcon />
         </button>
@@ -468,12 +478,12 @@ function DetailsBody({
               </span>
             )}
             {event.addedByMe && (
-              <span className="rounded-pill bg-ink px-2.5 font-semibold leading-7 text-paper">
+              <span className="rounded-pill bg-fg px-2.5 font-semibold leading-7 text-ground">
                 Added by you
               </span>
             )}
             {closingLabel !== null && (
-              <span className="rounded-pill bg-accent-soft px-2.5 font-semibold leading-7 text-accent-ink">
+              <span className="rounded-pill bg-accent-soft px-2.5 font-semibold leading-7 text-accent-text">
                 {closingLabel}
               </span>
             )}
@@ -481,16 +491,16 @@ function DetailsBody({
         )}
 
         <section className="flex flex-col gap-2" aria-labelledby="details-why">
-          <h3 id="details-why" className="font-bill text-bill-md">
+          <h3 id="details-why" className="type-display text-display-md">
             Why it fits you
           </h3>
           {bill === "pencilled" ? (
-            <p className="text-muted">
-              <span className="font-semibold text-ink">AI score pending</span>, updates
+            <p className="text-dim">
+              <span className="font-semibold text-fg">AI score pending</span>, updates
               automatically.
             </p>
           ) : (
-            <p className="text-lg font-medium text-ink">{event.reason}</p>
+            <p className="text-lg font-medium text-fg">{event.reason}</p>
           )}
           {hasParts && event.scoreParts !== null && (
             <div className="mt-2">
@@ -507,18 +517,18 @@ function DetailsBody({
 
         {event.summary !== null && (
           <section className="flex flex-col gap-2" aria-labelledby="details-about">
-            <h3 id="details-about" className="font-bill text-bill-md">
+            <h3 id="details-about" className="type-display text-display-md">
               About
             </h3>
-            <p className="text-ink">{event.summary}</p>
+            <p className="text-fg">{event.summary}</p>
           </section>
         )}
 
         {facts.length > 0 && (
-          <dl className="flex flex-col divide-y divide-ink/10 border-y border-ink/10">
+          <dl className="flex flex-col divide-y divide-fg/10 border-y border-fg/10">
             {facts.map((fact) => (
               <div key={fact.label} className="grid grid-cols-[8rem_1fr] gap-3 py-2.5">
-                <dt className="text-muted">{fact.label}</dt>
+                <dt className="text-dim">{fact.label}</dt>
                 <dd className="min-w-0 break-words">{fact.value}</dd>
               </div>
             ))}
@@ -530,10 +540,10 @@ function DetailsBody({
         )}
 
         {event.unverifiedFields.length > 0 && (
-          <p className="flex items-start gap-1.5 text-muted" data-testid="unverified">
-            <WarningIcon className="mt-1 size-4 shrink-0 text-accent-ink" />
+          <p className="flex items-start gap-1.5 text-dim" data-testid="unverified">
+            <WarningIcon className="mt-1 size-4 shrink-0 text-danger" />
             <span>
-              <span className="font-semibold text-accent-ink">Unverified:</span>{" "}
+              <span className="font-semibold text-danger">Unverified:</span>{" "}
               {event.unverifiedFields.join(", ")}. Check the event page.
             </span>
           </p>
@@ -545,7 +555,7 @@ function DetailsBody({
               onStatus(event, "dismissed");
               onClose();
             }}
-            className="mt-auto inline-flex min-h-11 items-center gap-2 self-start rounded-control px-3 font-medium text-muted transition-[color,background-color,scale] duration-150 ease-out -ml-3 hover:bg-ink/5 hover:text-ink active:scale-97"
+            className="mt-auto inline-flex min-h-11 items-center gap-2 self-start rounded-control px-3 font-medium text-dim transition-[color,background-color,scale] duration-150 ease-out -ml-3 hover:bg-fg/5 hover:text-fg active:scale-97"
           >
             <DismissIcon />
             <span>Dismiss, not for me</span>
@@ -553,13 +563,13 @@ function DetailsBody({
         )}
       </div>
 
-      <footer className="flex flex-col gap-2 border-t border-ink/10 bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7">
+      <footer className="flex flex-col gap-2 border-t border-fg/10 bg-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7">
         {href !== null && (
           <a
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-ink px-6 font-semibold text-paper transition-[background-color,scale] duration-150 ease-out hover:bg-ink-soft active:scale-97"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-fg px-6 font-semibold text-ground transition-[background-color,scale] duration-150 ease-out hover:bg-fg-soft active:scale-97"
           >
             <span>Open event page</span>
             <ExternalIcon />
@@ -641,7 +651,7 @@ function DetailsBody({
                         }}
                         className={menuItemClass}
                       >
-                        <ExternalIcon className="size-4 shrink-0 text-muted" />
+                        <ExternalIcon className="size-4 shrink-0 text-dim" />
                         <span>Google Calendar</span>
                       </a>
                       <button
@@ -654,13 +664,13 @@ function DetailsBody({
                         }}
                         className={menuItemClass}
                       >
-                        <DownloadIcon className="size-4 shrink-0 text-muted" />
+                        <DownloadIcon className="size-4 shrink-0 text-dim" />
                         <span>Apple / Outlook (.ics)</span>
                       </button>
                     </>
                   )}
                   {gcalUrl !== null && gcalDeadlineUrl !== null && (
-                    <hr className="my-1 border-ink/15" />
+                    <hr className="my-1 border-fg/15" />
                   )}
                   {gcalDeadlineUrl !== null && (
                     <>
@@ -674,7 +684,7 @@ function DetailsBody({
                         }}
                         className={menuItemClass}
                       >
-                        <ExternalIcon className="size-4 shrink-0 text-muted" />
+                        <ExternalIcon className="size-4 shrink-0 text-dim" />
                         <span>Deadline → Google Calendar</span>
                       </a>
                       <button
@@ -687,7 +697,7 @@ function DetailsBody({
                         }}
                         className={menuItemClass}
                       >
-                        <DownloadIcon className="size-4 shrink-0 text-muted" />
+                        <DownloadIcon className="size-4 shrink-0 text-dim" />
                         <span>Deadline (.ics)</span>
                       </button>
                     </>
@@ -724,7 +734,7 @@ function DetailsBody({
                     }}
                     className={menuItemClass}
                   >
-                    <ExternalIcon className="size-4 shrink-0 text-muted" />
+                    <ExternalIcon className="size-4 shrink-0 text-dim" />
                     <span>Open in ChatGPT</span>
                   </a>
                   <a
@@ -737,7 +747,7 @@ function DetailsBody({
                     }}
                     className={menuItemClass}
                   >
-                    <ExternalIcon className="size-4 shrink-0 text-muted" />
+                    <ExternalIcon className="size-4 shrink-0 text-dim" />
                     <span>Open in Claude</span>
                   </a>
                   <button
@@ -750,7 +760,7 @@ function DetailsBody({
                     }}
                     className={menuItemClass}
                   >
-                    <CopyIcon className="size-4 shrink-0 text-muted" />
+                    <CopyIcon className="size-4 shrink-0 text-dim" />
                     <span>Copy prompt (Gemini / any AI)</span>
                   </button>
                 </div>
