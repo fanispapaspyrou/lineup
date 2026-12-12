@@ -76,6 +76,12 @@ export function matchesFormat(
   return countrywide ? tier === "abroad" : tier === "country" || tier === "abroad";
 }
 
+/** Tie-break order for equal scores: nearby (the home city, or the country for a countrywide home), online, further. */
+export function placeOrder(tier: LocationTier, countrywide: boolean): number {
+  if (matchesFormat(tier, "local", countrywide)) return 0;
+  return tier === "online" ? 1 : 2;
+}
+
 /** The personalized feed (SPEC "Personalized feed"): no I/O, so it is unit-tested directly. */
 export function buildFeed(
   profile: Profile,
@@ -211,7 +217,10 @@ export function buildFeed(
       if (aDeadline !== bDeadline) return aDeadline < bDeadline ? -1 : 1;
     }
     if (a.source !== b.source) return a.source === "llm" ? -1 : 1;
-    return b.score - a.score;
+    if (a.score !== b.score) return b.score - a.score;
+    // Equal scores: nearby first, then online, then further away. Nearby supply is scarce next to
+    // hundreds of online programmes, and a nearby 8 is the one a person can actually walk into.
+    return placeOrder(a.tier, countrywide) - placeOrder(b.tier, countrywide);
   });
   return { items, scoringPending, scoringState, unscoredCount, tonightCount, preview };
 }
