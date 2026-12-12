@@ -9,6 +9,7 @@ import { PosterStage } from "../components/PosterStage.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
 import { RouteLine } from "../components/RouteLine.tsx";
 import { Button, Masthead, mastLinkClass, pageClass } from "../components/ui.tsx";
+import { track } from "../lib/analytics.ts";
 import { api } from "../lib/api.ts";
 import { flyIntoCards, type Landing } from "../lib/poster.ts";
 import { homeById, isBetaHome } from "../shared/cities.ts";
@@ -628,6 +629,13 @@ export function AppHome() {
   const remainingLower = lowerScored.length - visibleLower.length;
   const renderedIds = [...visibleFeatured, ...visibleLower].map((event) => event.id);
   const handleCardStatus = (event: FeedEvent, status: UserEventStatus | null) => {
+    track("event_status_changed", {
+      event_id: event.id,
+      event_type: event.type,
+      status,
+      score: event.score,
+      view: query.view,
+    });
     setStatus(event, status, { renderedIds });
   };
   const listedEvent =

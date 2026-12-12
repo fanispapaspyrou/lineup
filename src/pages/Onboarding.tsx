@@ -11,6 +11,7 @@ import {
   Loading,
   Masthead,
 } from "../components/ui.tsx";
+import { track } from "../lib/analytics.ts";
 import { api, ApiFailure } from "../lib/api.ts";
 import { useSession } from "../lib/session-context.ts";
 import type { MeResponse } from "../shared/api.ts";
@@ -236,6 +237,7 @@ export function Onboarding() {
         method: "PUT",
         body: JSON.stringify(toPayload(form)),
       });
+      track("profile_saved", { editing });
       void navigate("/app", { replace: true });
     } catch (caught) {
       const fields = caught instanceof ApiFailure ? caught.body.fields : undefined;

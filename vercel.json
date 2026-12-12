@@ -11,6 +11,14 @@
       "destination": "/api/[...route]"
     },
     {
+      "source": "/ingest/eu/:path*",
+      "destination": "https://eu.i.posthog.com/:path*"
+    },
+    {
+      "source": "/ingest/us/:path*",
+      "destination": "https://us.i.posthog.com/:path*"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/app-shell.html"
     }

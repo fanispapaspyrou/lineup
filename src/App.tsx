@@ -1,5 +1,6 @@
 import { useLayoutEffect } from "react";
 import { Route, Routes, useLocation } from "react-router";
+import { trackPageview } from "./lib/analytics.ts";
 import { noteRoute } from "./lib/auth.ts";
 import { AppHome } from "./pages/AppHome.tsx";
 import { AuthPage } from "./pages/AuthPage.tsx";
@@ -21,6 +22,7 @@ function ScrollToTop() {
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
     noteRoute(pathname);
+    trackPageview(pathname);
   }, [pathname]);
   return null;
 }

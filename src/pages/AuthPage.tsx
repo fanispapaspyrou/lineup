@@ -2,6 +2,7 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Button, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
+import { track } from "../lib/analytics.ts";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
 import { useSession } from "../lib/session-context.ts";
 import { useEmailCooldown } from "../lib/use-cooldown.ts";
@@ -186,9 +187,13 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
         if ((await auth.signUp(email.trim(), password)) === "check-email") {
           setBusy(null);
           setSentTo(email.trim());
+          track("account_created", { method: "email" });
           return;
         }
-      } else await auth.signIn(email.trim(), password);
+      } else {
+        await auth.signIn(email.trim(), password);
+        track("signed_in", { method: "email" });
+      }
       void navigate("/app", { replace: true });
     } catch (caught) {
       fail(caught);
@@ -200,6 +205,7 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
     setBusy("google");
     try {
       await auth.signInWithGoogleIdToken(token, nonce);
+      track("signed_in", { method: "google" });
       void navigate("/app", { replace: true });
     } catch (caught) {
       fail(caught);
@@ -211,6 +217,7 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
     setBusy("google");
     try {
       await auth.signInWithGoogle();
+      track("signin_redirect_started", { method: "google" });
     } catch (caught) {
       fail(caught);
     }
