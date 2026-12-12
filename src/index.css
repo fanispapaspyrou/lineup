@@ -368,7 +368,7 @@
    edges come from a mask; dashed rules are printed, like a receipt's. The li lifts on hover.
    Every ticket in a row is the same height. */
 .ticket-shell {
-  transition: transform 200ms var(--ease-out);
+  transition: transform 280ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .ticket-shell:hover {
@@ -380,7 +380,14 @@
 }
 .ticket-shell:active:not(:has(button:active:not(.ticket-open))) {
   transform: translateY(-1px);
-  transition-duration: 120ms;
+  transition-duration: 160ms;
+}
+/* Pressing a hovered ticket keeps its tilt and only sinks a little: dropping the tilt on press
+   and taking it back on release read as a wiggle just before the details open. */
+@media (hover: hover) and (pointer: fine) {
+  .ticket-shell:hover:active:not(:has(button:active:not(.ticket-open))) {
+    transform: translateY(-1.5px) rotate(-0.4deg);
+  }
 }
 .ticket {
   --tooth: 0.75rem;

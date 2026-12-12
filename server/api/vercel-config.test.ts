@@ -5,6 +5,12 @@ import { describe, expect, it } from "vitest";
 // Vercel's own 404 in production while dev (Vite middleware) worked. The rewrite must stay first.
 interface VercelConfig {
   functions: Record<string, { maxDuration: number }>;
+  redirects: {
+    source: string;
+    has: { type: string; value: string }[];
+    destination: string;
+    permanent: boolean;
+  }[];
   rewrites: { source: string; destination: string }[];
   headers: { source: string; headers: { key: string; value: string }[] }[];
 }
@@ -16,6 +22,20 @@ describe("vercel.json", () => {
     expect(config.rewrites[0]).toEqual({ source: "/api/:path*", destination: "/api/[...route]" });
     expect(Object.keys(config.functions)).toEqual(["api/[...route].ts"]);
     expect(config.functions["api/[...route].ts"]?.maxDuration).toBe(60);
+  });
+
+  it("moves the whole vercel.app alias, homepage included, to the canonical host", () => {
+    const alias = [{ type: "host", value: "lineup-murex-eta.vercel.app" }];
+    // The catch-all alone left "/" serving a duplicate homepage on the alias.
+    expect(config.redirects).toEqual([
+      { source: "/", has: alias, destination: "https://www.meetlineup.app/", permanent: true },
+      {
+        source: "/:path*",
+        has: alias,
+        destination: "https://www.meetlineup.app/:path*",
+        permanent: true,
+      },
+    ]);
   });
 
   it("only proxies the two analytics capture endpoints", () => {

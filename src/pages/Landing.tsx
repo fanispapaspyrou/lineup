@@ -197,8 +197,13 @@ export function Landing() {
                   aria-hidden="true"
                   className="relative z-10 -mx-3 flex h-5 items-center gap-3 rounded-control bg-surface-2 px-3"
                 >
-                  <span className="h-1 flex-1 rounded-pill bg-ground" />
-                  <span data-printer-light className="size-1.5 rounded-pill bg-accent opacity-30" />
+                  {/* The slot glows warm while the paper feeds, then the glow fades out. */}
+                  <span className="relative h-1 flex-1 rounded-pill bg-ground">
+                    <span
+                      data-printer-glow
+                      className="absolute inset-0 rounded-pill bg-accent opacity-0 shadow-[0_0_10px_2px_var(--color-accent-soft)]"
+                    />
+                  </span>
                 </div>
                 {/* The slot clips the paper's top edge while it feeds; the paper itself moves. */}
                 <div data-print className="-mt-2.5">
