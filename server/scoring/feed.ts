@@ -26,7 +26,8 @@ export interface FeedQuery {
   min: number;
   /** Only opportunities with an application deadline in the next 14 days. */
   closingSoon?: boolean;
-  type: string | null;
+  /** Types to keep; empty keeps every type. */
+  types: readonly string[];
   format: FeedFormat | null;
 }
 
@@ -160,7 +161,7 @@ export function buildFeed(
   const countrywide = profile.cityId !== null && homeById(profile.cityId)?.countrywide === true;
   const matching = pool.filter(
     (candidate) =>
-      (query.type === null || candidate.event.type === query.type) &&
+      (query.types.length === 0 || query.types.includes(candidate.event.type)) &&
       matchesFormat(candidate.tier, query.format, countrywide) &&
       (query.closingSoon !== true || isClosingSoon(candidate.event, now)),
   );
