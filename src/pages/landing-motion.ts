@@ -134,18 +134,22 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
         heightWatch.observe(root);
 
         // The sample ticket prints. The paper glides out of the slot (one smooth feed, no steps),
-        // each printed line appears the moment it clears the slot, the whole slot glows softly
-        // while it works and slowly fades after, then the ticket tears off: a small tug down and a twist that settles
+        // each printed line appears the moment it clears the slot, a soft light swells over the
+        // printer while it works and dims to a low glow after, then the ticket tears off: a small tug down and a twist that settles
         // with a soft spring, lifting off the page with its shadow.
         const printed = root.querySelector<HTMLElement>("[data-print]");
         const paper = root.querySelector<HTMLElement>("[data-print-paper]");
         const glow = root.querySelector("[data-printer-glow]");
+        const slot = root.querySelector("[data-printer-slot]");
         if (printed !== null && paper !== null) {
           const rows = all(paper, ".ticket > *");
           // Clip only above the slot; the sides and the bottom stay open for the twist and shadow.
           gsap.set(printed, { clipPath: "inset(0px -64px -120px -64px)" });
           gsap.set(paper, { yPercent: -100, transformOrigin: "50% 0%" });
           gsap.set(rows, { autoAlpha: 0, y: 8 });
+          // Dark until it prints (the CSS resting state is the after-print glow).
+          if (glow !== null) gsap.set(glow, { opacity: 0, scaleX: 0.55, scaleY: 0.7 });
+          if (slot !== null) gsap.set(slot, { opacity: 0 });
           ScrollTrigger.create({
             trigger: printed,
             start: "top 75%",
@@ -165,10 +169,16 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
                   }
                 };
                 const print = gsap.timeline();
-                // One soft rise over the feed's ease-in: no blinking.
+                // The light swells out across the printer over the feed's ease-in: no blinking.
                 if (glow !== null) {
-                  print.to(glow, { opacity: 0.5, duration: 0.9, ease: "sine.out" }, 0);
+                  print.to(
+                    glow,
+                    { opacity: 1, scaleX: 1, scaleY: 1, duration: 1.1, ease: "sine.out" },
+                    0,
+                  );
                 }
+                if (slot !== null)
+                  print.to(slot, { opacity: 1, duration: 0.8, ease: "sine.out" }, 0);
                 print
                   .to(
                     paper,
@@ -196,8 +206,16 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
                   )
                   // …then it settles, a little askew, like a ticket set down on the table.
                   .to(paper, { y: 6, rotation: -1.2, duration: 1.4, ease: "elastic.out(1, 0.4)" });
-                // The glow lingers a beat after the tear-off, then dies away slowly.
-                if (glow !== null) print.to(glow, { opacity: 0, duration: 1.8, ease: "sine.inOut" }, "<");
+                // After the tear-off it dims slowly to a low glow that stays on.
+                if (glow !== null) {
+                  print.to(
+                    glow,
+                    { opacity: 0.55, scaleX: 0.9, duration: 2.2, ease: "sine.inOut" },
+                    "<",
+                  );
+                }
+                if (slot !== null)
+                  print.to(slot, { opacity: 0.4, duration: 2.2, ease: "sine.inOut" }, "<");
               });
             },
           });
