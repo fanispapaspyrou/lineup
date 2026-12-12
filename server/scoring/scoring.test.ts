@@ -47,6 +47,7 @@ import {
   DAILY_SCORE_CALLS,
   scoreAllUsers,
   scoreUser,
+  shareByFormat,
   tasteFrom,
   TOP_CANDIDATES,
 } from "./score-user.js";
@@ -1540,5 +1541,140 @@ describe("rules enforced in code", () => {
         { tier: "abroad", travel_support: null, willingToTravel: true },
       ),
     ).toBe(9);
+  });
+});
+
+describe("candidate order shares the scoring cut between formats", () => {
+  const later = { startsAt: "2027-02-01T08:00:00.000Z", endsAt: null };
+  // Strong online programmes: on-topic fellowships, top payoff (pre-rank well above any meetup).
+  const onlineFellowships = (count: number, firstId = 1000) =>
+    Array.from({ length: count }, (_, index) =>
+      event({
+        id: firstId + index,
+        title: `Remote AI fellowship ${String(index + 1)}`,
+        type: "fellowship",
+        tags: ["ai", "robotics"],
+        payoff: 3,
+        isOnline: true,
+        city: null,
+        country: null,
+        locationText: "Online",
+        ...later,
+      }),
+    );
+  // Ordinary nearby meetups: off-topic in tags, modest payoff, so they lose every pre-rank tie.
+  const athensMeetups = (count: number, firstId = 1) =>
+    Array.from({ length: count }, (_, index) =>
+      event({
+        id: firstId + index,
+        title: `Athens builders night ${String(index + 1)}`,
+        type: "meetup",
+        tags: [],
+        payoff: 1,
+        city: "Athens",
+        country: "Greece",
+        // Later meetups start later, so the pre-rank order inside Nearby is known.
+        startsAt: `2027-01-${String(10 + index).padStart(2, "0")}T18:00:00.000Z`,
+        endsAt: null,
+      }),
+    );
+  const berlinHacks = (count: number, firstId = 5000) =>
+    Array.from({ length: count }, (_, index) =>
+      event({
+        id: firstId + index,
+        title: `Berlin hack ${String(index + 1)}`,
+        tags: ["ai"],
+        payoff: 2,
+        city: "Berlin",
+        country: "Germany",
+        locationText: "Berlin, Germany",
+        ...later,
+      }),
+    );
+  const tiersOf = (list: { tier: string }[]) =>
+    list.reduce<Record<string, number>>((counts, { tier }) => {
+      counts[tier] = (counts[tier] ?? 0) + 1;
+      return counts;
+    }, {});
+
+  it("scores nearby events even when online programmes flood the pre-rank (the reported bug)", () => {
+    const events = [...onlineFellowships(200), ...athensMeetups(30)];
+    const order = candidatesFor(profile, events, new Map(), now);
+    expect(order).toHaveLength(230);
+    // Every meetup pre-ranks below every fellowship: without sharing, the top 100 is all online.
+    const top = order.slice(0, TOP_CANDIDATES);
+    expect(tiersOf(top).local).toBe(Math.floor(TOP_CANDIDATES / 3));
+    expect(tiersOf(order.slice(0, CRON_CANDIDATES)).local).toBe(30);
+    // The nearby places go to the best nearby events, in pre-rank order.
+    expect(top.filter(({ tier }) => tier === "local").map(({ event: item }) => item.id)).toEqual(
+      Array.from({ length: Math.floor(TOP_CANDIDATES / 3) }, (_, index) => index + 1),
+    );
+    // Online keeps the open places: it still leads the list and holds two thirds of the cut.
+    expect(order[0]?.tier).toBe("online");
+  });
+
+  it("shows those nearby events in For you once the top 50 is scored", () => {
+    const events = [...onlineFellowships(200), ...athensMeetups(30)];
+    const top = candidatesFor(profile, events, new Map(), now).slice(0, TOP_CANDIDATES);
+    const scored = top.map(({ event: item }) => ({
+      eventId: item.id,
+      score: item.isOnline ? 6 : 8,
+      reason: "r",
+      model: "haiku" as const,
+      profileHash: profile.profileHash,
+      scoredAt: now.toISOString(),
+    }));
+    const query: FeedQuery = { view: "all", min: 0, types: [], format: null };
+    const feed = buildFeed(profile, events, new Map(), scored, now, query);
+    expect(feed.scoringState).toBe("ready");
+    expect(feed.items[0]?.tier).toBe("local");
+    expect(feed.items.filter(({ tier }) => tier === "local")).toHaveLength(16);
+    const nearby = buildFeed(profile, events, new Map(), scored, now, {
+      ...query,
+      format: "local",
+    });
+    expect(nearby.items).toHaveLength(16);
+  });
+
+  it("holds every format's share in every prefix, with three formats", () => {
+    const traveller = { ...profile, formats: ["local", "online", "travel"] as Profile["formats"] };
+    const events = [...onlineFellowships(120), ...athensMeetups(25), ...berlinHacks(60)];
+    const order = candidatesFor(traveller, events, new Map(), now);
+    const available = tiersOf(order);
+    const seen: Record<string, number> = {};
+    order.forEach(({ tier }, index) => {
+      seen[tier] = (seen[tier] ?? 0) + 1;
+      for (const bucket of ["online", "local", "abroad"]) {
+        const floor = Math.min(Math.floor((index + 1) / 4), available[bucket] ?? 0);
+        expect(seen[bucket] ?? 0).toBeGreaterThanOrEqual(floor);
+      }
+    });
+    expect(new Set(order.map(({ event: item }) => item.id)).size).toBe(order.length);
+  });
+
+  it("keeps plain pre-rank order when only one format has candidates", () => {
+    const nearbyOnly = { ...profile, formats: ["local"] as Profile["formats"] };
+    const events = [...onlineFellowships(10), ...athensMeetups(5)];
+    const order = candidatesFor(nearbyOnly, events, new Map(), now);
+    expect(order.map(({ event: item }) => item.id)).toEqual([1, 2, 3, 4, 5]);
+    const candidates = candidatesFor(profile, events, new Map(), now);
+    const online = candidates.filter(({ tier }) => tier === "online");
+    expect(shareByFormat(online, false)).toEqual(online);
+  });
+
+  it("lets a format fill the open places when the other runs out", () => {
+    const order = candidatesFor(
+      profile,
+      [...onlineFellowships(60), ...athensMeetups(3)],
+      new Map(),
+      now,
+    );
+    expect(tiersOf(order.slice(0, TOP_CANDIDATES))).toEqual({ online: 47, local: 3 });
+  });
+
+  it("still puts the user's own links first", () => {
+    const events = [...onlineFellowships(40), ...athensMeetups(10)];
+    const order = candidatesFor(profile, events, new Map(), now, new Set([10, 1039]));
+    expect(order.slice(0, 2).map(({ event: item }) => item.id)).toEqual([1039, 10]);
   });
 });

@@ -1,4 +1,5 @@
 import { TOP_CANDIDATES } from "../../src/shared/api.js";
+import { homeById } from "../../src/shared/cities.js";
 import type { Profile } from "../../src/shared/profile.js";
 import { monthStart } from "../pipeline/enrich.js";
 import {
@@ -142,13 +143,82 @@ export function candidatesFor(
     if (!visible) continue;
     candidates.push(toCandidate(event, profile, tier, now));
   }
-  // Events the user pasted themselves always rank ahead of the heuristic cut so they get AI-scored first.
-  return candidates.sort((a, b) => {
-    const aLink = addedByMe.has(a.event.id) ? 0 : 1;
-    const bLink = addedByMe.has(b.event.id) ? 0 : 1;
-    if (aLink !== bLink) return aLink - bLink;
-    return byHeuristic(a, b);
-  });
+  // Events the user pasted themselves always rank ahead of the heuristic cut so they get AI-scored
+  // first; the rest share the cut fairly between the formats the user chose.
+  const links = candidates.filter((candidate) => addedByMe.has(candidate.event.id));
+  const rest = candidates.filter((candidate) => !addedByMe.has(candidate.event.id));
+  const countrywide = profile.cityId !== null && homeById(profile.cityId)?.countrywide === true;
+  return [...links.sort(byHeuristic), ...shareByFormat(rest, countrywide)];
+}
+
+type FormatBucket = "online" | "nearby" | "further";
+
+/** Which feed format an event answers (the feed's Online / Nearby / Travel split). */
+function bucketOf(tier: LocationTier, countrywide: boolean): FormatBucket {
+  if (tier === "online") return "online";
+  if (tier === "local" || (countrywide && tier === "country")) return "nearby";
+  return "further";
+}
+
+/**
+ * Orders candidates by pre-rank while giving every format present (online, nearby, further away)
+ * a guaranteed share of every prefix: with B formats, each holds at least floor(k / (B + 1)) of
+ * the first k places (a third each with two, a quarter each with three) while it has candidates
+ * left. Scoring only ever reaches a prefix (the top 50 now, the top 100 tonight), so without this
+ * a flood of strong online programmes could keep every nearby event from being scored, and
+ * unscored events never show in For you. Open places go to the best pre-rank; a format's place
+ * is taken early only when waiting longer would make some share impossible to keep (earliest
+ * deadline first, which never misses a share because they never ask for more than B/(B+1)).
+ */
+export function shareByFormat(candidates: readonly Candidate[], countrywide: boolean): Candidate[] {
+  const queues = new Map<FormatBucket, Candidate[]>();
+  for (const candidate of [...candidates].sort(byHeuristic)) {
+    const bucket = bucketOf(candidate.tier, countrywide);
+    const queue = queues.get(bucket);
+    if (queue === undefined) queues.set(bucket, [candidate]);
+    else queue.push(candidate);
+  }
+  if (queues.size <= 1) return [...queues.values()].flat();
+  const period = queues.size + 1;
+  const taken = new Map<FormatBucket, number>();
+  // Places this format is still owed within the first `place` places.
+  const owed = (bucket: FormatBucket, queue: readonly Candidate[], place: number): number =>
+    Math.max(0, Math.min(Math.floor(place / period), queue.length) - (taken.get(bucket) ?? 0));
+  const ordered: Candidate[] = [];
+  for (let place = 1; place <= candidates.length; place++) {
+    // Forced when, for some horizon, the places left up to it are exactly what is owed by then.
+    // A deadline more than `period` squared ahead can't be binding yet (shares leave slack).
+    let forced = false;
+    for (let horizon = place; horizon < place + period * period && !forced; horizon++) {
+      let due = 0;
+      for (const [bucket, queue] of queues) due += owed(bucket, queue, horizon);
+      forced = due >= horizon - place + 1;
+    }
+    let pick: FormatBucket | undefined;
+    let pickKey: [number, Candidate] | undefined;
+    for (const [bucket, queue] of queues) {
+      const head = queue[taken.get(bucket) ?? 0];
+      if (head === undefined) continue;
+      // Forced: earliest deadline among the formats owed a place; then better pre-rank.
+      const deadline = forced
+        ? owed(bucket, queue, Number.MAX_SAFE_INTEGER) > 0
+          ? ((taken.get(bucket) ?? 0) + 1) * period
+          : Infinity
+        : 0;
+      if (
+        pickKey === undefined ||
+        deadline < pickKey[0] ||
+        (deadline === pickKey[0] && byHeuristic(head, pickKey[1]) < 0)
+      ) {
+        pick = bucket;
+        pickKey = [deadline, head];
+      }
+    }
+    if (pick === undefined || pickKey === undefined) break;
+    ordered.push(pickKey[1]);
+    taken.set(pick, (taken.get(pick) ?? 0) + 1);
+  }
+  return ordered;
 }
 
 export function startOfUtcDay(now: Date): Date {
