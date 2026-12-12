@@ -208,54 +208,77 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
           });
         }
 
-        // Steps rail: the amber line follows the scroll (down on phones, across from lg), and each
-        // station fills as the line reaches it. Both only go forward: scrolling back up keeps the
-        // line drawn and the stations filled.
-        const rail = root.querySelector("[data-rail]");
-        const fill = root.querySelector("[data-rail-fill]");
-        if (rail !== null && fill !== null) {
-          const across = window.matchMedia("(min-width: 48rem)").matches;
-          const axis = across ? "scaleX" : "scaleY";
-          gsap.set(fill, { [axis]: 0 });
-          let reached = 0;
-          ScrollTrigger.create({
-            trigger: rail,
-            start: "top 65%",
-            end: "bottom 65%",
-            onUpdate: (self) => {
-              if (self.progress <= reached) return;
-              reached = self.progress;
-              // Join the context so a revert (unmount, reduced motion turned on) kills it.
-              context.add(() => {
-                gsap.to(fill, {
-                  [axis]: reached,
-                  duration: 0.6,
-                  ease: "power3.out",
-                  overwrite: true,
-                });
-              });
-            },
-          });
-          for (const numeral of all(root, "[data-step-num]")) {
-            numeral.classList.add("station-pending");
-            ScrollTrigger.create({
-              trigger: numeral,
-              start: "center 65%",
-              once: true,
-              onEnter: () => {
-                numeral.classList.remove("station-pending");
-              },
-            });
-          }
-        }
         return () => {
           heightWatch.disconnect();
           window.clearTimeout(pending);
-          for (const numeral of all(root, "[data-step-num]")) {
-            numeral.classList.remove("station-pending");
-          }
         };
       });
+
+      // Steps rail: the amber line follows the scroll (down on phones, across from 48rem), and
+      // each station fills as the line reaches it. Both only go forward: scrolling back up keeps
+      // the line drawn and the stations filled. Its own matchMedia entry, so crossing the
+      // breakpoint (a phone turned to landscape) rebuilds it on the right axis.
+      mm.add(
+        { motion: "(prefers-reduced-motion: no-preference)", across: "(min-width: 48rem)" },
+        (context) => {
+          if (context.conditions?.motion !== true) return;
+          const across = context.conditions.across === true;
+          const rail = root.querySelector("[data-rail]");
+          const fill = root.querySelector("[data-rail-fill]");
+          if (rail === null || fill === null) return;
+          const axis = across ? "scaleX" : "scaleY";
+          gsap.set(fill, { [axis]: 0 });
+          const numerals = all<HTMLElement>(root, "[data-step-num]");
+          for (const numeral of numerals) numeral.classList.add("station-pending");
+          // Each station fills when the drawn line reaches its place along the rail, so on
+          // laptops, where all three sit at the same height, they light up in turn with the line.
+          // Re-measured on every refresh (resize, fonts re-wrapping the text, page height changes).
+          let stops: { numeral: HTMLElement; along: number }[] = [];
+          const measure = () => {
+            const railBox = rail.getBoundingClientRect();
+            stops = numerals.map((numeral) => {
+              const box = numeral.getBoundingClientRect();
+              const along = across
+                ? (box.left + box.width / 2 - railBox.left) / railBox.width
+                : (box.top + box.height / 2 - railBox.top) / railBox.height;
+              return { numeral, along: Math.min(1, Math.max(0, along)) };
+            });
+          };
+          measure();
+          const lightUp = () => {
+            const drawn = Number(gsap.getProperty(fill, axis));
+            for (const stop of stops) {
+              if (drawn > 0 && drawn >= stop.along - 0.02)
+                stop.numeral.classList.remove("station-pending");
+            }
+          };
+          // One reusable tween that chases the scroll (quickTo), instead of a new tween per
+          // scroll frame: no per-frame allocation, and the line keeps an even glide.
+          const draw = gsap.quickTo(fill, axis, {
+            duration: 0.5,
+            ease: "power2.out",
+            onUpdate: lightUp,
+          });
+          let reached = 0;
+          ScrollTrigger.create({
+            trigger: rail,
+            start: "top 70%",
+            end: across ? "bottom 45%" : "bottom 65%",
+            onRefresh: () => {
+              measure();
+              lightUp();
+            },
+            onUpdate: (self) => {
+              if (self.progress <= reached) return;
+              reached = self.progress;
+              draw(reached);
+            },
+          });
+          return () => {
+            for (const numeral of numerals) numeral.classList.remove("station-pending");
+          };
+        },
+      );
     },
     { scope },
   );

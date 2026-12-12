@@ -463,9 +463,19 @@ export function LandingRoute({ canStart }: { canStart: boolean }) {
                   {act.title}
                 </span>
                 <span className="type-data text-dim">{act.where}</span>
-                {rank === 0 && topWhy !== undefined && (
-                  <span className="animate-rise pt-1 text-fg/80">{topWhy}</span>
-                )}
+                {/* The top station's reason opens under it: the row grows smoothly (grid rows
+                    0fr -> 1fr) so the page below glides down instead of jumping a line. */}
+                <span
+                  aria-hidden={rank === 0 && topWhy !== undefined ? undefined : true}
+                  className="grid transition-[grid-template-rows] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  style={{ gridTemplateRows: rank === 0 && topWhy !== undefined ? "1fr" : "0fr" }}
+                >
+                  <span
+                    className={`min-h-0 overflow-hidden text-fg/80 transition-opacity duration-500 motion-reduce:transition-none ${rank === 0 && topWhy !== undefined ? "opacity-100 delay-150" : "opacity-0"}`}
+                  >
+                    <span className="block pt-1">{tierScores?.[id]?.why}</span>
+                  </span>
+                </span>
               </span>
             </li>
           );
