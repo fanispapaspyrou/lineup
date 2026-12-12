@@ -11,7 +11,7 @@
       "destination": "/api/[...route]"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/:page(app|onboarding|sources|signin|signup|forgot-password|reset-password)",
       "destination": "/app-shell.html"
     }
   ],

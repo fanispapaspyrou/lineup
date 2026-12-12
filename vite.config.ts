@@ -45,14 +45,13 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-          navigateFallback: "/index.html",
-          // API routes (unsubscribe links, test endpoints) are never answered by the app shell.
-          navigateFallbackDenylist: [
-            /^\/api\//,
-            /^\/$/,
-            /^\/privacy\/?$/,
-            /^\/hackathons(?:\/athens)?\/?$/,
-            /^\/tech-opportunities-for-students\/?$/,
+          // prerender.ts supplies the final revisions after generating both HTML documents.
+          additionalManifestEntries: [{ url: "app-shell.html", revision: "0".repeat(32) }],
+          navigateFallback: "/app-shell.html",
+          // Workbox matches pathname + search. Never substitute marketing HTML for accounts,
+          // or the private shell for public guides, campaign links, asset paths or APIs.
+          navigateFallbackAllowlist: [
+            /^\/(?:app|onboarding|sources|signin|signup|forgot-password|reset-password)\/?(?:\?.*)?$/,
           ],
           cleanupOutdatedCaches: true,
           clientsClaim: true,

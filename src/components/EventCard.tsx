@@ -157,6 +157,7 @@ function Breakdown({ parts }: { parts: ScoreParts }) {
 }
 
 export interface EventCardProps {
+  sample?: boolean;
   event: FeedEvent;
   onStatus: (event: FeedEvent, status: UserEventStatus | null) => void;
   onOpen: (event: FeedEvent) => void;
@@ -168,10 +169,10 @@ export interface EventCardProps {
  * barcode at the foot. Your status is stamped across the corner. Everything else lives in the
  * details panel.
  */
-export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
+export function EventCard({ event, onStatus, onOpen, sample = false }: EventCardProps) {
   const bill = billing(event);
   const line = lineOf(event.type);
-  const closingLabel = closingBadgeLabel(event.applyDeadline, event.timezone);
+  const closingLabel = sample ? null : closingBadgeLabel(event.applyDeadline, event.timezone);
   const { type, where } = typeAndPlace(event);
   const deadline = deadlineItem(event);
   const dates = shortDates(event);

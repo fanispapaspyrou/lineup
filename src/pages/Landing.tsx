@@ -83,6 +83,7 @@ export function Landing() {
               <Wordmark />
               {!signedIn && (
                 <Link
+                  reloadDocument
                   to="/signin"
                   className="-mr-3 inline-flex min-h-11 items-center rounded-control px-3 font-semibold text-dim transition-colors duration-150 hover:bg-surface hover:text-fg"
                 >
@@ -102,7 +103,11 @@ export function Landing() {
                   Scouted every morning. Scored 0 to 10 for you, with the reason why.
                 </p>
                 <div data-hero-rise className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link to={primary.to} className={`${buttonBase} ${accentLook} px-8`}>
+                  <Link
+                    reloadDocument
+                    to={primary.to}
+                    className={`${buttonBase} ${accentLook} px-8`}
+                  >
                     {primary.label}
                   </Link>
                   <InstallApp className={`${buttonBase} ${ghostLook}`} />
@@ -196,7 +201,7 @@ export function Landing() {
                 </div>
                 <div data-print className="-mt-2.5">
                   <ul>
-                    <EventCard event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
+                    <EventCard sample event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
                   </ul>
                 </div>
               </div>
@@ -244,6 +249,7 @@ export function Landing() {
             <div data-reveal-item>
               <div data-reveal-body>
                 <Link
+                  reloadDocument
                   to={signedIn ? "/app" : "/signup"}
                   className={`${buttonBase} ${accentLook} px-8`}
                 >
@@ -261,18 +267,21 @@ export function Landing() {
           <Wordmark />
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link
+              reloadDocument
               to="/hackathons"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >
               Hackathons
             </Link>
             <Link
+              reloadDocument
               to="/tech-opportunities-for-students"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >
               Students
             </Link>
             <Link
+              reloadDocument
               to="/privacy"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >

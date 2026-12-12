@@ -115,3 +115,7 @@ SEO and AI search changes take time. Baseline the following before expecting mov
   - “Athens hackathons for students”
   - “tech opportunities for students in Greece”
   - “hackathon discovery app scored for me”
+
+## Release checks
+
+The private application and authentication routes serve a separate noindex shell online and through the service worker. Crawlers may fetch the shell to read the directive. Unknown paths return 404. Public guide links load the destination document to keep the title, canonical URL and structured data together. The build hashes both final HTML entry points.

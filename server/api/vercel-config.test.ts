@@ -20,7 +20,7 @@ describe("vercel.json", () => {
 
   it("keeps the empty app-shell fallback off /api", () => {
     expect(config.rewrites.at(-1)).toEqual({
-      source: "/((?!api/).*)",
+      source: "/:page(app|onboarding|sources|signin|signup|forgot-password|reset-password)",
       destination: "/app-shell.html",
     });
   });
