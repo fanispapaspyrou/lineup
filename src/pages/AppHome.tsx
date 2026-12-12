@@ -212,6 +212,7 @@ export function AppHome() {
   }, []);
 
   const showToast = (message: string, action?: Toast["action"]) => {
+    setToastPaused(false);
     setToast((previous) => ({
       id: (previous?.id ?? 0) + 1,
       message,
@@ -219,7 +220,7 @@ export function AppHome() {
     }));
   };
 
-  // Hovering or focusing the toast holds it, so Undo stays reachable by keyboard.
+  // Only Undo intercepts input. Passive messages must never block the ticket below.
   useEffect(() => {
     if (toast === null || toastPaused) return;
     const timer = setTimeout(() => {
@@ -737,7 +738,7 @@ export function AppHome() {
           onBlur={() => {
             setToastPaused(false);
           }}
-          className="pointer-events-auto flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control border border-fg/10 bg-surface-2 py-2 pl-4 pr-2 text-fg shadow-toast"
+          className="flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control border border-fg/10 bg-surface-2 py-2 pl-4 pr-2 text-fg shadow-toast"
         >
           <span className="min-w-0 truncate py-2">{toast.message}</span>
           {toast.action !== undefined && (
@@ -748,7 +749,7 @@ export function AppHome() {
                 setToast(null);
                 setToastPaused(false);
               }}
-              className="min-h-10 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-fg/8"
+              className="pointer-events-auto min-h-11 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-fg/8"
             >
               {toast.action.label}
             </button>

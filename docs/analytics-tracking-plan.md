@@ -21,6 +21,8 @@ Lineup uses the [PostHog Capture v1 API](https://posthog.com/docs/api/capture-v1
 | `profile_saved`           | Profile save succeeds. Filter by `editing=false` for onboarding.                                               | `editing`                                        |
 | `event_status_changed`    | Server confirms a status change, including undo                                                                | `status`, `score`, `view`, `undo`                |
 
+For signup attribution, break down `signup_requested` and first `profile_saved` events by `landing_path`. This is the first guide, guides index or homepage seen while signed out in the tab after opt-in. It resets on sign-out or withdrawal. A fresh tab has no previous page attribution.
+
 The browser stores the choice locally. Visitors can change it on /privacy, also linked from the profile. Before consent there is no analytics ID or capture request. Signed-out visits use a random ID in tab storage. Signed-in events use the Supabase account UUID. These histories are deliberately separate, so anonymous signup requests cannot be counted as confirmed accounts or joined to users. No account email, form values, event IDs, titles, referrer, cookies or auth links are included. Network providers can still see connection metadata.
 
 Delivery is best effort. A blocked request cannot prevent a save. Declining stops future captures and does not erase prior events. Existing first-party recommendation and active-day metrics run independently. Use those for totals since only consenting users appear in PostHog.

@@ -1,18 +1,19 @@
-import { SEO_PAGES } from "../seo/content.ts";
+import { ALL_SEO_PAGES, GUIDES_INDEX } from "../seo/pages.ts";
 import type { UserEventStatus } from "../shared/api.ts";
 import type { FeedView } from "./feed-query.ts";
 
 const preference = "lineup.analytics";
 const visitor = "lineup.analytics.visitor";
+const landing = "lineup.analytics.landing";
+const publicRoutes = new Set(["/", GUIDES_INDEX.path, ...ALL_SEO_PAGES.map((page) => page.path)]);
 const routes = new Set([
-  "/",
   "/signin",
   "/signup",
   "/onboarding",
   "/app",
   "/sources",
   "/privacy",
-  ...SEO_PAGES.map((page) => page.path),
+  ...publicRoutes,
 ]);
 type Events = {
   signup_requested: { method: "email" };
@@ -54,6 +55,7 @@ export function analyticsChoice(): Choice {
 
 export function chooseAnalytics(choice: "allow" | "decline"): boolean {
   try {
+    if (choice === "allow" && analyticsChoice() !== "allow") forgetVisitor();
     localStorage.setItem(preference, choice);
     generation++;
     window.dispatchEvent(new Event(preference));
@@ -64,9 +66,10 @@ export function chooseAnalytics(choice: "allow" | "decline"): boolean {
   }
 }
 
-function forgetVisitor() {
+function forgetVisitor(keepLanding = false) {
   try {
     sessionStorage.removeItem(visitor);
+    if (!keepLanding) sessionStorage.removeItem(landing);
   } catch {
     // When storage is unavailable, anonymous capture is disabled too.
   }
@@ -82,6 +85,7 @@ export function subscribeAnalytics(update: () => void) {
     if (analyticsChoice() !== "allow") forgetVisitor();
     update();
   }
+  if (analyticsChoice() === "decline") forgetVisitor();
   window.addEventListener("storage", sync);
   window.addEventListener(preference, sync);
   return () => {
@@ -93,7 +97,7 @@ export function subscribeAnalytics(update: () => void) {
 export function setAnalyticsUser(id: string | null) {
   if (id === userId) return;
   if (userId !== null) generation++;
-  if (analyticsChoice() === "allow") forgetVisitor();
+  if (analyticsChoice() === "allow") forgetVisitor(userId === null);
   userId = id;
 }
 
@@ -111,6 +115,25 @@ async function capture(event: keyof Events | "$pageview", properties: object) {
   const target = config();
   if (!target || analyticsChoice() !== "allow") return;
   const timestamp = new Date().toISOString();
+  let firstPage: string | null = null;
+  try {
+    firstPage = sessionStorage.getItem(landing);
+    if (!firstPage || !publicRoutes.has(firstPage)) {
+      firstPage = null;
+      if (
+        event === "$pageview" &&
+        "path" in properties &&
+        typeof properties.path === "string" &&
+        publicRoutes.has(properties.path) &&
+        userId === null
+      ) {
+        firstPage = properties.path;
+        sessionStorage.setItem(landing, firstPage);
+      }
+    }
+  } catch {
+    // No landing attribution if tab storage is unavailable.
+  }
   await fetch(target.host, {
     method: "POST",
     credentials: "omit",
@@ -133,7 +156,7 @@ async function capture(event: keyof Events | "$pageview", properties: object) {
           timestamp,
           distinct_id: userId ?? visitorId(),
           options: { process_person_profile: userId !== null },
-          properties,
+          properties: firstPage ? { ...properties, landing_path: firstPage } : properties,
         },
       ],
     }),

@@ -103,6 +103,33 @@ describe("optional analytics", () => {
     expect(send.mock.calls[0]?.[1]?.body).toContain('"distinct_id":"second"');
   });
 
+  it("attributes signup to the first consenting public page and clears it on logout", () => {
+    chooseAnalytics("allow");
+    trackPageview("/guides/athens-tech-scene");
+    trackPageview("/hackathons");
+    trackOnSuccess("signup_requested", { method: "email" })();
+    expect(send.mock.calls[2]?.[1]?.body).toContain('"landing_path":"/guides/athens-tech-scene"');
+    setAnalyticsUser("one");
+    saved()();
+    expect(send.mock.calls[3]?.[1]?.body).toContain('"landing_path":"/guides/athens-tech-scene"');
+    setAnalyticsUser(null);
+    trackPageview("/signup");
+    expect(send.mock.calls[4]?.[1]?.body).not.toContain("landing_path");
+    sessionStorage.setItem("lineup.analytics.landing", "/app?code=secret");
+    trackPageview("/signup");
+    expect(send.mock.calls[5]?.[1]?.body).not.toContain("secret");
+  });
+
+  it("starts fresh after missing a withdrawal in another tab", () => {
+    localStorage.setItem("lineup.analytics", "decline");
+    sessionStorage.setItem("lineup.analytics.visitor", "previous");
+    sessionStorage.setItem("lineup.analytics.landing", "/hackathons");
+    chooseAnalytics("allow");
+    trackPageview("/guides");
+    expect(send.mock.calls[0]?.[1]?.body).not.toMatch(/previous|hackathons/);
+    expect(send.mock.calls[0]?.[1]?.body).toContain('"landing_path":"/guides"');
+  });
+
   it("allows sign-in to acquire an ID and clears it on logout", () => {
     vi.stubEnv("VITE_POSTHOG_HOST", "/ingest/us");
     chooseAnalytics("allow");

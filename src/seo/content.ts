@@ -35,6 +35,7 @@ export interface SeoSection {
   heading: string;
   paragraphs: string[];
   bullets?: string[];
+  sources?: SeoLink[];
 }
 
 export interface SeoLink {
@@ -45,6 +46,7 @@ export interface SeoLink {
 
 export interface SeoPageContent {
   path: string;
+  kind?: "guide" | "article";
   title: string;
   description: string;
   heading: string;
@@ -141,25 +143,25 @@ export const SEO_PAGES: readonly SeoPageContent[] = [
   },
   {
     path: "/hackathons/athens",
-    title: "Athens hackathons & tech events — Lineup",
+    title: "Hackathons in Athens for students and builders — Lineup",
     description:
-      "Find Athens hackathons, meetups, conferences, competitions and tech opportunities, with each event checked on its page and scored 0 to 10 for you.",
-    heading: "Athens hackathons and tech events",
+      "Find hackathons in Athens, check team and student eligibility, and keep track of registration dates, build weekends and project submissions.",
+    heading: "Hackathons in Athens",
     intro:
-      "Every morning, Lineup checks local calendars for hackathons, meetups and conferences in Athens. It scores each event against your interests and goals, so you can decide where to spend your time.",
+      "Looking for a weekend to build something in Athens? Lineup checks public calendars and university announcements each morning and scores hackathons against your interests and goals.",
     sections: [
       {
-        heading: "Athens tech opportunities in one lineup",
+        heading: "Check who can enter before recruiting teammates",
         paragraphs: [
-          "Athens tech events are scattered across Luma calendars, Meetup groups, university pages, community sites and global hackathon platforms. Lineup watches those kinds of public sources so you do not have to keep ten tabs open or rely on whoever reposted an event first.",
-          "The point is not to show everything happening in the city. It is to surface the few opportunities that fit what you are trying to do: win a competition, learn AI, meet founders, find an internship, join a fellowship, or build something concrete.",
+          "An open campus talk and the competition that follows can have different entry rules. Read the hackathon brief for the minimum team size, whether every member must be a student, and whether solo entrants can find a team on site.",
+          "For talks, workshops and meetups, start with [Athens tech events](/tech-events/athens). For a specific department or group, see the [Athens community directory](/guides/athens-tech-scene).",
         ],
       },
       {
-        heading: "What Athens coverage includes",
+        heading: "Keep three dates separate",
         paragraphs: [
-          "Lineup looks for in-person events in Athens and the wider metro area, online opportunities you can join from Greece, and selected fellowships, internships, competitions and programmes that may be worth travelling for. Local source coverage includes public event calendars, community Meetup feeds, university announcement pages, RSS feeds, Luma calendars and major hackathon platforms.",
-          "Athens has full local coverage in the current product. Other Greek cities are present but still beta, which means their lineups lean more heavily on online and travel opportunities until their local source coverage deepens.",
+          "Registration can close before the build starts. Check when the team roster locks, when coding may begin and when the judges need your submission. Put the demo link, venue and final upload time in the calendar entry you share with teammates.",
+          "If you need to bring hardware, check the venue rules and whether the room stays open overnight. For a hybrid competition, confirm whether finalists must attend the pitch in Athens.",
         ],
       },
       {
@@ -172,7 +174,7 @@ export const SEO_PAGES: readonly SeoPageContent[] = [
       {
         heading: "For students and builders across Greece",
         paragraphs: [
-          "If you are outside Athens, choose your city or the country-level home when onboarding. You will still see online opportunities and selected events worth travelling for. You can also watch up to three public announcement pages, RSS feeds or calendars, which is useful for university departments, student clubs and local communities that do not publish on major platforms.",
+          "If you are outside Athens, choose your city or the country-level home when onboarding. Select Online or Travel in your profile to include those formats. You can also watch up to three public announcement pages, RSS feeds or calendars, which is useful for university departments, student clubs and local communities that do not publish on major platforms.",
         ],
       },
     ],
@@ -183,9 +185,9 @@ export const SEO_PAGES: readonly SeoPageContent[] = [
           "No. Athens is the fullest local coverage area today, but Lineup also supports other Greek cities, country-level homes, online opportunities and travel-worthy programmes. Coverage outside Athens is younger and improves as more sources are added or watched.",
       },
       {
-        question: "What kinds of Athens events appear?",
+        question: "Can I enter an Athens hackathon alone?",
         answer:
-          "Hackathons, competitions, developer meetups, AI and data events, startup events, conferences, workshops, fellowships, internships and other tech opportunities. Non-tech events are filtered out before they reach your lineup.",
+          "Check the team rules in the competition brief. Some organizers match solo entrants before the build, while others require a complete roster at registration.",
       },
       {
         question: "Can Lineup watch my university or community page?",

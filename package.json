@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "scout": "tsx --env-file-if-exists=.env server/cli/scout.ts",
     "scout:replay": "tsx server/cli/scout.ts --replay fixtures/replay-basic",
+    "verify:seo": "tsx server/cli/verify-seo.ts",
     "stats": "tsx --env-file-if-exists=.env server/cli/stats.ts",
     "sources": "tsx --env-file-if-exists=.env server/cli/sources.ts",
     "answer-key": "tsx --env-file-if-exists=.env server/cli/answer-key.ts",

@@ -272,6 +272,13 @@ export function Landing() {
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link
               reloadDocument
+              to="/guides"
+              className="inline-flex min-h-11 items-center underline hover:text-fg"
+            >
+              Guides
+            </Link>
+            <Link
+              reloadDocument
               to="/hackathons"
               className="inline-flex min-h-11 items-center underline hover:text-fg"
             >

@@ -2,7 +2,7 @@
 
 > Lineup is a web app for students and builders that scouts tech opportunities every morning and scores each one from 0 to 10 for the individual, with a short reason explaining the score.
 
-Lineup tracks hackathons, fellowships, conferences, meetups, competitions, summer schools, scholarships, internships and Erasmus+ opportunities. It is especially strong for students and builders in Athens, Greece, while also covering online and travel-worthy opportunities.
+Lineup tracks hackathons, fellowships, conferences, meetups, competitions, summer schools, scholarships, internships and Erasmus+ opportunities. Athens, Greece is its fullest local coverage area. Other curated Greek cities are supported in beta, alongside online and travel-worthy opportunities.
 
 ## What makes Lineup different
 
@@ -15,10 +15,29 @@ Lineup tracks hackathons, fellowships, conferences, meetups, competitions, summe
 ## Important pages
 
 - [Lineup home](https://www.meetlineup.app/): product overview and signup.
+- [Guides](https://www.meetlineup.app/guides): index of implementation guides and articles.
+- [How Lineup scoring works](https://www.meetlineup.app/how-scoring-works): the 0 to 10 scoring methodology.
 - [Hackathons, scored for you](https://www.meetlineup.app/hackathons): how Lineup verifies and ranks hackathons.
-- [Athens hackathons and tech events](https://www.meetlineup.app/hackathons/athens): local Athens coverage and Greece-wide context.
+- [Athens hackathons and tech events](https://www.meetlineup.app/hackathons/athens): local Athens hackathon coverage.
+- [Tech events in Athens](https://www.meetlineup.app/tech-events/athens): Athens meetups, conferences, workshops and competitions.
+- [Hackathons in Greece](https://www.meetlineup.app/hackathons/greece): Greece-wide hackathon coverage.
 - [Tech opportunities for students](https://www.meetlineup.app/tech-opportunities-for-students): student-focused guide covering eligibility, deadlines, cost and travel.
+- [Hackathons for students](https://www.meetlineup.app/hackathons-for-students): student eligibility and deadline constraints.
+- [Online hackathons](https://www.meetlineup.app/online-hackathons): remote hackathons scored by payoff and fit.
+- [Fellowships](https://www.meetlineup.app/fellowships): tech fellowships and programmes.
+- [Tech competitions](https://www.meetlineup.app/tech-competitions): hackathons, CTFs, robotics and data challenges.
+- [AI hackathons](https://www.meetlineup.app/ai-hackathons): AI and machine-learning events.
 - [Privacy policy](https://www.meetlineup.app/privacy): data collection and processors.
+
+- [Athens communities](https://www.meetlineup.app/guides/athens-tech-scene)
+- [Thessaloniki communities, beta](https://www.meetlineup.app/guides/thessaloniki-tech-scene)
+- [Choosing a hackathon](https://www.meetlineup.app/guides/how-to-choose-a-hackathon)
+- [Summer programmes](https://www.meetlineup.app/guides/summer-programmes)
+- [Erasmus+ deadlines](https://www.meetlineup.app/guides/erasmus-deadlines)
+- [Application deadlines](https://www.meetlineup.app/guides/application-deadlines)
+- [Deadline tracker](https://www.meetlineup.app/hackathon-deadline-tracker)
+- [Student internships](https://www.meetlineup.app/internships-for-students)
+- [Erasmus+ and exchanges](https://www.meetlineup.app/erasmus-and-exchanges)
 
 ## Entity notes
 

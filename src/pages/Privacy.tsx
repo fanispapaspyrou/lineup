@@ -41,11 +41,12 @@ export function Privacy() {
 
         <Section title="Optional analytics">
           <p>
-            If you allow analytics, PostHog receives page paths, sign-up requests, Google sign-in
-            redirects, successful sign-ins, profile saves and event status changes. We include the
-            feed view, score and action, without event titles, email addresses, form contents or
-            private links. We use a random ID for this tab until sign-in and your account ID while
-            signed in. We never record your screen.
+            If you allow analytics, PostHog receives page paths (including the first public page you
+            visit in this tab after opting in), sign-up requests, Google sign-in redirects,
+            successful sign-ins, profile saves and event status changes. We include the feed view,
+            score and action, without event titles, email addresses, form contents or private links.
+            We use a random ID for this tab until sign-in and your account ID while signed in. We
+            never record your screen.
           </p>
           <p>
             Your choice is saved in this browser. You can turn analytics off here at any time. This

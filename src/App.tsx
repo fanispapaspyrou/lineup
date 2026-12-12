@@ -8,12 +8,9 @@ import { Landing } from "./pages/Landing.tsx";
 import { Onboarding } from "./pages/Onboarding.tsx";
 import { ForgotPassword, ResetPassword } from "./pages/PasswordPages.tsx";
 import { Privacy } from "./pages/Privacy.tsx";
-import {
-  AthensHackathonsPage,
-  HackathonsPage,
-  StudentOpportunitiesPage,
-} from "./pages/seo-routes.tsx";
+import { SeoIndexPage, SeoPage } from "./pages/SeoPages.tsx";
 import { Sources } from "./pages/Sources.tsx";
+import { ALL_SEO_PAGES, GUIDES_INDEX } from "./seo/pages.ts";
 
 /** A new page starts at its top (the long onboarding form would otherwise open the feed mid-way).
  * Keyed on the path only, so changing feed filters keeps the scroll position. */
@@ -41,9 +38,10 @@ export function App() {
         <Route path="/app" element={<AppHome />} />
         <Route path="/sources" element={<Sources />} />
         <Route path="/privacy" element={<Privacy />} />
-        <Route path="/hackathons" element={<HackathonsPage />} />
-        <Route path="/hackathons/athens" element={<AthensHackathonsPage />} />
-        <Route path="/tech-opportunities-for-students" element={<StudentOpportunitiesPage />} />
+        <Route path={GUIDES_INDEX.path} element={<SeoIndexPage />} />
+        {ALL_SEO_PAGES.map((page) => (
+          <Route key={page.path} path={page.path} element={<SeoPage page={page} />} />
+        ))}
       </Routes>
     </>
   );

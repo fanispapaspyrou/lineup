@@ -7,7 +7,7 @@ Scope: traditional search, AI answer engines and crawler access for `https://www
 
 Before this branch, the public site was a client-rendered single-page application. Every meaningful route, including `/robots.txt` and `/sitemap.xml`, resolved to the same small JavaScript shell. The raw HTML contained almost none of the marketing copy. That is a critical visibility problem for traditional crawlers with limited rendering budgets and for most AI answer-engine crawlers, including ChatGPT, Claude and Perplexity fetchers, which generally do not execute a full client-side React application.
 
-This branch implements the highest-impact fix without migrating frameworks: build-time prerendering of public content routes, real crawler files, route-specific metadata, structured data, answer-first copy and three indexable topical guides. The authenticated application remains client-rendered and private.
+This branch implements the highest-impact fix without migrating frameworks: build-time prerendering of public content routes, real crawler files, route-specific metadata, structured data, answer-first copy and an expanding catalogue of topical guides and articles. The authenticated application remains client-rendered and private.
 
 ## Initial findings
 
@@ -27,14 +27,14 @@ This branch implements the highest-impact fix without migrating frameworks: buil
 ## Implemented in this branch
 
 1. **Build-time prerendering**
-   - `/`, `/privacy`, `/hackathons`, `/hackathons/athens` and `/tech-opportunities-for-students` are rendered to static HTML during `npm run build`.
+   - `/`, `/privacy`, `/guides` and every page in the data-driven SEO catalogue are rendered to static HTML during `npm run build`.
    - The authenticated app shell is preserved separately as `app-shell.html` for Vercel fallback routes.
    - Hydration only occurs when the prerendered path matches the current path; private routes still mount a fresh client application.
    - The service worker precache revision for `index.html` is repaired after prerendering so cache validation does not fail.
    - Service-worker navigation fallback excludes the prerendered public routes, preventing the homepage HTML from being substituted for guide pages after installation.
 
 2. **Crawler infrastructure**
-   - Added a real `public/robots.txt` allowing search and AI answer-engine crawling while excluding private/API routes.
+   - Added a real `public/robots.txt` allowing search and AI answer-engine crawling while excluding API and analytics endpoints.
    - Build now emits a real `dist/sitemap.xml` covering the indexable public routes.
    - Added a concise `public/llms.txt` as a low-cost AI discovery hedge.
 
@@ -48,20 +48,43 @@ This branch implements the highest-impact fix without migrating frameworks: buil
    - JSON-LD is present in the initial HTML before JavaScript.
    - Homepage: `Organization`, `WebSite`, `WebApplication` and `FAQPage`.
    - Guides: `WebPage`, `FAQPage` and `BreadcrumbList` where applicable.
+   - Articles: `Article`, `FAQPage` and `BreadcrumbList`.
+   - Guides index: `CollectionPage` with an `ItemList` of the catalogue.
    - The schema reflects visible page copy; no reviews, ratings, prices or unverifiable claims were added.
 
 5. **Answer-first content**
    - The landing page now includes a visible FAQ aligned with the homepage FAQ schema.
-   - Added three substantive, indexable guides:
+   - Added substantive, indexable core guides:
      - `/hackathons`
      - `/hackathons/athens`
      - `/tech-opportunities-for-students`
-   - Copy is chunked into self-contained sections with direct answers, headings, bullets, FAQs, internal links and clear product claims.
+   - Expanded the catalogue with high-intent category and product pages:
+     - `/hackathons/greece`
+     - `/tech-events/athens`
+     - `/hackathons-for-students`
+     - `/online-hackathons`
+     - `/fellowships`
+     - `/tech-competitions`
+     - `/ai-hackathons`
+     - `/how-scoring-works`
+     - `/hackathon-deadline-tracker`
+     - `/internships-for-students`
+     - `/erasmus-and-exchanges`
+   - Added two editorial articles:
+     - `/guides/how-to-choose-a-hackathon`
+     - `/guides/athens-tech-scene`
+     - `/guides/thessaloniki-tech-scene` (beta)
+     - `/guides/erasmus-deadlines`
+     - `/guides/application-deadlines`
+     - `/guides/summer-programmes`
+   - Added `/guides` as an internal-linking hub for the full catalogue.
+   - Copy is chunked into self-contained sections with direct answers, headings, bullets, FAQs, inline internal links and clear product claims.
    - Claims are constrained to implemented product behavior. The guides explicitly say unsupported facts are marked unverified rather than guessed.
+   - `docs/seo-content-roadmap.md` separates implemented pages from future editorial, programmatic and off-page work.
 
 6. **Index control**
    - `X-Robots-Tag: noindex, nofollow` headers for auth, onboarding, app, sources and the internal app-shell route.
-   - `robots.txt` excludes the same private routes.
+   - `robots.txt` allows crawling of private route shells to expose the noindex directive.
 
 ## Why this matters for AI search
 
@@ -76,10 +99,10 @@ Major AI crawlers and user-triggered fetchers often retrieve raw HTML rather tha
 
 ## Verification performed
 
-- `npm run check`: passed, including typecheck, lint, all 564 unit tests and production build.
+- `npm run check`: passed, including typecheck, lint, the unit tests and production build.
 - Prerender output inspected:
   - homepage HTML grew from the former shell size to roughly 28 KB and contains the landing copy;
-  - each guide HTML file is roughly 15–16 KB and contains route-specific copy;
+  - each guide/article HTML file contains route-specific copy;
   - each page has exactly one canonical tag and one JSON-LD script.
 - Service worker revision for prerendered `index.html` verified against its MD5 hash.
 - Browser smoke test confirmed the prerendered pages load with correct titles and route content.
