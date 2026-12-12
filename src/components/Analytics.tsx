@@ -59,9 +59,11 @@ export function Analytics() {
   )
     return null;
   return (
+    // Floats over the bottom of the page: it only appears after hydration, so in the page flow
+    // it pushed everything down a beat after the first paint (a visible jump and layout shift).
     <aside
       aria-label="Optional analytics"
-      className="border-b border-rule bg-surface pt-[env(safe-area-inset-top)]"
+      className="fixed inset-x-0 bottom-0 z-40 animate-toast border-t border-rule bg-surface pb-[env(safe-area-inset-bottom)] shadow-toast"
     >
       <div className="mx-auto flex max-w-page flex-col gap-3 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <p className="max-w-[65ch]">
