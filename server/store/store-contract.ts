@@ -188,10 +188,10 @@ export function storeContract(
       const event = scouted({ listingText: "old" });
       const id = await store.insertIfNew(event, now);
       if (id === null) throw new Error("not inserted");
-      await store.refreshListingText({ ...event, listingText: "new" });
+      await store.refreshListingText({ ...event, listingText: "new" }, now);
       expect((await store.getEvent(id))?.listingText).toBe("new");
       await store.applyExtraction(id, update(), "ready", later);
-      await store.refreshListingText({ ...event, listingText: "newer" });
+      await store.refreshListingText({ ...event, listingText: "newer" }, later);
       expect((await store.getEvent(id))?.listingText).toBe("new");
     });
 

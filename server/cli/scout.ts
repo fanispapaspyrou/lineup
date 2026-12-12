@@ -84,42 +84,47 @@ try {
       ? { reextract, prizesOnly: values["prizes-only"] }
       : { revalidate: values.revalidate },
   );
-  // Then score new events for every onboarded user (SPEC "When it runs: Cron").
-  // 20 min after up to ~18 min of extraction keeps the job inside its 45-minute limit.
-  // Passing runId keeps cron calls out of users' daily interactive scoring allowance.
-  const scoring = await scoreAllUsers(deps, CRON_SCORING_BUDGET_MS, summary.runId);
-  // Then send due daily/weekly digests (SPEC "Architecture decisions: GitHub Actions cron").
-  let digestDeps: DigestDeps | string;
-  if (values.replay === undefined) {
-    const mail = mailFromEnv(process.env);
-    digestDeps =
-      "error" in mail
-        ? mail.error
-        : {
-            store: deps.store,
-            mailer: new ResendMailer(mail.apiKey, mail.from),
-            mail: mail.config,
-            now: deps.now,
-          };
+  if (values.revalidate) {
+    console.log(JSON.stringify(summary));
+    await writeStepSummary(summaryMarkdown(summary));
   } else {
-    digestDeps = {
-      store: deps.store,
-      mailer: new OutboxMailer(),
-      mail: {
-        mode: "all",
-        ownerEmail: null,
-        unsubscribeSecret: "replay-unsubscribe-secret-not-for-live",
-        appUrl: "http://localhost:5173",
-      },
-      now: deps.now,
-    };
+    // Then score new events for every onboarded user (SPEC "When it runs: Cron").
+    // 20 min after up to ~18 min of extraction keeps the job inside its 45-minute limit.
+    // Passing runId keeps cron calls out of users' daily interactive scoring allowance.
+    const scoring = await scoreAllUsers(deps, CRON_SCORING_BUDGET_MS, summary.runId);
+    // Then send due daily/weekly digests (SPEC "Architecture decisions: GitHub Actions cron").
+    let digestDeps: DigestDeps | string;
+    if (values.replay === undefined) {
+      const mail = mailFromEnv(process.env);
+      digestDeps =
+        "error" in mail
+          ? mail.error
+          : {
+              store: deps.store,
+              mailer: new ResendMailer(mail.apiKey, mail.from),
+              mail: mail.config,
+              now: deps.now,
+            };
+    } else {
+      digestDeps = {
+        store: deps.store,
+        mailer: new OutboxMailer(),
+        mail: {
+          mode: "all",
+          ownerEmail: null,
+          unsubscribeSecret: "replay-unsubscribe-secret-not-for-live",
+          appUrl: "http://localhost:5173",
+        },
+        now: deps.now,
+      };
+    }
+    const digests = typeof digestDeps === "string" ? digestDeps : await sendDueDigests(digestDeps);
+    // stdout stays a single JSON summary line.
+    console.log(JSON.stringify({ ...summary, scoring, digests }));
+    await writeStepSummary(
+      `${summaryMarkdown(summary)}\n${digestMarkdown(digests)}\n### Scoring\n\n${String(scoring.users)} users${scoring.failed > 0 ? ` (${String(scoring.failed)} failed)` : ""}, ${String(scoring.llmScored)} LLM-scored, ${String(scoring.heuristic)} quick matches${scoring.notes.length > 0 ? ` (${scoring.notes.join("; ")})` : ""}\n`,
+    );
   }
-  const digests = typeof digestDeps === "string" ? digestDeps : await sendDueDigests(digestDeps);
-  // stdout stays a single JSON summary line.
-  console.log(JSON.stringify({ ...summary, scoring, digests }));
-  await writeStepSummary(
-    `${summaryMarkdown(summary)}\n${digestMarkdown(digests)}\n### Scoring\n\n${String(scoring.users)} users${scoring.failed > 0 ? ` (${String(scoring.failed)} failed)` : ""}, ${String(scoring.llmScored)} LLM-scored, ${String(scoring.heuristic)} quick matches${scoring.notes.length > 0 ? ` (${scoring.notes.join("; ")})` : ""}\n`,
-  );
   if (summary.failed) process.exitCode = 1;
 } catch (error) {
   // Message only, no stack: Actions logs are public.

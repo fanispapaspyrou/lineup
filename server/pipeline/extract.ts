@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cityById } from "../../src/shared/cities.js";
 import { MAX_TAGS, TAG_VOCABULARY } from "../../src/shared/tags.js";
+import { calendarSchedule } from "./calendar.js";
 import { isoDate, localDate, zonedToUtc } from "./dates.js";
 import { parseEligibility } from "./eligibility.js";
 import { canonicalUrl, foldText, matchCity } from "./normalize.js";
@@ -240,6 +241,34 @@ export function parseLocal(value: string): LocalTime | null {
   return { date, time: `${hh}:${mm}:00` };
 }
 
+/** A day match alone cannot verify a clock. Ignore ISO offsets and check the right end of a range. */
+function clockTimes(evidence: string): string[] {
+  const clocks: string[] = [];
+  const text = evidence
+    .replace(/(T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)-\d{2}:?\d{2}\b/g, "$1")
+    .replace(/\+\d{2}:?\d{2}\b/g, " ")
+    // A trailing meridiem often serves both endpoints ("6:00-9:00 PM"). Never
+    // assign it backwards across noon, e.g. 11:00–1:00 PM.
+    .replace(
+      /(?<![\d:])(1[0-2]|[1-9]):([0-5]\d)\s*(?:[-–—]|to)\s*(1[0-2]|[1-9]):([0-5]\d)\s*([ap]\.?m\.?|[πμ]\.?μ\.?)/giu,
+      (range: string, from: string, mm: string, to: string, nn: string, suffix: string) =>
+        Number(from) % 12 <= Number(to) % 12
+          ? `${from}:${mm} ${suffix} – ${to}:${nn} ${suffix}`
+          : range,
+    );
+  for (const match of text.matchAll(
+    /(?<![\d:])(\d{1,2})(?::([0-5]\d)(?::[0-5]\d)?)?\s*([ap]\.?m\.?|[πμ]\.?μ\.?)?(?!\d)/giu,
+  )) {
+    const suffix = match[3]?.toLowerCase();
+    if (!match[2] && !suffix) continue;
+    let hour = Number(match[1]);
+    if (hour > 23 || (suffix && (hour > 12 || hour === 0))) continue;
+    if (suffix) hour = (hour % 12) + (/^[pμ]/u.test(suffix) ? 12 : 0);
+    clocks.push(String(hour).padStart(2, "0") + ":" + (match[2] ?? "00"));
+  }
+  return clocks;
+}
+
 /**
  * Month-name stems in order (folded: lowercase, no accents): English, Greek, French, German,
  * Spanish and Italian. Stems are word prefixes; a stem ending in "$" must be the whole word ("mai"
@@ -259,6 +288,13 @@ const MONTH_STEMS: readonly (readonly string[])[] = [
   ["nov", "νοε"],
   ["dec", "δεκ", "dezem", "dicem", "diciem"],
 ];
+
+function monthOf(word: string): number | null {
+  const index = MONTH_STEMS.findIndex((stems) =>
+    stems.some((stem) => (stem.endsWith("$") ? word === stem.slice(0, -1) : word.startsWith(stem))),
+  );
+  return index === -1 ? null : index + 1;
+}
 
 const DAY_WORD = /^(\d{1,2})(st|nd|rd|th|η|ης|er|eme)?$/;
 
@@ -302,13 +338,6 @@ const DAY_JOINERS: ReadonlySet<string> = new Set([
   "a",
   "e",
 ]);
-
-function monthOf(word: string): number | null {
-  const index = MONTH_STEMS.findIndex((stems) =>
-    stems.some((stem) => (stem.endsWith("$") ? word === stem.slice(0, -1) : word.startsWith(stem))),
-  );
-  return index === -1 ? null : index + 1;
-}
 
 function dayOf(word: string | undefined): number | null {
   const match = word === undefined ? null : DAY_WORD.exec(word);
@@ -869,7 +898,9 @@ export function validateExtraction(
   now: Date,
 ): Validated {
   const extraction = withoutBlankQuotes(raw);
+  const schedule = calendarSchedule(event);
   const foldedPage = foldText(page.text);
+  const pageClocks = new Set(clockTimes(page.text));
   const unverified = new Set(event.unverifiedFields);
   const weak: string[] = [];
   // Where the year of a date quoted without one comes from (resolveYearless): when the page was
@@ -959,7 +990,13 @@ export function validateExtraction(
     // A year inside the quote counts only if the quote is really on the page: the model mustn't
     // supply the year itself ("March 3–5, 2027" for a page that reads "March 3–5").
     const onPage = evidenceOnPage(evidence, foldedPage);
-    let local = parsed;
+    const unsupportedClock =
+      parsed.time !== null &&
+      (!onPage ||
+        !pageClocks.has(parsed.time.slice(0, 5)) ||
+        clockTimes(evidence).at(f === extraction.end ? -1 : 0) !== parsed.time.slice(0, 5));
+    const time = unsupportedClock ? null : parsed.time;
+    let local = { date: parsed.date, time };
     if (!QUOTED_YEAR.test(onPage ? evidence : "")) {
       const resolved = resolveYearless(
         parsed.date,
@@ -973,7 +1010,7 @@ export function validateExtraction(
         },
         now,
       );
-      local = { date: resolved.date, time: parsed.time };
+      local = { date: resolved.date, time };
       const relatedTo =
         resolved.basis === "before"
           ? related.before
@@ -993,7 +1030,11 @@ export function validateExtraction(
         return null;
       }
     }
-    const verified = onPage && dateQuoteVerdict(evidence, local.date) === "match";
+    // A start/end has a separate time flag. Deadlines and results have one flag each.
+    const verified =
+      onPage &&
+      dateQuoteVerdict(evidence, local.date) === "match" &&
+      (!unsupportedClock || name === "dates");
     return { local, verified };
   };
 
@@ -1039,10 +1080,15 @@ export function validateExtraction(
   const zoneVerified = timeZoneValue !== null && isValidTimeZone(timeZoneValue);
   if (timeZoneValue !== null && !zoneVerified) unverified.add("timezone");
   // Unstated zones: the curated city's zone when we know it, else UTC (flagged).
-  const timezone = zoneVerified ? timeZoneValue : (sourceZone ?? zoneCity?.timezone ?? "UTC");
+  const timezone =
+    schedule && !schedule.assumedZone
+      ? schedule.timezone
+      : zoneVerified
+        ? timeZoneValue
+        : (sourceZone ?? schedule?.timezone ?? zoneCity?.timezone ?? "UTC");
 
   const yearless = unusedDates.length;
-  const startCheck = checkDate("dates", extraction.start, true);
+  const startCheck = schedule?.endsAt ? null : checkDate("dates", extraction.start, !schedule);
   const unusedStart = unusedDates.length > yearless ? unusedDates.at(-1) : undefined;
   const startRelated: Related | undefined =
     startCheck !== null
@@ -1068,7 +1114,28 @@ export function validateExtraction(
   let startsAt = event.startsAt;
   let endsAt = event.endsAt;
   let eventTimezone = event.timezone;
-  if (start !== null) {
+  if (schedule !== null) {
+    // UTC calendar instants take precedence over a conflicting or date-only page extraction.
+    startsAt = schedule.startsAt;
+    eventTimezone = timezone;
+    const startDay = localDate(startsAt, timezone);
+    const pageEnd =
+      end &&
+      start?.date === startDay &&
+      datesVerified &&
+      (!zoneVerified || timeZoneValue === timezone)
+        ? zonedToUtc(end.date, end.time ?? "23:59:59", timezone)
+        : null;
+    const usableEnd = pageEnd && pageEnd > startsAt ? pageEnd : null;
+    endsAt = schedule.endsAt ?? usableEnd ?? zonedToUtc(startDay, "23:59:59", timezone);
+    if (schedule.endsAt || usableEnd) unverified.delete("end date");
+    else unverified.add("end date");
+    if (schedule.endsAt || (usableEnd && end?.time)) unverified.delete("time");
+    else unverified.add("time");
+    if (schedule.assumedZone && !zoneVerified && sourceZone === null) unverified.add("timezone");
+    else unverified.delete("timezone");
+    unverified.delete("dates");
+  } else if (start !== null) {
     const from = zonedToUtc(start.date, start.time ?? "00:00:00", timezone);
     // The listing's end date, re-read as the end of that day in the event's zone.
     const listingEnd =
@@ -1089,7 +1156,9 @@ export function validateExtraction(
       if (datesVerified) unverified.delete("dates");
       else unverified.add("dates");
       if (end === null) unverified.add("end date");
-      if (start.time !== null && end !== null && end.time !== null) unverified.delete("time");
+      else if (datesVerified) unverified.delete("end date");
+      if (datesVerified && start.time !== null && end !== null && end.time !== null)
+        unverified.delete("time");
       else unverified.add("time");
       if (zoneVerified) unverified.delete("timezone");
       else if (sourceZone === null && (start.time !== null || zoneCity === null))

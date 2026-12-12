@@ -96,6 +96,20 @@ keywords:
     - λογισμικό
     - λογισμικού
     - υπολογιστών
+  # Match named tools and communities only in Athens, without widening global feeds.
+  athens:
+    - Codex
+    - WordPress
+    - Laravel
+    - Agentic
+    - AGI
+    - Stripe Community
+    - Vibe & Build
+    - Flutter
+    - GDG
+    - DevFest
+    - BrowserStack
+    - Causal Data Science
   # Spam and off-topic terms. Running clubs come only as whole phrases: tech titles say "running"
   # ("Running LLMs locally") and "sprint" ("AI design sprint"), so the single words never go here.
   exclude:
@@ -256,7 +270,7 @@ sources:
     linkPattern: ^https://careers\.cern/jobs/[^/?#]+/?$
     type: internship
     cadence: weekly
-  # Athens universities and tech communities (city-scoped to Athens, weekly).
+  # Athens universities (weekly) and community calendars (daily).
   - kind: rss
     name: NTUA Career Office — Seminars & Schools (Athens)
     url: https://career-net.ntua.gr/category/seminars/feed/
@@ -283,25 +297,25 @@ sources:
     url: https://www.meetup.com/athens-kubernetes-meetup/events/ical/
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
   - kind: ics
     name: Global AI Athens
     url: https://www.meetup.com/global-ai-athens/events/ical/
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
   - kind: ics
     name: AWS User Group Athens
     url: https://www.meetup.com/aws-user-group-athens/events/ical/
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
   - kind: ics
     name: Angular Athens Meetup
     url: https://www.meetup.com/angular-athens/events/ical/
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
   # Athens Tech Circle: founder and startup events (Founders Circle Athens, Greek Plug), its public
   # Luma calendar.
   - kind: luma
@@ -309,34 +323,82 @@ sources:
     url: https://api.lu.ma/ics/get?entity=calendar&id=cal-bmEH2d2W6YIhRPQ
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
   # TechMinistry communities (meetups.techministry.eu): each group's own Meetup calendar, never the
-  # directory page. Left out: groups whose Meetup page couldn't be found, groups not on Meetup (GDG
-  # Athens, CityJS), and Open Coffee (titles like "Open Coffee Athens #131" never pass the filter).
+  # directory page. Left out: groups whose Meetup page couldn't be found, groups not on Meetup (CityJS), and Open Coffee (titles like "Open Coffee Athens #131" never pass the filter).
   - kind: ics
     name: API Athens
     url: https://www.meetup.com/api-athens/events/ical/
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
   - kind: ics
     name: Athens Python Users Meetup
     url: https://www.meetup.com/athens-python-users-meetup/events/ical/
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
   - kind: ics
     name: Athens Ruby Meetup
     url: https://www.meetup.com/athens-ruby-meetup/events/ical/
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
   - kind: ics
     name: React Athens Meetup
     url: https://www.meetup.com/react-athens-meetup/events/ical/
     type: meetup
     city: athens
-    cadence: weekly
+    cadence: daily
+  # Athens Tech Circle ecosystem roundup: follow the organizers directly.
+  - kind: ics
+    name: Athens Software Crafters
+    url: https://www.meetup.com/athens-software-crafters/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: GDG Athens
+    url: https://www.meetup.com/google-developer-group-athens-meetup/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: Synnous AI for Business
+    url: https://www.meetup.com/ai-business-school/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: Flutter Athens
+    url: https://www.meetup.com/flutter-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: Athens Java
+    url: https://www.meetup.com/athens-java/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: Causal Data Science Athens
+    url: https://www.meetup.com/causal-data-science-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: BrowserStack QA Athens
+    url: https://www.meetup.com/browserstack-qa-meetup-group-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: AI for Devs Athens
+    url: https://www.meetup.com/ai-for-devs-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
   # Other Greek cities (gated on activeCities: run only when ≥ 1 onboarded user lives there).
   - kind: rss
     name: AUTh ECE Events (Thessaloniki)

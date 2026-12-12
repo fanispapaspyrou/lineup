@@ -190,15 +190,6 @@ export async function enrichPending(
     stats.llmCalls = budget.calls;
     stats.costUsd = budget.spentThisRun;
   };
-  const logCall = async (call: Parameters<Store["recordLlmCall"]>[0]): Promise<void> => {
-    try {
-      await store.recordLlmCall(call);
-    } catch (error) {
-      // The run row still has the spend (stats); only the per-call log entry is missing.
-      errors.push(`cost log: ${message(error)}`);
-    }
-  };
-
   /** One paid call, logged whatever the outcome. Throws LlmError("systemic") on outages. */
   const call = async (model: LlmModel, event: StoredEvent, page: Page): Promise<CallResult> => {
     const { system, prompt } = buildPrompt(event, page, deps.now());
@@ -207,6 +198,25 @@ export async function enrichPending(
     const worst = worstCaseCostUsd(model, system.length + prompt.length, settings.maxTokens);
     const cap = budget.check(worst);
     if (cap !== null) return { kind: "capped", cap };
+    const at = deps.now();
+    const reservation = await store.reserveLlmCall(
+      { runId, userId: null, purpose, url: page.cacheKey, model, costUsd: worst, at },
+      { monthly: { since: monthStart(at), budgetUsd: deps.monthlyBudgetUsd } },
+    );
+    if (!reservation.ok) return { kind: "capped", cap: "budget" };
+    const settle = async (
+      outcome: string,
+      cost: number,
+      usage = { inputTokens: 0, outputTokens: 0 },
+    ): Promise<void> => {
+      record(cost);
+      try {
+        await store.settleLlmCall(reservation.id, outcome, usage, cost);
+      } catch (error) {
+        // A failed settlement leaves the full reservation in place against the shared budget.
+        errors.push(`cost settlement: ${message(error)}`);
+      }
+    };
     let response;
     try {
       response = await deps.llm.complete({
@@ -222,42 +232,16 @@ export async function enrichPending(
       if (error instanceof LlmError && error.timedOut) {
         // Possibly billed: count the worst case. Then, like any outage, stop LLM work for the run
         // (rethrown below) without charging an attempt to the event.
-        record(worst);
-        await logCall({
-          runId,
-          userId: null,
-          purpose,
-          url: page.cacheKey,
-          model,
-          outcome: "timeout",
-          inputTokens: 0,
-          outputTokens: 0,
-          costUsd: worst,
-          at: deps.now(),
-        });
+        await settle("timeout", worst);
         throw error;
       }
-      // Count the call (a rejected request is billed nothing, but it used a slot).
-      record(0);
+      await settle("error", 0);
       if (error instanceof LlmError && error.failure === "request") {
-        await logCall({
-          runId,
-          userId: null,
-          purpose,
-          url: page.cacheKey,
-          model,
-          outcome: "error",
-          inputTokens: 0,
-          outputTokens: 0,
-          costUsd: 0,
-          at: deps.now(),
-        });
         return { kind: "rejected", reason: error.message };
       }
       throw error;
     }
     const cost = costUsd(model, response.usage);
-    record(cost);
     health.anyCallWorked = true;
     health.consecutiveRejections = 0;
     const extraction =
@@ -270,18 +254,7 @@ export async function enrichPending(
         : response.stopReason === "end_turn"
           ? "invalid"
           : (response.stopReason ?? "no_output");
-    await logCall({
-      runId,
-      userId: null,
-      purpose,
-      url: page.cacheKey,
-      model,
-      outcome,
-      inputTokens: response.usage.inputTokens,
-      outputTokens: response.usage.outputTokens,
-      costUsd: cost,
-      at: deps.now(),
-    });
+    await settle(outcome, cost, response.usage);
     if (extraction === null || response.text === null) {
       return { kind: "unusable", reason: `${model} returned no usable extraction (${outcome})` };
     }

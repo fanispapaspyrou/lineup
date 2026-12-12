@@ -146,9 +146,18 @@ export function normalizeItem(item: SourceItem): ScoutedEvent {
   // read in the zone the source states (Luma), else the scouted city's zone for in-person events
   // (or the curated city the location names), else UTC; only a source-stated zone is unflagged.
   const zoneCity = (item.isOnline ? undefined : scouted) ?? matchCity(item);
-  const timezone = item.timezone ?? zoneCity?.timezone ?? "UTC";
-  if (item.startDate !== null || item.endDate !== null) unverified.add("time");
-  if (item.timezone === undefined && item.startDate !== null) unverified.add("timezone");
+  const timezone = item.schedule?.timezone ?? item.timezone ?? zoneCity?.timezone ?? "UTC";
+  const listingText =
+    item.schedule === undefined
+      ? item.listingText
+      : JSON.stringify({ title: item.title, location: item.locationText, ...item.schedule });
+  if (!item.schedule?.endsAt && (item.startDate !== null || item.endDate !== null))
+    unverified.add("time");
+  if (
+    item.schedule?.assumedZone ||
+    (!item.schedule && item.timezone === undefined && item.startDate !== null)
+  )
+    unverified.add("timezone");
 
   return {
     source: item.source,
@@ -159,8 +168,12 @@ export function normalizeItem(item: SourceItem): ScoutedEvent {
     title: item.title,
     organiser: item.organiser,
     type: item.type,
-    startsAt: item.startDate === null ? null : zonedToUtc(item.startDate, "00:00:00", timezone),
-    endsAt: item.endDate === null ? null : zonedToUtc(item.endDate, "23:59:59", timezone),
+    startsAt:
+      item.schedule?.startsAt ??
+      (item.startDate === null ? null : zonedToUtc(item.startDate, "00:00:00", timezone)),
+    endsAt:
+      item.schedule?.endsAt ??
+      (item.endDate === null ? null : zonedToUtc(item.endDate, "23:59:59", timezone)),
     timezone,
     locationText: item.locationText,
     isOnline: item.isOnline,
@@ -170,6 +183,6 @@ export function normalizeItem(item: SourceItem): ScoutedEvent {
     prizes: item.prizes,
     tags: item.tags,
     unverifiedFields: [...unverified],
-    ...(item.listingText === undefined ? {} : { listingText: item.listingText }),
+    ...(listingText === undefined ? {} : { listingText }),
   };
 }

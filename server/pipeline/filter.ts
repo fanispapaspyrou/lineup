@@ -1,5 +1,6 @@
 import type { ScoutConfig } from "./config.js";
-import { containsPhrase } from "./normalize.js";
+import { addDays, isoDate, localDate } from "./dates.js";
+import { containsPhrase, foldText } from "./normalize.js";
 import type { ScoutedEvent } from "./types.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,6 +32,61 @@ export function hasOnlyPastYear(title: string, now: Date): boolean {
 }
 
 export type FilterResult = { keep: true } | { keep: false; reason: string };
+
+// Filtering is irreversible. Only exact month words and their common inflections count.
+const archiveMonths = [
+  "jan january ιαν ιανουαριου ιανουαριος",
+  "feb february φεβ φεβρουαριου φεβρουαριος",
+  "mar march μαρ μαρτιου μαρτιος",
+  "apr april απρ απριλιου απριλιος",
+  "may μαι μαιου μαιος",
+  "jun june ιουν ιουνιου ιουνιος",
+  "jul july ιουλ ιουλιου ιουλιος",
+  "aug august αυγ αυγουστου αυγουστος",
+  "sep sept september σεπ σεπτ σεπτεμβριου σεπτεμβριος",
+  "oct october οκτ οκτωβριου οκτωβριος",
+  "nov november νοε νοεμβριου νοεμβριος",
+  "dec december δεκ δεκεμβριου δεκεμβριος",
+].map((words) => new Set(words.split(" ")));
+
+function monthOf(word: string): number | null {
+  const index = archiveMonths.findIndex((month) => month.has(word));
+  return index < 0 ? null : index + 1;
+}
+
+// Archive titles only. Require a single explicit date or same-month range. A post's publication
+// date says nothing about when its event ends. Leave ambiguous schedules to extraction.
+function staleUniversityTitle(event: ScoutedEvent, now: Date): boolean {
+  if (event.scoutedCityId !== "athens" || !["page", "rss"].includes(event.source)) return false;
+  const title = event.title;
+  const numeric =
+    /(?<![\d/.-])(?:\d{1,2}\s*[-–—]\s*)?(\d{1,2})([/.])([01]?\d)\2(20\d\d|\d\d)(?![\d/.-])/u;
+  const named = /(?:\d{1,2}\s*[-–—]\s*)?(\d{1,2})(?:η|ης)?\s+(\p{L}+)\s*,?\s*(20\d\d)\b/iu;
+  const reversed = /([a-z]+)\s+(?:\d{1,2}\s*[-–—]\s*)?(\d{1,2})\s*,?\s*(20\d\d)\b/i;
+  const number = numeric.exec(title);
+  const forward = named.exec(title);
+  const back = reversed.exec(title);
+  const match = number ?? forward ?? back;
+  if (!match) return false;
+  const rest = title.replace(match[0], "");
+  if (
+    /\d\s*[/.-]\s*\d|\b20\d\d\b|\d\s*[-–—]|[-–—]\s*\d/u.test(rest) ||
+    foldText(rest)
+      .split(" ")
+      .some((word) => monthOf(word) !== null)
+  )
+    return false;
+  const day = Number(number?.[1] ?? forward?.[1] ?? back?.[2]);
+  const month = number ? Number(number[3]) : monthOf(foldText(forward?.[2] ?? back?.[1] ?? ""));
+  if (month === null) return false;
+  const rawYear = Number(number?.[4] ?? match[3]);
+  const year = rawYear < 100 ? 2000 + rawYear : rawYear;
+  const date = isoDate(year, month, day);
+  // Give late announcements a week of grace, and keep ambiguous D/M vs M/D dates.
+  const cutoff = addDays(localDate(now.toISOString(), "Europe/Athens"), -7);
+  if (date === null || date >= cutoff) return false;
+  return !number || day > 12 || (isoDate(year, day, month) ?? cutoff) < cutoff;
+}
 
 /**
  * Free global rule filter (SPEC "Ingestion" step 3). Runs before any paid call.
@@ -81,7 +137,12 @@ export function applyRules(
   const typeName = event.type.replace(/_/g, " ");
   const included = (keyword: string): boolean =>
     matches(keyword) || containsPhrase(typeName, keyword);
-  if (config.keywords.include.length > 0 && !config.keywords.include.some(included)) {
+  const localMatch = event.scoutedCityId === "athens" && config.keywords.athens?.some(matches);
+  if (
+    config.keywords.include.length > 0 &&
+    !localMatch &&
+    !config.keywords.include.some(included)
+  ) {
     return { keep: false, reason: "no include keyword" };
   }
 
@@ -91,6 +152,9 @@ export function applyRules(
 
   if (event.startsAt === null && event.endsAt === null && hasOnlyPastYear(event.title, now)) {
     return { keep: false, reason: "past year in title" };
+  }
+  if (event.startsAt === null && event.endsAt === null && staleUniversityTitle(event, now)) {
+    return { keep: false, reason: "past university event date in title" };
   }
 
   const windowEnd = now.getTime() + config.dateWindowDays * DAY_MS;

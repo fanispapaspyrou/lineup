@@ -201,8 +201,101 @@ describe("validateExtraction", () => {
       { ...event, startsAt: null, endsAt: null },
       page,
     ).update;
-    expect(undated.startsAt).toBe("2026-12-11T08:00:00.000Z");
+    // Keep Dec 11 in Athens as date-only. No quote supports the claimed 10:00 clock.
+    expect(undated.startsAt).toBe("2026-12-10T22:00:00.000Z");
+    expect(undated.unverifiedFields).toContain("time");
     expect(undated.unverifiedFields).toContain("dates");
+  });
+
+  it.each([
+    ["18:00–21:00", "11:00", "12:00", false],
+    ["18:00–21:00", "18:00", "21:00", true],
+    ["18:00-21:00", "18:00", "21:00", true],
+    ["6:00 PM to 9:00 PM", "18:00", "21:00", true],
+    ["6:00-9:00 PM", "18:00", "21:00", true],
+    ["6:00–9:00 PM", "06:00", "21:00", false],
+    ["6:00 PM to 9:00 PM", "06:00", "09:00", false],
+    ["18:00:00+02:00", "02:00", "02:00", false],
+    ["", "11:00", "12:00", false],
+  ])("checks clock evidence %s for %s to %s", (clock, from, to, verified) => {
+    const evidence = "December 15, 2026 " + clock;
+    const at = (time: string) => ({
+      value: "2026-12-15T" + time,
+      evidence,
+      confidence: "high" as const,
+    });
+    const { update } = validateExtraction(
+      extraction({ start: at(from), end: at(to), timezone: none }),
+      { ...event, startsAt: null, endsAt: null },
+      readPage(item.url, evidence),
+    );
+    expect(update.unverifiedFields.includes("time")).toBe(!verified);
+    expect(update.startsAt).toBe(
+      verified ? "2026-12-15T18:00:00.000Z" : "2026-12-15T00:00:00.000Z",
+    );
+  });
+
+  it("cannot verify a morning time by cutting PM off a quote", () => {
+    const evidence = "December 15, 2026 6:00";
+    const { update } = validateExtraction(
+      extraction({
+        start: { value: "2026-12-15T06:00", evidence, confidence: "high" },
+        end: none,
+        timezone: none,
+      }),
+      { ...event, startsAt: null, endsAt: null },
+      readPage(item.url, evidence + " PM"),
+    );
+    expect(update.startsAt).toBe("2026-12-15T00:00:00.000Z");
+    expect(update.unverifiedFields).toContain("time");
+  });
+
+  it("keeps a calendar's exact schedule through extraction and subsequent revalidation", () => {
+    const schedule = {
+      startsAt: "2026-12-15T16:00:00.000Z",
+      endsAt: "2026-12-15T19:00:00.000Z",
+      timezone: "Europe/Athens",
+    };
+    const listed = {
+      ...event,
+      ...normalizeItem({
+        ...item,
+        source: "ics",
+        schedule,
+        startDate: "2026-12-15",
+        endDate: "2026-12-15",
+      }),
+    };
+    const first = validateExtraction(extraction(), listed, page);
+    const second = validateExtraction(
+      extraction({ start: none, end: none }),
+      { ...listed, ...first.update },
+      page,
+    );
+    for (const result of [first, second]) {
+      expect(result.update).toMatchObject(schedule);
+      expect(result.update.unverifiedFields).not.toContain("time");
+      expect(result.weak).not.toContain("dates");
+    }
+  });
+
+  it("keeps a structured start, verifies the display zone independently and retains multi-day ends", () => {
+    const schedule = { startsAt: "2026-12-10T08:00:00.000Z", timezone: "UTC", assumedZone: true };
+    const listed = { ...event, ...normalizeItem({ ...item, source: "luma", schedule }) };
+    expect(listed.unverifiedFields).toContain("timezone");
+    const fallback = validateExtraction(extraction({ timezone: none }), listed, page).update;
+    expect(fallback.unverifiedFields).toContain("timezone");
+    const answer = extraction({
+      end: { value: "2026-12-12", evidence: "12 December 2026", confidence: "high" },
+    });
+    const { update } = validateExtraction(answer, listed, page);
+    expect(update).toMatchObject({
+      startsAt: schedule.startsAt,
+      endsAt: "2026-12-12T21:59:59.000Z",
+      timezone: "Europe/Athens",
+    });
+    expect(update.unverifiedFields).toContain("time");
+    expect(update.unverifiedFields).not.toContain("timezone");
   });
 
   it("drops (and re-checks) values that are low confidence, unquoted or invented", () => {

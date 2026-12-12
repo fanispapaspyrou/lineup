@@ -44,6 +44,11 @@ describe("LumaNearbySource", () => {
       type: "hackathon",
       // Luma states the event's zone: it travels with the item, so its dates are not guessed.
       timezone: "Europe/Athens",
+      schedule: {
+        startsAt: "2026-12-06T09:00:00.000Z",
+        endsAt: "2026-12-06T13:00:00.000Z",
+        timezone: "Europe/Athens",
+      },
       startDate: "2026-12-06",
       endDate: "2026-12-06",
       locationText: "Zone01 Athens, Kidonion 136, Nea Ionia 142 34, Greece",

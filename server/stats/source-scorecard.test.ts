@@ -11,6 +11,8 @@ import {
 function event(id: number, overrides: Partial<ScorecardEvent> = {}): ScorecardEvent {
   return {
     id,
+    startsAt: "2026-12-10T16:00:00Z",
+    endsAt: "2026-12-10T17:00:00Z",
     source: "devpost",
     canonicalUrl: `https://devpost.example/${String(id)}`,
     status: "ready",
@@ -36,6 +38,22 @@ describe("sourceLabel", () => {
 });
 
 describe("sourceScorecard", () => {
+  it("counts only complete schedules and separates Meetup groups", () => {
+    const rows = sourceScorecard({
+      ...NO_DATA,
+      events: [
+        event(1, { startsAt: null }),
+        event(2, { endsAt: null }),
+        ...["time", "timezone", "end date"].map((flag, i) =>
+          event(3 + i, { unverifiedFields: [flag] }),
+        ),
+        event(6, { source: "ics", canonicalUrl: "https://meetup.com/flutter-athens/events/1234" }),
+      ],
+    });
+    expect(rows[0]).toMatchObject({ ready: 5, completeSchedules: 0 });
+    expect(rows[1]).toMatchObject({ source: "meetup: flutter-athens", completeSchedules: 1 });
+  });
+
   it("counts outcomes, confirmed dates, users' reactions and extraction cost per source", () => {
     const desk = (id: number, overrides: Partial<ScorecardEvent> = {}) =>
       event(id, {
@@ -78,7 +96,7 @@ describe("sourceScorecard", () => {
         rejected: 2,
         failed: 0,
         pending: 1,
-        datesVerified: 1,
+        completeSchedules: 1,
         saved: 0,
         dismissed: 1,
         costUsd: 0.005,
@@ -91,7 +109,7 @@ describe("sourceScorecard", () => {
         rejected: 0,
         failed: 0,
         pending: 0,
-        datesVerified: 1,
+        completeSchedules: 1,
         saved: 2,
         dismissed: 1,
         costUsd: expect.closeTo(0.003) as number,
@@ -109,31 +127,31 @@ describe("sourceWarnings and formatScorecard", () => {
     rejected: 0,
     failed: 0,
     pending: 0,
-    datesVerified: 0,
+    completeSchedules: 0,
     saved: 0,
     dismissed: 0,
     costUsd: 0,
   };
 
   it("flags sources that cost money for little, and stays quiet on small samples", () => {
-    expect(sourceWarnings({ ...base, ready: 2, rejected: 8, datesVerified: 2 })).toEqual([
+    expect(sourceWarnings({ ...base, ready: 2, rejected: 8, completeSchedules: 2 })).toEqual([
       "mostly not tech: filter it or cut it",
     ]);
-    expect(sourceWarnings({ ...base, ready: 8, datesVerified: 2, costUsd: 0.05 })).toEqual([
-      "dates rarely confirmed by the page",
+    expect(sourceWarnings({ ...base, ready: 8, completeSchedules: 2, costUsd: 0.05 })).toEqual([
+      "few complete schedules",
       "costs money, nothing saved yet",
     ]);
-    expect(sourceWarnings({ ...base, ready: 8, datesVerified: 8, saved: 3 })).toEqual([]);
+    expect(sourceWarnings({ ...base, ready: 8, completeSchedules: 8, saved: 3 })).toEqual([]);
     // Before anyone saves anything, "nothing saved" says nothing about the source.
-    expect(sourceWarnings({ ...base, ready: 8, datesVerified: 8, costUsd: 0.05 }, false)).toEqual(
-      [],
-    );
+    expect(
+      sourceWarnings({ ...base, ready: 8, completeSchedules: 8, costUsd: 0.05 }, false),
+    ).toEqual([]);
     expect(sourceWarnings({ ...base, found: 3, rejected: 3 })).toEqual([]);
   });
 
   it("prints a row per source with its warnings, and the failing sources", () => {
     const text = formatScorecard(
-      [{ ...base, ready: 2, rejected: 8, datesVerified: 1, costUsd: 0.0123 }],
+      [{ ...base, ready: 2, rejected: 8, completeSchedules: 1, costUsd: 0.0123 }],
       [
         {
           name: "rss: Opportunities for Youth",

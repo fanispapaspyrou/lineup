@@ -1,3 +1,4 @@
+import { calendarRefresh } from "../pipeline/calendar.js";
 import { inWindow, profileHash } from "../scoring/match.js";
 import type {
   EventStatus,
@@ -122,16 +123,24 @@ export class MemoryStore implements Store {
     return event.origin === "scout" || (this.links.get(userId)?.has(event.id) ?? false);
   }
 
-  refreshListingText(event: ScoutedEvent): Promise<void> {
+  refreshListingText(event: ScoutedEvent, now: Date): Promise<void> {
     if (event.listingText === undefined) return Promise.resolve();
-    for (const { event: row } of this.events) {
-      if (
-        row.source === event.source &&
-        row.sourceId === event.sourceId &&
-        row.status === "pending_extraction"
-      ) {
+    for (const entry of this.events) {
+      const row = entry.event;
+      if (row.source !== event.source || row.sourceId !== event.sourceId || row.origin !== "scout")
+        continue;
+      if (row.status !== "ready" && row.status !== "pending_extraction") continue;
+      const change = calendarRefresh(row, event);
+      if (change) {
+        Object.assign(row, change);
+        entry.closesAt = null;
+        entry.updatedAt = now.toISOString();
+      } else if (
+        row.status === "pending_extraction" &&
+        event.source !== "luma" &&
+        event.source !== "ics"
+      )
         row.listingText = event.listingText;
-      }
     }
     return Promise.resolve();
   }
@@ -635,6 +644,8 @@ export class MemoryStore implements Store {
       events: rows.map(({ event }) => ({
         id: event.id,
         source: event.source,
+        startsAt: event.startsAt,
+        endsAt: event.endsAt,
         canonicalUrl: event.canonicalUrl,
         status: event.status,
         unverifiedFields: [...event.unverifiedFields],

@@ -36,6 +36,7 @@ describe("parseScoutConfig", () => {
       "ics",
       "ics",
       "ics",
+      ...Array<string>(8).fill("ics"), // Athens ecosystem roundup
       "rss",
       "ics",
       // TechMinistry groups in Thessaloniki.
@@ -162,6 +163,9 @@ describe("buildSources", () => {
     const http = { getJson: offline, getText: offline };
     // With no active cities, Athens always runs while other Greek city sources are skipped.
     const built = buildSources(config, http, () => new Date(), [], null);
+    const calendars = built.filter((s) => /^(?:ics|luma):/.test(s.name));
+    expect(calendars).toHaveLength(17);
+    expect(calendars.every((s) => (s.cadence ?? "daily") === "daily")).toBe(true);
     const broad = built.filter((source) => source.topicFilter === true);
     expect(broad.map((source) => source.cadence)).toEqual(["weekly", "weekly", "weekly", "weekly"]);
     expect(built.find((source) => source.name === "devpost")?.topicFilter).toBeUndefined();

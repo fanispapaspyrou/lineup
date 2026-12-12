@@ -2,7 +2,7 @@ import type { Http } from "../http.js";
 import type { SourceItem } from "../types.js";
 import { assertReadable, cleanText, feedName, fetchFeed, firstUrl, guessType } from "./feed.js";
 import {
-  icsDates,
+  icsSchedule,
   icsOrganiser,
   icsText,
   isCancelled,
@@ -72,10 +72,10 @@ export class LumaSource implements Source {
         continue;
       }
       const location = lumaLocation(event);
-      const { start, end } = icsDates(event, this.timeZone);
+      const dates = icsSchedule(event, this.timeZone);
       // Luma events may need the host's approval; only the page says so.
       const unverified = ["access"];
-      if (start === null) unverified.push("dates");
+      if (dates.startDate === null) unverified.push("dates");
       if (location === "") unverified.push("location");
       items.push({
         source: "luma",
@@ -84,8 +84,7 @@ export class LumaSource implements Source {
         title,
         organiser: icsOrganiser(event),
         type: guessType(title) ?? this.config.type ?? "meetup",
-        startDate: start,
-        endDate: end,
+        ...dates,
         locationText: location,
         isOnline: /^(online|virtual)\b/i.test(location),
         accessType: null,

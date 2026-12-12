@@ -45,6 +45,12 @@ describe("LumaSource", () => {
       organiser: "tamas puski",
       type: "meetup",
       // 16:30 UTC is 18:30 in Athens, the same day.
+      schedule: {
+        startsAt: "2026-11-23T16:30:00.000Z",
+        endsAt: "2026-11-23T20:00:00.000Z",
+        timezone: "Europe/Athens",
+        assumedZone: true,
+      },
       startDate: "2026-11-23",
       endDate: "2026-11-23",
       locationText: "CREATE26 Coworking, Budapest, Király u. 26, 1061 Hungary",

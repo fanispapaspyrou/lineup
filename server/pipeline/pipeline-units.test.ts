@@ -206,6 +206,58 @@ describe("applyRules", () => {
     if (!result.keep) expect(result.reason).toMatch(reason);
   });
 
+  it("recovers Athens community titles without opening the global filter", async () => {
+    const config = parseScoutConfig(await readFile("config/sources.yaml", "utf8"));
+    for (const title of [
+      "Codex Community Meetup",
+      "Laravel Greece",
+      "WordPress plugin",
+      "Feel the AGI",
+      "Agentic System",
+      "Stripe Community Athens",
+      "Vibe & Build vol.X",
+      "Flutter Athens",
+      "DevFest Athens",
+      "GDG Athens",
+      "BrowserStack QA Athens",
+    ]) {
+      const listing = item({ title, type: "meetup", organiser: null });
+      expect(
+        applyRules(normalizeItem({ ...listing, scoutedCityId: "athens" }), config, now).keep,
+        title,
+      ).toBe(true);
+      expect(
+        applyRules(normalizeItem({ ...listing, scoutedCityId: "patras" }), config, now).keep,
+        title,
+      ).toBe(false);
+    }
+  });
+
+  it("drops stale Athens university archive dates but keeps future, ambiguous and multi-date notices", () => {
+    const keep = (title: string) =>
+      rule({ title, source: "page", scoutedCityId: "athens", startDate: null, endDate: null }).keep;
+    for (const date of [
+      "23-24/5/22",
+      "6-10 July 2026",
+      "July 6–10, 2026",
+      "20 Νοεμβρίου 2026",
+      "15/04/2026",
+    ])
+      expect(keep("AI lecture " + date), date).toBe(false);
+    for (const date of [
+      "12/04/2026",
+      "Data Science 2 Marketing 2026",
+      "20 Δεκεμβρίου 2026",
+      "27 November 2026",
+      "4 July",
+      "September 2026",
+      "2026-2027",
+      "Nov 12, 2026 to Dec 20, 2026",
+      "6/7/2026 and 7/8/2027",
+    ])
+      expect(keep("AI lecture " + date), date).toBe(true);
+  });
+
   it("keeps Meetup groups whose calendar name is their only tech word (committed config)", async () => {
     const committed = parseScoutConfig(await readFile("config/sources.yaml", "utf8"));
     const meetup = (organiser: string, title = "Monthly meetup #12") =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { icsDates, icsDurationMs, icsText, IcsSource, parseIcs } from "./ics.js";
+import { icsSchedule, icsDates, icsDurationMs, icsText, IcsSource, parseIcs } from "./ics.js";
 import { PageHttp } from "./page-http.js";
 
 const FEED = "https://calendar.example.org/events.ics";
@@ -71,6 +71,32 @@ describe("parseIcs", () => {
     expect(icsDates(utc, "Pacific/Auckland")).toEqual({ start: "2026-12-11", end: "2026-12-11" });
   });
 
+  it("distinguishes calendar days and elapsed hours across the Athens DST change", () => {
+    const times = (start: string, duration: string) => {
+      const [event] = parseIcs(
+        [
+          "BEGIN:VCALENDAR",
+          "BEGIN:VEVENT",
+          start,
+          "DURATION:" + duration,
+          "END:VEVENT",
+          "END:VCALENDAR",
+        ].join("\n"),
+      );
+      if (!event) throw new Error("Missing VEVENT");
+      return icsSchedule(event, "Europe/Athens").schedule;
+    };
+    const start = "DTSTART;TZID=Europe/Athens:20260328T180000";
+    expect(times(start, "P1D")?.endsAt).toBe("2026-03-29T15:00:00.000Z");
+    expect(times(start, "PT24H")?.endsAt).toBe("2026-03-29T16:00:00.000Z");
+    expect(times("DTSTART:20260328T180000", "PT2H")).toBeUndefined();
+    expect(times("DTSTART;TZID=Bad/Zone:20260328T180000", "PT2H")).toBeUndefined();
+    expect(times("DTSTART:20260328T180000Z", "PT2H")).toMatchObject({
+      assumedZone: true,
+      endsAt: "2026-03-28T20:00:00.000Z",
+    });
+  });
+
   it("takes the end from DURATION when there is no DTEND", () => {
     const event = (lines: string[]) => {
       const [parsed] = parseIcs(
@@ -131,6 +157,11 @@ describe("IcsSource", () => {
       },
       expect.objectContaining({
         sourceId: "ai-night",
+        schedule: {
+          startsAt: "2026-12-11T04:00:00.000Z",
+          endsAt: "2026-12-11T06:00:00.000Z",
+          timezone: "America/New_York",
+        },
         // No URL property: the first link in the description, without the full stop.
         url: "https://ai-night.example.org/tickets",
         // The title names no type: the configured one.
@@ -163,5 +194,10 @@ describe("IcsSource", () => {
     const { items } = await source.fetch();
     expect(items).toHaveLength(1);
     expect(items[0]?.organiser).toBe("Thessaloníki DevOps Meetup");
+    expect(items[0]?.schedule).toEqual({
+      startsAt: "2026-12-17T16:30:00.000Z",
+      endsAt: "2026-12-17T19:00:00.000Z",
+      timezone: "Europe/Athens",
+    });
   });
 });

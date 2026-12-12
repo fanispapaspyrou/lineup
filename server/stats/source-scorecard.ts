@@ -12,7 +12,13 @@ const SPLIT_BY_HOST = new Set(["rss", "page", "ics"]);
 export function sourceLabel(event: Pick<ScorecardEvent, "source" | "canonicalUrl">): string {
   if (!SPLIT_BY_HOST.has(event.source)) return event.source;
   try {
-    return `${event.source}: ${new URL(event.canonicalUrl).hostname.replace(/^www\./, "")}`;
+    const url = new URL(event.canonicalUrl);
+    const host = url.hostname.replace(/^www\./, "");
+    const group =
+      host === "meetup.com" && event.source === "ics"
+        ? /^\/([^/]+)\/events\//.exec(url.pathname)?.[1]
+        : undefined;
+    return group ? `meetup: ${group}` : `${event.source}: ${host}`;
   } catch {
     return event.source;
   }
@@ -22,9 +28,9 @@ export interface SourceScore {
   source: string;
   /** Scout events first seen in the window. */
   found: number;
-  /** Shown in feeds (status ready). */
+  /** Ready status at report time, including events outside the feed window. */
   ready: number;
-  /** Ended or deadline passed by the time they were read. */
+  /** Closed at report time. */
   closed: number;
   /** Read, and not a tech event. */
   rejected: number;
@@ -32,8 +38,8 @@ export interface SourceScore {
   failed: number;
   /** Not read yet. */
   pending: number;
-  /** Ready events whose dates the page confirmed. */
-  datesVerified: number;
+  /** Ready events with complete dates, clock times and zone without warnings. */
+  completeSchedules: number;
   /** Saves and Going marks by users. */
   saved: number;
   /** Dismissals and removals by users. */
@@ -51,7 +57,7 @@ function empty(source: string): SourceScore {
     rejected: 0,
     failed: 0,
     pending: 0,
-    datesVerified: 0,
+    completeSchedules: 0,
     saved: 0,
     dismissed: 0,
     costUsd: 0,
@@ -75,7 +81,14 @@ export function sourceScorecard(data: ScorecardData): SourceScore[] {
     switch (event.status) {
       case "ready":
         row.ready++;
-        if (!event.unverifiedFields.includes("dates")) row.datesVerified++;
+        if (
+          event.startsAt !== null &&
+          event.endsAt !== null &&
+          !event.unverifiedFields.some((field) =>
+            ["dates", "end date", "time", "timezone"].includes(field),
+          )
+        )
+          row.completeSchedules++;
         break;
       case "closed":
         row.closed++;
@@ -121,9 +134,9 @@ export function sourceWarnings(score: SourceScore, anySaves = true): string[] {
   const warnings: string[] = [];
   if (score.rejected / read >= 0.5) warnings.push("mostly not tech: filter it or cut it");
   if (score.failed / read >= 0.3) warnings.push("pages often unreadable");
-  if (score.closed / read >= 0.5) warnings.push("mostly already closed when read");
-  if (score.ready >= MIN_JUDGED && score.datesVerified / score.ready < 0.5) {
-    warnings.push("dates rarely confirmed by the page");
+  if (score.closed / read >= 0.5) warnings.push("mostly closed");
+  if (score.ready >= MIN_JUDGED && score.completeSchedules / score.ready < 0.5) {
+    warnings.push("few complete schedules");
   }
   if (anySaves && score.ready >= MIN_JUDGED && score.saved === 0 && score.costUsd > 0) {
     warnings.push("costs money, nothing saved yet");
@@ -142,7 +155,7 @@ const COLUMNS: [string, number][] = [
   ["not tech", 10],
   ["closed", 8],
   ["failed", 8],
-  ["dates ok", 10],
+  ["timed", 10],
   ["saved", 7],
   ["dismissed", 11],
   ["cost", 0],
@@ -152,7 +165,7 @@ function row(cells: readonly string[]): string {
   return cells
     .map((cell, index) => {
       const width = COLUMNS[index]?.[1] ?? 0;
-      return cell.length >= width ? cell : cell + " ".repeat(width - cell.length);
+      return width === 0 ? cell : cell.padEnd(Math.max(width, cell.length + 1));
     })
     .join("")
     .trimEnd();
@@ -166,7 +179,7 @@ export function formatScorecard(
 ): string {
   const lines = [
     `Sources, events first seen in the last ${String(days)} days`,
-    "(ready = shown in feeds; dates ok = share of ready events whose dates the page confirmed)",
+    "(ready counts stored status, including past events. Timed shows the share of ready events with a start, end and no date, time or zone warnings.)",
     "",
     row(COLUMNS.map(([name]) => name)),
   ];
@@ -180,7 +193,7 @@ export function formatScorecard(
         String(s.rejected),
         String(s.closed),
         String(s.failed),
-        percent(s.datesVerified, s.ready),
+        percent(s.completeSchedules, s.ready),
         String(s.saved),
         String(s.dismissed),
         `$${s.costUsd.toFixed(3)}`,
