@@ -5,6 +5,7 @@ import { InstallApp } from "../components/InstallApp.tsx";
 import { LandingRoute } from "../components/LandingRoute.tsx";
 import { accentLook, buttonBase, ghostLook, pageClass, Wordmark } from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
+import { FaqList } from "../components/FaqList.tsx";
 import { HOME_FAQS } from "../seo/content.ts";
 import type { FeedEvent } from "../shared/api.ts";
 import { useLandingMotion } from "./landing-motion.ts";
@@ -197,12 +198,11 @@ export function Landing() {
                   aria-hidden="true"
                   className="relative z-10 -mx-3 flex h-5 items-center gap-3 rounded-control bg-surface-2 px-3"
                 >
-                  {/* The slot glows warm while the paper feeds, then the glow fades out. */}
+                  {/* Light from the slot: a soft amber bloom that spreads over the printer while the
+                      paper feeds, then dims to a low glow that stays on. */}
+                  <span data-printer-glow className="printer-glow" />
                   <span className="relative h-1 flex-1 rounded-pill bg-ground">
-                    <span
-                      data-printer-glow
-                      className="absolute inset-0 rounded-pill bg-accent opacity-0 shadow-[0_0_10px_2px_var(--color-accent-soft)]"
-                    />
+                    <span data-printer-slot className="printer-slot" />
                   </span>
                 </div>
                 {/* The slot clips the paper's top edge while it feeds; the paper itself moves. */}
@@ -222,25 +222,16 @@ export function Landing() {
         </section>
 
         <section aria-labelledby="faq">
-          <div className={`${pageClass} flex flex-col gap-8 py-16 lg:py-20`}>
+          <div className={`${pageClass} grid gap-8 py-16 lg:grid-cols-12 lg:gap-12 lg:py-20`}>
             <h2
               id="faq"
               data-section-title
-              className="type-display text-display-xl lg:text-display-2xl"
+              className="type-display text-display-xl lg:col-span-5 lg:text-display-2xl"
             >
               Frequently asked questions
             </h2>
-            <div className="grid gap-6 md:grid-cols-2">
-              {HOME_FAQS.map((faq) => (
-                <section key={faq.question} data-reveal-item className="flex flex-col gap-2">
-                  <h3 data-reveal-body className="type-display text-display-md">
-                    {faq.question}
-                  </h3>
-                  <p data-reveal-body className="leading-relaxed text-dim">
-                    {faq.answer}
-                  </p>
-                </section>
-              ))}
+            <div className="lg:col-span-7">
+              <FaqList faqs={HOME_FAQS} />
             </div>
           </div>
         </section>

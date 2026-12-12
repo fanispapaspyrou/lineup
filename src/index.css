@@ -525,6 +525,92 @@
   animation-delay: 560ms;
 }
 
+/* The landing printer's light: dark until it prints (no flash before hydration); the landing
+   motion blooms it and dims it to a low glow that stays on. Reduced motion shows that glow. */
+.printer-glow {
+  position: absolute;
+  inset: -30px -28px -44px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 42%,
+    color-mix(in srgb, var(--color-accent) 55%, transparent),
+    color-mix(in srgb, var(--color-accent) 22%, transparent) 40%,
+    transparent 75%
+  );
+  filter: blur(10px);
+  opacity: 0;
+}
+.printer-slot {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-accent) 18%,
+    var(--color-accent) 82%,
+    transparent
+  );
+  box-shadow: 0 0 8px 1px var(--color-accent-soft);
+  opacity: 0;
+}
+
+/* FAQ answers open under their question: the row grows to the answer's height (grid 0fr -> 1fr),
+   the text fades and rises a touch as it arrives. */
+.faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.faq-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.faq-panel > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.faq-panel p {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 200ms ease-out,
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.faq-panel[data-open="true"] p {
+  opacity: 1;
+  transform: none;
+  transition-delay: 80ms;
+}
+/* A plus drawn in two strokes; the upright one turns flat to make a minus when open. */
+.faq-sign {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-dim);
+  transition: color 200ms ease-out;
+}
+.faq-toggle:hover .faq-sign,
+.faq-sign[data-open="true"] {
+  color: var(--color-accent);
+}
+.faq-sign > span {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: currentColor;
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.faq-sign > span:last-child {
+  transform: rotate(90deg);
+}
+.faq-sign[data-open="true"] > span:last-child {
+  transform: rotate(0deg);
+}
+
 /* Reduced motion: keep the fades that explain a change, drop the movement. */
 @media (prefers-reduced-motion: reduce) {
   @keyframes fade-up {
@@ -593,6 +679,20 @@
   .ticket-shell:active,
   .ticket-shell:has(.ticket-open:focus-visible) {
     transform: none !important;
+  }
+  .printer-glow {
+    opacity: 0.55;
+  }
+  .printer-slot {
+    opacity: 0.4;
+  }
+  /* FAQ: answers appear with a fade, no growing row or turning sign. */
+  .faq-panel,
+  .faq-sign > span {
+    transition: none;
+  }
+  .faq-panel p {
+    transform: none;
   }
   /* Press feedback is a scale: keep the colour change, skip the shrink. */
   button:active,
