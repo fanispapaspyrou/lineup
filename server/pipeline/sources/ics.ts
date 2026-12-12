@@ -1,4 +1,4 @@
-import { addDays, isoDate, localDate } from "../dates.js";
+import { addDays, isoDate, localDate, zonedToUtc } from "../dates.js";
 import type { EventType } from "../event-type.js";
 import type { Http } from "../http.js";
 import type { IsoDate, SourceItem } from "../types.js";
@@ -157,7 +157,7 @@ function icsTime(property: IcsProperty | undefined, timeZone: string): IcsTime |
   if (match === null) return null;
   const [, y, mo, d, h, mi, s, z] = match;
   const date = isoDate(Number(y), Number(mo), Number(d));
-  if (date === null) return null;
+  if (date === null || Number(h) > 23 || Number(mi) > 59 || Number(s) > 59) return null;
   const wallMs = Date.parse(`${date}T${h ?? "00"}:${mi ?? "00"}:${s ?? "00"}Z`);
   if (h === undefined) return { date, dateOnly: true, wallMs, utc: false };
   // UTC times are read in `timeZone`; TZID and floating times already are a local wall date.
@@ -178,7 +178,7 @@ export function icsDurationMs(value: string): number | null {
 }
 
 /**
- * Start and end dates of a VEVENT (date-only: times are flagged and come from the page extraction).
+ * Start and end days of a VEVENT, including the fallback for floating and all-day dates.
  * The end comes from DTEND, else from DTSTART + DURATION, else is the start day. All-day ends are
  * exclusive, so they are moved back a day. A recurring event (RRULE) gives only its first occurrence.
  */
@@ -205,6 +205,66 @@ export function icsDates(
   }
   if (end < start.date) end = start.date;
   return { start: start.date, end };
+}
+
+/** Only UTC or an explicit IANA zone identifies an instant. Floating clocks stay unverified. */
+function instant(value: IcsTime, zone: string | undefined): string | null {
+  if (value.dateOnly) return null;
+  const wall = new Date(value.wallMs).toISOString();
+  if (value.utc) return wall;
+  if (!zone) return null;
+  try {
+    return zonedToUtc(value.date, wall.slice(11, 19), zone);
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+export function icsSchedule(
+  event: IcsEvent,
+  homeZone: string,
+): Pick<SourceItem, "startDate" | "endDate" | "schedule"> {
+  const prop = event.get("DTSTART")?.[0];
+  const start = icsTime(prop, homeZone);
+  const zone = prop?.params["TZID"];
+  const timezone = start?.utc ? homeZone : zone;
+  const startsAt = start && instant(start, zone);
+  const dates = icsDates(event, homeZone);
+  if (!start || !startsAt || !timezone) return { startDate: dates.start, endDate: dates.end };
+  const endProp = event.get("DTEND")?.[0];
+  const end = icsTime(endProp, homeZone);
+  let endsAt = end && instant(end, endProp?.params["TZID"]);
+  if (!endProp) {
+    const duration = icsDurationMs(event.get("DURATION")?.[0]?.value ?? "");
+    if (duration !== null && duration > 0) {
+      // Calendar days follow the local clock across DST. Hours are elapsed time.
+      const value = event.get("DURATION")?.[0]?.value ?? "";
+      const days = start.utc
+        ? 0
+        : Number(/(\d+)W/.exec(value)?.[1] ?? 0) * 7 + Number(/(\d+)D/.exec(value)?.[1] ?? 0);
+      const base =
+        days > 0
+          ? zonedToUtc(
+              addDays(start.date, days),
+              new Date(start.wallMs).toISOString().slice(11, 19),
+              timezone,
+            )
+          : startsAt;
+      endsAt = new Date(Date.parse(base) + duration - days * 86_400_000).toISOString();
+    }
+  }
+  if (endsAt && endsAt <= startsAt) endsAt = null;
+  return {
+    startDate: localDate(startsAt, timezone),
+    endDate: endsAt ? localDate(endsAt, timezone) : dates.end,
+    schedule: {
+      startsAt,
+      ...(endsAt ? { endsAt } : {}),
+      timezone,
+      ...(start.utc && timezone !== "UTC" ? { assumedZone: true } : {}),
+    },
+  };
 }
 
 export function isCancelled(event: IcsEvent): boolean {
@@ -254,9 +314,9 @@ export class IcsSource implements Source {
         continue;
       }
       const location = cleanText(icsText(event, "LOCATION") ?? "");
-      const { start, end } = icsDates(event, this.timeZone);
+      const dates = icsSchedule(event, this.timeZone);
       const unverified = ["access"];
-      if (start === null) unverified.push("dates");
+      if (dates.startDate === null) unverified.push("dates");
       if (location === "") unverified.push("location");
       const categories = (event.get("CATEGORIES") ?? []).flatMap((p) =>
         p.value.split(",").map((c) => cleanText(c.replace(/\\(.)/g, "$1"))),
@@ -268,8 +328,7 @@ export class IcsSource implements Source {
         title,
         organiser: icsOrganiser(event) ?? calendarName,
         type: guessType(title) ?? this.config.type ?? "other",
-        startDate: start,
-        endDate: end,
+        ...dates,
         locationText: location,
         isOnline: ONLINE.test(location),
         accessType: null,

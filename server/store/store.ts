@@ -163,6 +163,8 @@ export interface ActivityDay {
 
 /** One scouted event as the source scorecard sees it (npm run sources). */
 export interface ScorecardEvent {
+  startsAt: string | null;
+  endsAt: string | null;
   id: number;
   /** The adapter kind ("devpost", "rss", ...); the scorecard splits feed and page events by host. */
   source: string;
@@ -250,8 +252,8 @@ export interface Store {
    * everyone (link events are otherwise private to the users who added them).
    */
   promoteToScout(canonicalUrl: string, now: Date): Promise<void>;
-  /** Updates the listing text of an already stored event that is still waiting for extraction. */
-  refreshListingText(event: ScoutedEvent): Promise<void>;
+  /** Refreshes pending listing evidence and changed calendar times on ready scout events. */
+  refreshListingText(event: ScoutedEvent, now: Date): Promise<void>;
   getEvent(eventId: number): Promise<StoredEvent | null>;
   /** The event stored under this canonical URL, in any status (add-by-link cache). */
   eventByUrl(canonicalUrl: string): Promise<StoredEvent | null>;

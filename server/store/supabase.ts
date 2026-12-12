@@ -1,3 +1,4 @@
+import { calendarRefresh } from "../pipeline/calendar.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database, Json } from "../db/database.types.js";
@@ -384,8 +385,54 @@ export class SupabaseStore implements Store {
     );
   }
 
-  async refreshListingText(event: ScoutedEvent): Promise<void> {
+  async refreshListingText(event: ScoutedEvent, now: Date): Promise<void> {
     if (event.listingText === undefined) return;
+    if (event.source === "luma" || event.source === "ics") {
+      const row = check(
+        "read calendar evidence",
+        await this.db
+          .from("events")
+          .select(
+            "id, source, status, updated_at, listing_text, timezone, unverified_fields, dedupe_hash",
+          )
+          .eq("source", event.source)
+          .eq("source_id", event.sourceId)
+          .eq("origin", "scout")
+          .in("status", ["pending_extraction", "ready"])
+          .maybeSingle(),
+      );
+      if (!row) return;
+      const change = calendarRefresh(
+        {
+          source: row.source,
+          dedupeHash: row.dedupe_hash,
+          timezone: row.timezone,
+          unverifiedFields: row.unverified_fields,
+          ...(row.listing_text === null ? {} : { listingText: row.listing_text }),
+        },
+        event,
+      );
+      if (!change) return;
+      check(
+        "refresh calendar times",
+        await this.db
+          .from("events")
+          .update({
+            listing_text: change.listingText,
+            dedupe_hash: change.dedupeHash,
+            closes_at: null,
+            updated_at: now.toISOString(),
+            starts_at: change.startsAt,
+            ends_at: change.endsAt,
+            timezone: change.timezone,
+            unverified_fields: change.unverifiedFields,
+          })
+          .eq("id", row.id)
+          .eq("status", row.status)
+          .eq("updated_at", row.updated_at),
+      );
+      return;
+    }
     check(
       "refresh listing text",
       await this.db
@@ -393,6 +440,7 @@ export class SupabaseStore implements Store {
         .update({ listing_text: event.listingText })
         .eq("source", event.source)
         .eq("source_id", event.sourceId)
+        .eq("origin", "scout")
         // Only while it can still be used: an extracted event keeps the evidence it was judged on.
         .eq("status", "pending_extraction"),
     );
@@ -933,7 +981,7 @@ export class SupabaseStore implements Store {
       (from, to) =>
         this.db
           .from("events")
-          .select("id, source, canonical_url, status, unverified_fields")
+          .select("id, source, canonical_url, status, unverified_fields, starts_at, ends_at")
           .eq("origin", "scout")
           .gte("first_seen_at", at)
           .order("id")
@@ -981,6 +1029,8 @@ export class SupabaseStore implements Store {
       events: events.map((row) => ({
         id: row.id,
         source: row.source,
+        startsAt: iso(row.starts_at),
+        endsAt: iso(row.ends_at),
         canonicalUrl: row.canonical_url,
         status: statusSchema.parse(row.status),
         unverifiedFields: row.unverified_fields,

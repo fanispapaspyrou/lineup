@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PageHttp } from "./sources/page-http.js";
 import type { ScoutConfig } from "./config.js";
 import { EXTRACTION_TIME_BUDGET_MS, enrichPending } from "./enrich.js";
 import { HttpError } from "./http.js";
@@ -50,6 +51,57 @@ describe("runPipeline (replay)", () => {
       "escalate",
       "extract",
     ]);
+  });
+
+  it("refreshes a rescheduled calendar UID without paying again or replacing other fields", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    const url = "https://example.test/athens.ics";
+    const config: ScoutConfig = {
+      ...deps.config,
+      eventTypes: ["meetup"],
+      sources: [
+        { kind: "ics", url, name: "Athens AI", type: "meetup", city: "athens", cadence: "daily" },
+      ],
+    };
+    const poll = (day: string) =>
+      runPipeline({
+        ...deps,
+        config,
+        monthlyBudgetUsd: 0,
+        sourceHttp: new PageHttp({
+          [url]: [
+            "BEGIN:VCALENDAR",
+            "BEGIN:VEVENT",
+            "UID:123",
+            "URL:https://example.test/ai",
+            "SUMMARY:AI meetup",
+            "DTSTART;TZID=Europe/Athens:202702" + day + "T180000",
+            "DTEND;TZID=Europe/Athens:202702" + day + "T210000",
+            "END:VEVENT",
+            "END:VCALENDAR",
+          ].join("\n"),
+        }),
+      });
+    await poll("12");
+    const first = (await deps.store.eventsByStatus("pending_extraction", 1))[0];
+    if (!first) throw new Error("Missing calendar listing");
+    await deps.store.applyExtraction(
+      first.id,
+      { ...first, summary: "AI demos", unverifiedFields: ["cost"] },
+      "ready",
+      deps.now(),
+      { closesAt: "2026-01-01T00:00:00.000Z" },
+    );
+    const next = await poll("15");
+    expect(next).toMatchObject({ itemsNew: 0, llmCalls: 0 });
+    expect(await deps.store.getEvent(first.id)).toMatchObject({
+      startsAt: "2027-02-15T16:00:00.000Z",
+      endsAt: "2027-02-15T19:00:00.000Z",
+      status: "ready",
+      summary: "AI demos",
+      dedupeHash: null,
+      unverifiedFields: ["cost"],
+    });
   });
 
   it("is idempotent: a second run inserts and pays for nothing", async () => {
@@ -173,6 +225,51 @@ describe("runPipeline (replay)", () => {
     const summary = await runPipeline({ ...deps, config: capped });
     expect(summary.llmCalls).toBe(3);
     expect(deps.store.llmCalls.every((call) => call.purpose === "extract")).toBe(true);
+  });
+
+  it("reserves each call before contacting the model and sees concurrent spend", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    const llm: PipelineDeps["llm"] = {
+      async complete(request) {
+        const reservation = deps.store.llmCalls.at(-1);
+        expect(reservation).toMatchObject({
+          outcome: "reserved",
+          url: request.url,
+          model: request.model,
+        });
+        expect(reservation?.costUsd).toBeGreaterThan(0);
+        const other = await deps.store.reserveLlmCall(
+          {
+            runId: null,
+            userId: "viewer",
+            purpose: "score",
+            model: request.model,
+            url: "score",
+            costUsd: 0.995,
+            at: deps.now(),
+          },
+          { monthly: { since: deps.now(), budgetUsd: 1 } },
+        );
+        expect(other.ok).toBe(false);
+        return deps.llm.complete(request);
+      },
+    };
+    const summary = await runPipeline({ ...deps, llm, monthlyBudgetUsd: 1 });
+    expect(summary.llmCalls).toBe(4);
+    expect(deps.store.llmCalls.every((call) => call.outcome === "ok")).toBe(true);
+    expect(deps.store.llmCalls.reduce((sum, c) => sum + c.costUsd, 0)).toBeCloseTo(
+      summary.costUsd,
+      6,
+    );
+  });
+
+  it("revalidation skips discovery and leaves a pending backlog untouched", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    await runPipeline({ ...deps, monthlyBudgetUsd: 0 });
+    const run = await runPipeline(deps, { revalidate: true });
+    expect(run).toMatchObject({ sources: 0, itemsFetched: 0, llmCalls: 0, costUsd: 0 });
+    expect(await deps.store.eventsByStatus("pending_extraction", 10)).toHaveLength(3);
+    expect(deps.llm.requests).toHaveLength(0);
   });
 
   it("stops extraction at the monthly budget and says so", async () => {

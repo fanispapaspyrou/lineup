@@ -1,3 +1,4 @@
+import type { CalendarSchedule } from "./calendar.js";
 import type { Stage } from "../../src/shared/profile.js";
 import type { EventType } from "./event-type.js";
 
@@ -15,6 +16,8 @@ export interface SourceItem {
   title: string;
   organiser: string | null;
   type: EventType;
+  /** Original calendar instants, when the listing has unambiguous clock times. */
+  schedule?: CalendarSchedule;
   /** Date-only start/end as listed by the source (null when it could not be parsed). */
   startDate: IsoDate | null;
   endDate: IsoDate | null;

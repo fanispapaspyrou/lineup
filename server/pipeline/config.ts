@@ -48,6 +48,7 @@ const feedOptions = {
 export const scoutConfigSchema = z.strictObject({
   keywords: z.strictObject({
     include: z.array(z.string()).default([]),
+    athens: z.array(z.string()).optional(),
     exclude: z.array(z.string()).default([]),
     /** Tech topics (no opportunity types): what a `topicFilter` feed's post must mention. */
     topics: z.array(z.string()).default([]),

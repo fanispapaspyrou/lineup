@@ -54,6 +54,22 @@ function setup(perMonth = 10, perRun = 5, statuses: Record<string, number> = {})
 }
 
 describe("FirecrawlFallbackHttp", () => {
+  it("revalidation never renders blocked pages or charges the model", async () => {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    await runPipeline(deps);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    const blocked = Object.fromEntries(ready.map((event) => [event.canonicalUrl, 403]));
+    const { http, scraper } = setup(10, 5, blocked);
+    const result = await runPipeline(
+      { ...deps, sourceHttp: new StatusHttp(blocked), http, firecrawl: http },
+      { revalidate: true },
+    );
+    expect(result.llmCalls).toBe(0);
+    expect(result.errors.some((note) => note.includes("HTTP 403"))).toBe(true);
+    expect(scraper.requested).toEqual([]);
+    expect(await deps.store.eventsByStatus("ready", 10)).toEqual(ready);
+  });
+
   it("uses the plain fetch when it works", async () => {
     const { http, scraper, budget } = setup();
     expect(await http.getText("https://ok.example/")).toBe("<p>plain</p>");
@@ -147,10 +163,7 @@ describe("FirecrawlFallbackHttp", () => {
     await expect(makeHttp().getText("https://blocked-3.example/")).rejects.toMatchObject({
       status: 403,
     });
-    expect(scraper.requested).toEqual([
-      "https://blocked-1.example/",
-      "https://blocked-2.example/",
-    ]);
+    expect(scraper.requested).toEqual(["https://blocked-1.example/", "https://blocked-2.example/"]);
     expect(settings.values.get(userDayKey("alex", NOW))).toBe("2");
     expect(settings.values.get(monthKey(NOW))).toBe("2");
   });

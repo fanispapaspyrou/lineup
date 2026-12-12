@@ -302,13 +302,16 @@ export async function runPipeline(
   let itemsNew = 0;
   let failed = false;
   const llm: EnrichStats = { llmCalls: 0, costUsd: 0, extracted: 0, escalations: 0 };
-  const sources = buildSources(
-    config,
-    deps.sourceHttp,
-    deps.now,
-    await activeCities(store),
-    deps.firecrawl ?? null,
-  );
+  const sources =
+    options.revalidate === true
+      ? []
+      : buildSources(
+          config,
+          deps.sourceHttp,
+          deps.now,
+          await activeCities(store),
+          deps.firecrawl ?? null,
+        );
 
   try {
     // Each adapter fails alone; the run continues with the others.
@@ -361,28 +364,37 @@ export async function runPipeline(
       if ((await store.insertIfNew(event, startedAt)) !== null) itemsNew++;
       else {
         // Events stored before their source gave listing text (or whose listing changed) get it now.
-        await store.refreshListingText(event);
+        await store.refreshListingText(event, startedAt);
         // A page a user added by link that the scout also lists is public: everyone sees it.
         await store.promoteToScout(event.canonicalUrl, startedAt);
       }
     }
 
     const deadlineAt = Date.now() + timeBudgetMs;
-    await enrichPending(deps, runId, errors, llm, { deadlineAt });
-    itemsNew += await pollCustomSources(deps, runId, errors, llm, startedAt, deadlineAt);
-    if (options.reextract !== undefined && options.reextract > 0) {
-      await reextractReady(
-        deps,
-        runId,
-        errors,
-        llm,
-        options.reextract,
-        startedAt,
-        deadlineAt,
-        options.prizesOnly === true,
-      );
-    } else if (options.revalidate === true) {
-      await revalidateReady(deps, runId, errors, llm, startedAt, deadlineAt);
+    if (options.revalidate === true) {
+      // Maintenance only. Never fetch paid fallbacks, ingest new items or poll watched sources.
+      const rawDeps = { ...deps };
+      if (deps.firecrawl !== undefined) {
+        rawDeps.http = deps.sourceHttp;
+        if (deps.safeHttp) rawDeps.linkHttp = deps.safeHttp;
+        else delete rawDeps.linkHttp;
+      }
+      await revalidateReady(rawDeps, runId, errors, llm, startedAt, deadlineAt);
+    } else {
+      await enrichPending(deps, runId, errors, llm, { deadlineAt });
+      itemsNew += await pollCustomSources(deps, runId, errors, llm, startedAt, deadlineAt);
+      if (options.reextract !== undefined && options.reextract > 0) {
+        await reextractReady(
+          deps,
+          runId,
+          errors,
+          llm,
+          options.reextract,
+          startedAt,
+          deadlineAt,
+          options.prizesOnly === true,
+        );
+      }
     }
     // Undated events whose year-less page dates have now passed (SPEC Ingestion step 4).
     // Housekeeping: a failure here is reported, never allowed to stop scoring or digests.

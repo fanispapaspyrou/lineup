@@ -107,6 +107,8 @@ export function toSourceItem(entry: LumaEntry, homeZone: string, area: string): 
       : null;
   const zone = stated ?? homeZone;
   const location = locationText(entry, area);
+  const end =
+    event.end_at && Date.parse(event.end_at) > Date.parse(event.start_at) ? event.end_at : null;
   // Luma events may need the host's approval; only the page says so.
   const unverified = ["access"];
   if (location.text === "" || location.fromArea) unverified.push("location");
@@ -118,8 +120,14 @@ export function toSourceItem(entry: LumaEntry, homeZone: string, area: string): 
     organiser: entry.calendar?.name?.trim() || null,
     type: guessType(title) ?? "meetup",
     ...(stated === null ? {} : { timezone: stated }),
+    schedule: {
+      startsAt: new Date(event.start_at).toISOString(),
+      ...(end ? { endsAt: new Date(end).toISOString() } : {}),
+      timezone: zone,
+      ...(stated === null ? { assumedZone: true } : {}),
+    },
     startDate: localDate(event.start_at, zone),
-    endDate: localDate(event.end_at ?? event.start_at, zone),
+    endDate: localDate(end ?? event.start_at, zone),
     locationText: location.text,
     isOnline: isRemote(entry),
     accessType: null,
