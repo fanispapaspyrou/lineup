@@ -195,14 +195,18 @@ export function Landing() {
                 {/* The printer: a slot the sample ticket feeds out of when it scrolls in. */}
                 <div
                   aria-hidden="true"
-                  className="relative z-10 -mx-3 flex h-5 items-center rounded-control bg-surface-2 px-3"
+                  className="relative z-10 -mx-3 flex h-5 items-center gap-3 rounded-control bg-surface-2 px-3"
                 >
-                  <span className="h-1 w-full rounded-pill bg-ground" />
+                  <span className="h-1 flex-1 rounded-pill bg-ground" />
+                  <span data-printer-light className="size-1.5 rounded-pill bg-accent opacity-30" />
                 </div>
+                {/* The slot clips the paper's top edge while it feeds; the paper itself moves. */}
                 <div data-print className="-mt-2.5">
-                  <ul>
-                    <EventCard sample event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
-                  </ul>
+                  <div data-print-paper>
+                    <ul>
+                      <EventCard sample event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
+                    </ul>
+                  </div>
                 </div>
               </div>
               <figcaption className="type-data w-full max-w-lg text-right text-dim lg:ml-auto">
