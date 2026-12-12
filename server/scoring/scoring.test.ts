@@ -1102,7 +1102,7 @@ describe("buildFeed", () => {
     event({ id: 2, tags: ["robotics", "ai"] }),
     event({ id: 3, tags: [], title: "Design night" }),
   ];
-  const query: FeedQuery = { view: "all", min: 0, type: null, format: null };
+  const query: FeedQuery = { view: "all", min: 0, types: [], format: null };
 
   it("counts as checked tonight only the unscored events the nightly run reaches", () => {
     const many = Array.from({ length: CRON_CANDIDATES + 30 }, (_, index) =>
@@ -1201,7 +1201,11 @@ describe("buildFeed", () => {
     expect(ids({ view: "saved" })).toEqual([1]);
     expect(ids({ view: "dismissed" })).toEqual([3]);
     expect(ids({ min: 6 })).toEqual([2]);
-    expect(ids({ type: "meetup" })).toEqual([]);
+    expect(ids({ types: ["meetup"] })).toEqual([]);
+    // Several types keep any of them.
+    expect(ids({ types: ["meetup", ...new Set(events.map((event) => event.type))] })).toEqual([
+      2, 1,
+    ]);
     expect(ids({ format: "online" })).toEqual([]);
     expect(ids({ format: "local" })).toEqual([2, 1]);
   });
@@ -1271,7 +1275,7 @@ describe("stale scores when an event's facts change", () => {
         scoredAt: at,
       },
     ];
-    const query: FeedQuery = { view: "all", min: 0, type: null, format: null };
+    const query: FeedQuery = { view: "all", min: 0, types: [], format: null };
     const recent = buildFeed(profile, [base], new Map(), scoredAt(now.toISOString()), now, query);
     expect(recent.items.map((item) => [item.event.id, item.source])).toEqual([[1, "llm"]]);
     expect(recent.scoringPending).toBe(false);
@@ -1369,7 +1373,7 @@ describe("rules enforced in code", () => {
           },
         ],
         now,
-        { view: "all", min: 0, type: null, format: null },
+        { view: "all", min: 0, types: [], format: null },
       ).items.map((item) => [item.event.id, item.score]);
     expect(ineligible("Ages 13-17")).toEqual([]);
     // Judged from the summary, or a model mistake: still visible, as a 0 with its reason.

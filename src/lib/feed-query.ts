@@ -7,7 +7,8 @@ export interface FeedQuery {
   view: FeedView;
   topOnly: boolean;
   closingSoon: boolean;
-  type: string | null;
+  /** Types to show; empty shows every type. Several can be on at once. */
+  types: readonly string[];
   format: FeedFormat | null;
 }
 
@@ -53,7 +54,7 @@ export const FILTER_TYPES = [
 ];
 
 export function hasRefinements(query: FeedQuery): boolean {
-  return query.topOnly || query.closingSoon || query.type !== null || query.format !== null;
+  return query.topOnly || query.closingSoon || query.types.length > 0 || query.format !== null;
 }
 
 const VIEW_VALUES = new Set<string>(VIEWS.map((view) => view.value));
@@ -63,12 +64,12 @@ const FORMAT_VALUES = new Set<string>(FORMATS.map((format) => format.value));
 export function queryFromParams(params: URLSearchParams): FeedQuery {
   const view = params.get("view") ?? "all";
   const format = params.get("format");
-  const type = params.get("type");
+  const types = (params.get("type") ?? "").split(",").filter((type) => /^[a-z_]{1,30}$/.test(type));
   return {
     view: VIEW_VALUES.has(view) ? (view as FeedView) : "all",
     topOnly: params.get("min") === "8",
     closingSoon: params.get("closing") === "1",
-    type: type !== null && /^[a-z_]{1,30}$/.test(type) ? type : null,
+    types: [...new Set(types)].slice(0, 20),
     format: format !== null && FORMAT_VALUES.has(format) ? (format as FeedFormat) : null,
   };
 }
@@ -79,7 +80,7 @@ export function paramsFromQuery(query: FeedQuery): URLSearchParams {
   if (query.view !== "all") params.set("view", query.view);
   if (query.topOnly) params.set("min", "8");
   if (query.closingSoon) params.set("closing", "1");
-  if (query.type !== null) params.set("type", query.type);
+  if (query.types.length > 0) params.set("type", query.types.join(","));
   if (query.format !== null) params.set("format", query.format);
   return params;
 }

@@ -15,7 +15,7 @@ const STEPS = [
 ];
 
 const CALLOUTS = [
-  { title: "Score out of 10", body: "Four bars: topic, payoff, hands-on, getting there." },
+  { title: "Score out of 10", body: "Itemised: topic, payoff, hands-on, getting there." },
   { title: "Why it fits you", body: "One line, written for your profile." },
   { title: "Deadlines up front", body: "Checked on the event page, never guessed." },
   { title: "Who's going", body: "Opt in, and see who else is going." },
@@ -90,8 +90,10 @@ export function Landing() {
               )}
             </header>
 
-            <div className="grid grid-cols-1 gap-12 pb-16 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-center lg:gap-8 lg:pb-20 lg:pt-12">
-              <div className="flex flex-col items-start gap-6 lg:col-span-5 lg:pr-6">
+            <div className="grid grid-cols-1 gap-12 pb-16 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-start lg:gap-8 lg:pb-20 lg:pt-12">
+              {/* Pinned to the top, not centred: the route grows when its first reason lands, and a
+                centred headline would jump with it. */}
+              <div className="flex flex-col items-start gap-6 lg:col-span-5 lg:pr-6 lg:pt-14">
                 <h1 data-hero-title className="type-display text-display-2xl lg:text-display-3xl">
                   Never miss the tech opportunities that matter.
                 </h1>
@@ -184,9 +186,18 @@ export function Landing() {
             </div>
             <figure className="flex min-w-0 flex-col gap-3 lg:col-span-7 lg:pl-8">
               <div inert className="w-full max-w-lg lg:ml-auto">
-                <ul>
-                  <EventCard event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
-                </ul>
+                {/* The printer: a slot the sample ticket feeds out of when it scrolls in. */}
+                <div
+                  aria-hidden="true"
+                  className="relative z-10 -mx-3 flex h-5 items-center rounded-control bg-surface-2 px-3"
+                >
+                  <span className="h-1 w-full rounded-pill bg-ground" />
+                </div>
+                <div data-print className="-mt-2.5">
+                  <ul>
+                    <EventCard event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
+                  </ul>
+                </div>
               </div>
               <figcaption className="type-data w-full max-w-lg text-right text-dim lg:ml-auto">
                 Sample

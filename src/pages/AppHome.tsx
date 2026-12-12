@@ -130,7 +130,8 @@ export function AppHome() {
     if (!listShown || listEntered) return;
     const timer = window.setTimeout(() => {
       setListEntered(true);
-    }, 800);
+      // Outlasts the print-in (900ms, last ticket queued 560ms in; index.css .lineup-print).
+    }, 1600);
     return () => {
       window.clearTimeout(timer);
     };
@@ -547,7 +548,7 @@ export function AppHome() {
       view: "all",
       topOnly: false,
       closingSoon: false,
-      type: null,
+      types: [],
       format: null,
     } as const;
     if (hasRefinements(query) || query.view !== "all") changeQuery(everything);
@@ -941,7 +942,7 @@ export function AppHome() {
                         view: query.view,
                         topOnly: false,
                         closingSoon: false,
-                        type: null,
+                        types: [],
                         format: null,
                       });
                     }}
