@@ -267,18 +267,16 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
     <div
       ref={root}
       data-testid="scoring-stage"
-      className="poster relative flex flex-col gap-5 overflow-hidden rounded-card bg-ink px-5 pb-5 pt-6 text-paper sm:gap-6 sm:px-8 sm:pt-8"
+      className="poster relative flex flex-col gap-5 overflow-hidden rounded-card border border-rule bg-surface px-5 pb-5 pt-6 text-fg sm:gap-6 sm:px-8 sm:pt-8"
     >
       <StepAnnouncer since={since} count={count} />
-      <div className="poster-print flex items-baseline justify-between gap-4 text-muted-on-ink">
-        <span className="font-semibold uppercase tracking-widest">Lineup presents</span>
+      <div className="poster-print flex items-baseline justify-between gap-4 text-dim">
+        <span className="font-semibold text-fg">Scoring your line</span>
         <Clock since={since} />
       </div>
-      <div className="poster-print flex flex-col items-center gap-1 border-y-3 border-paper py-4 text-center">
-        <span className="poster-place font-bill uppercase">{place}</span>
-        <span className="font-semibold uppercase tracking-widest text-accent">
-          {season(new Date(since))}
-        </span>
+      <div className="poster-print flex flex-col items-center gap-1 border-y-3 border-fg py-4 text-center">
+        <span className="poster-place type-display">{place}</span>
+        <span className="type-data text-accent-text">{season(new Date(since))}</span>
       </div>
 
       <div aria-hidden="true" className="flex flex-col items-center gap-3 text-center">
@@ -311,7 +309,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
       </div>
 
       <div className="poster-print mt-auto flex flex-col gap-3">
-        <div className="h-1 overflow-hidden rounded-pill bg-ink-soft">
+        <div className="h-1 overflow-hidden rounded-pill bg-rule">
           <div
             ref={bar}
             className={`h-full origin-left rounded-pill bg-accent ${ranked === null ? "animate-progress" : ""}`}
@@ -319,16 +317,16 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
             style={{ animationDelay: `-${String(resumeAt)}s` }}
           />
         </div>
-        <div className="flex min-h-11 items-center justify-between gap-4 text-muted-on-ink">
+        <div className="flex min-h-11 items-center justify-between gap-4 text-dim">
           <p className="min-w-0 truncate" aria-hidden="true">
             {ranked !== null && headliner !== null ? (
               <>
                 Your headliner:{" "}
-                <span className="font-semibold text-paper">{names.get(headliner)}</span>
+                <span className="font-semibold text-fg">{names.get(headliner)}</span>
               </>
             ) : reading !== null ? (
               <>
-                Reading <span className="font-semibold text-paper">{names.get(reading)}</span>
+                Reading <span className="font-semibold text-fg">{names.get(reading)}</span>
               </>
             ) : (
               "Billing your lineup · usually under half a minute"

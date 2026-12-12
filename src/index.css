@@ -1,87 +1,123 @@
 @import "tailwindcss";
 
-/* Self-hosted variable fonts (OFL, from Google Fonts): the demo and the installed PWA need no CDN. */
+/* Self-hosted fonts (OFL, from Google Fonts): the demo and the installed PWA need no CDN.
+   Archivo is variable on both axes (width 62–125%, weight 100–900): wide 800 for display and
+   numerals, normal width for body. IBM Plex Mono only sets data: dates, counts, axis labels. */
 @font-face {
-  font-family: "Bricolage Grotesque";
+  font-family: "Archivo";
   font-style: normal;
-  font-weight: 500 800;
-  font-stretch: 75% 100%;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
-  src: url("/fonts/bricolage-latin.woff2") format("woff2");
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Bricolage Grotesque";
+  font-family: "Archivo";
   font-style: normal;
-  font-weight: 500 800;
-  font-stretch: 75% 100%;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
-  src: url("/fonts/bricolage-latin-ext.woff2") format("woff2");
+  src: url("/fonts/archivo-latin-ext.woff2") format("woff2");
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
     U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
     U+A720-A7FF;
 }
 @font-face {
-  font-family: "Geist";
+  font-family: "IBM Plex Mono";
   font-style: normal;
-  font-weight: 400 600;
+  font-weight: 400;
   font-display: swap;
-  src: url("/fonts/geist-latin.woff2") format("woff2");
+  src: url("/fonts/plex-mono-400-latin.woff2") format("woff2");
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Geist";
+  font-family: "IBM Plex Mono";
   font-style: normal;
-  font-weight: 400 600;
+  font-weight: 400;
   font-display: swap;
-  src: url("/fonts/geist-latin-ext.woff2") format("woff2");
+  src: url("/fonts/plex-mono-400-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/plex-mono-500-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/plex-mono-500-latin-ext.woff2") format("woff2");
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
     U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
     U+A720-A7FF;
 }
 
-/* Art direction (PRODUCT.md): a festival bill on warm paper. Ink masthead, one signal-orange accent. */
+/* Art direction (PRODUCT.md): a night metro map. Near-black ground, off-white type, one amber
+   "your line" signal, four line colours for opportunity families (never for score). */
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-head: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --color-paper: #f6f3ee;
-  --color-card: #fffdf9;
-  --color-ink: #15130f;
-  --color-ink-soft: #2a2620;
-  --color-muted: #5f5a52;
-  --color-muted-on-ink: #b9b1a4;
-  --color-line: #d9d1c4;
-  --color-accent: #e8491d;
-  --color-accent-ink: #b8340f;
-  --color-accent-soft: #fde7de;
-  --color-danger: #b42318;
+  --color-ground: #0e0f12;
+  --color-surface: #17191e;
+  --color-surface-2: #20232a;
+  --color-fg: #f1efe9;
+  --color-fg-soft: #d8d5ce;
+  --color-dim: #a2a6ae;
+  /* Secondary text on a light (fg) surface: buttons, the toast's inverse. */
+  --color-rule: #2b2f37;
+  /* Your line: scores 8+, the primary action, the now marker, live status, focus. */
+  --color-accent: #f5b324;
+  --color-accent-text: #f5b324;
+  --color-accent-soft: rgb(245 179 36 / 0.28);
+  --color-danger: #ff7a6b;
 
-  /* Billing sizes, condensed display: support act up to page titles and score numerals. */
-  --text-bill-md: 1.625rem;
-  --text-bill-md--line-height: 1;
-  --text-bill-lg: 2rem;
-  --text-bill-lg--line-height: 0.95;
-  --text-bill-xl: 2.5rem;
-  --text-bill-xl--line-height: 0.95;
-  --text-bill-2xl: 3.5rem;
-  --text-bill-2xl--line-height: 0.9;
-  --text-bill-3xl: 4.5rem;
-  --text-bill-3xl--line-height: 0.88;
-  --text-bill-4xl: 6rem;
-  --text-bill-4xl--line-height: 0.86;
-  --leading-numeral: 0.8;
+  /* The four lines: opportunity families. Colour names a family, never a score. */
+  --color-line-build: #f0594a;
+  --color-line-learn: #4f93f2;
+  --color-line-fund: #3fba76;
+  --color-line-go: #ad8ff6;
 
-  --shadow-toast: 0 12px 32px -8px rgb(21 19 15 / 0.45);
+  /* Display sizes: Archivo wide 800. Wide type needs less size than the old condensed bill. */
+  /* Event titles: body face, bold, between body and display. */
+  --text-title: 1.3125rem;
+  --text-title--line-height: 1.25;
+  --text-display-md: 1.375rem;
+  --text-display-md--line-height: 1.12;
+  --text-display-lg: 1.75rem;
+  --text-display-lg--line-height: 1.06;
+  --text-display-xl: 2.25rem;
+  --text-display-xl--line-height: 1.02;
+  --text-display-2xl: 3rem;
+  --text-display-2xl--line-height: 1;
+  --text-display-3xl: 4rem;
+  --text-display-3xl--line-height: 0.96;
+  --leading-numeral: 0.86;
+
+  /* The one page grid: masthead, landing and app share these edges. */
+  --container-page: 76rem;
+
+  --shadow-toast: 0 16px 40px -12px rgb(0 0 0 / 0.7);
   --shadow-focus: 0 0 0 3px var(--color-accent-soft);
-  /* A raised segment in a control (the active view tab). */
-  --shadow-control: 0 1px 2px rgb(21 19 15 / 0.08), 0 2px 6px -2px rgb(21 19 15 / 0.1);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(241 239 233 / 0.06);
 
   --radius-control: 0.75rem;
   --radius-card: 1rem;
@@ -93,25 +129,31 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-rise: fade-up 300ms var(--ease-out);
   --animate-pop: pop-in 160ms var(--ease-out);
-  --animate-settle: settle 380ms var(--ease-out);
+  --animate-settle: settle 420ms var(--ease-out);
   --animate-toast: toast-in 320ms var(--ease-out);
-  --animate-bill: bill-in 520ms var(--ease-out) both;
   /* The scoring line: fast at first, then creeping toward the end until the scores land. */
   --animate-progress: progress 40s cubic-bezier(0.15, 0.55, 0.3, 1) both;
 }
 
-/* Billing type: Bricolage at its condensed width, tight but above the -0.04em floor. */
-@utility font-bill {
-  font-family: var(--font-display);
-  font-stretch: 75%;
+/* Display type: Archivo wide and heavy, tight but above the -0.04em floor. */
+@utility type-display {
+  font-family: var(--font-head);
+  font-stretch: 118%;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
-/* A pencilled-in score: outlined numeral, no fill. */
+/* Data type: dates, counts, axis labels. Tabular so columns of figures line up. */
+@utility type-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* A score not yet AI-scored: an outlined numeral, no fill. */
 @utility text-outline {
   color: transparent;
-  -webkit-text-stroke: 1.5px var(--color-muted);
+  -webkit-text-stroke: 1.5px var(--color-dim);
 }
 
 /* Collapsible line: animate between these with transition-[grid-template-rows]. */
@@ -122,41 +164,34 @@
   grid-template-rows: 1fr;
 }
 
-/* A step numeral not yet reached by the landing rail: pencilled in, billed when the line arrives. */
-@utility numeral-pencil {
-  /* Must beat the numeral's own text colour utility, which Tailwind emits later. */
-  color: transparent !important;
-  -webkit-text-stroke: 1.5px var(--color-muted);
-}
-
-/* SplitText line masks (landing-motion): billing type sits at 0.86 line-height, so give the clip
-   room for descenders without moving the line. */
+/* SplitText line masks (landing-motion): give the clip room for descenders without moving it. */
 .split-line-mask {
-  padding-block: 0.12em;
-  margin-block: -0.12em;
+  padding-block: 0.1em;
+  margin-block: -0.1em;
 }
 
 @layer base {
   html {
-    background: var(--color-paper);
-    color: var(--color-ink);
+    color-scheme: dark;
+    background: var(--color-ground);
+    color: var(--color-fg);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
-    scrollbar-color: var(--color-line) var(--color-paper);
+    scrollbar-color: var(--color-rule) var(--color-ground);
   }
   body {
-    background: var(--color-paper);
+    background: var(--color-ground);
   }
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
+    font-family: var(--font-head);
     text-wrap: balance;
   }
   ::selection {
     background: var(--color-accent);
-    color: var(--color-ink);
+    color: var(--color-ground);
   }
   input,
   textarea,
@@ -186,12 +221,18 @@
   }
 }
 
-/* A score arriving: drops in from slightly larger and blurred, then sits. */
+/* A score arriving: rolls up one step and overshoots a hair, like a destination blind. */
 @keyframes settle {
-  from {
+  0% {
     opacity: 0;
-    transform: scale(1.25);
-    filter: blur(4px);
+    transform: translateY(60%);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-6%);
+  }
+  100% {
+    transform: none;
   }
 }
 
@@ -210,20 +251,6 @@
   }
 }
 
-/* The landing bill being printed, one line after another (delay set inline). */
-@keyframes bill-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-    clip-path: inset(0 0 100% 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    clip-path: inset(0 0 0 0);
-  }
-}
-
 @keyframes progress {
   from {
     transform: scaleX(0.04);
@@ -233,14 +260,29 @@
   }
 }
 
-/* The scoring poster: type sized from the poster's own width, so it bills the same on a 320 px
-   phone and a desktop column. Acts are inline blocks so GSAP can fly them between tiers. */
+/* The now marker: a slow ring that says "live" without blinking. */
+@keyframes now-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@utility animate-now {
+  animation: now-ring 2.4s var(--ease-out) infinite;
+}
+
+/* The scoring board: type sized from its own width, so it reads the same on a 320 px phone and
+   a desktop column. Acts are inline blocks so GSAP can fly them between tiers. */
 .poster {
   container-type: inline-size;
 }
 .poster-place {
-  font-size: clamp(2rem, 11cqi, 4.5rem);
-  line-height: 0.88;
+  font-size: clamp(1.75rem, 8cqi, 3.5rem);
+  line-height: 1;
 }
 .poster-act {
   display: inline-block;
@@ -248,29 +290,27 @@
 .poster-t0,
 .poster-t1,
 .poster-t2 {
-  font-family: var(--font-display);
-  font-stretch: 75%;
+  font-family: var(--font-head);
+  font-stretch: 118%;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 .poster-t0 {
-  font-size: clamp(2.25rem, 12cqi, 5.25rem);
-  line-height: 0.88;
-}
-.poster-t1 {
-  font-size: clamp(1.5rem, 7cqi, 3.25rem);
-  line-height: 0.92;
-}
-.poster-t2 {
-  font-size: clamp(1.125rem, 4.4cqi, 2rem);
+  font-size: clamp(1.75rem, 8.5cqi, 3.75rem);
   line-height: 1;
 }
+.poster-t1 {
+  font-size: clamp(1.25rem, 5cqi, 2.5rem);
+  line-height: 1.04;
+}
+.poster-t2 {
+  font-size: clamp(1rem, 3.4cqi, 1.625rem);
+  line-height: 1.1;
+}
 .poster-t3 {
+  font-family: var(--font-mono);
   font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-muted-on-ink);
+  color: var(--color-dim);
 }
 .poster-name {
   background: linear-gradient(var(--color-accent), var(--color-accent)) 0 100% / 0% 0.08em no-repeat;
@@ -283,7 +323,7 @@
   color: var(--color-accent);
   background-size: 100% 0.08em;
 }
-/* The score stamped on a billed act when the lineup lands. */
+/* The score stamped on an act when the lineup lands. */
 .poster-stamp {
   display: inline-grid;
   place-items: center;
@@ -293,14 +333,14 @@
   padding-inline: 0.2em;
   border-radius: var(--radius-pill);
   background: var(--color-accent);
-  color: var(--color-ink);
+  color: var(--color-ground);
   font-size: 0.5em;
   line-height: 1;
   vertical-align: 0.45em;
   font-variant-numeric: tabular-nums;
 }
 
-/* Placeholder blocks: a light sweep across warm paper instead of a blink. */
+/* Placeholder blocks: a light sweep across the surface instead of a blink. */
 @keyframes shimmer {
   from {
     background-position: 150% 0;
@@ -311,41 +351,41 @@
 }
 
 @utility skeleton {
-  background: linear-gradient(100deg, transparent 30%, var(--color-card) 50%, transparent 70%)
-    var(--color-line);
+  background: linear-gradient(100deg, transparent 30%, var(--color-surface-2) 50%, transparent 70%)
+    var(--color-rule);
   background-size: 200% 100%;
-  opacity: 0.6;
+  opacity: 0.7;
   animation: shimmer 1.6s linear infinite;
 }
 
-/* A ticket on the wall: printed card stock with a stub, cut notches and a perforation. The li
-   carries the shadow as drop-shadow, so it follows the notches the mask cuts; the article
-   carries the mask. Hover lifts it a hair and zooms ~1.5%: the ticket you're about to pick up. */
+/* A ticket on the wall: a transit card with a score stub, cut notches and a perforation. The li
+   lifts on hover; the article carries the notch mask. Every ticket in a row is the same height. */
 .ticket-shell {
-  filter: drop-shadow(0 1px 1px rgb(21 19 15 / 0.07)) drop-shadow(0 8px 14px rgb(21 19 15 / 0.09));
-  transition:
-    transform 200ms var(--ease-out),
-    filter 200ms var(--ease-out);
+  transition: transform 200ms var(--ease-out);
+}
+.ticket-shell .ticket {
+  transition: background-color 200ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .ticket-shell:hover {
-    transform: translateY(-3px) scale(1.015);
-    filter: drop-shadow(0 2px 2px rgb(21 19 15 / 0.07))
-      drop-shadow(0 18px 26px rgb(21 19 15 / 0.16));
+    transform: translateY(-3px);
+  }
+  .ticket-shell:hover .ticket {
+    background-color: var(--color-surface-2);
   }
 }
 .ticket-shell:has(.ticket-open:focus-visible) {
-  transform: translateY(-3px) scale(1.015);
+  transform: translateY(-3px);
 }
 .ticket-shell:active:not(:has(button:active:not(.ticket-open))) {
-  transform: translateY(-1px) scale(1.005);
+  transform: translateY(-1px);
   transition-duration: 120ms;
 }
 .ticket {
-  --stub: 5.25rem;
+  --stub: 5.5rem;
   --notch: 0.7rem;
   position: relative;
-  background: var(--color-card);
+  background: var(--color-surface);
   border-radius: var(--radius-card);
   -webkit-mask:
     radial-gradient(circle var(--notch) at var(--stub) 0, transparent 97%, #000 100%),
@@ -356,11 +396,6 @@
     radial-gradient(circle var(--notch) at var(--stub) 100%, transparent 97%, #000 100%);
   mask-composite: intersect;
 }
-@media (min-width: 40rem) {
-  .ticket-headliner {
-    --stub: 7.75rem;
-  }
-}
 /* The perforation between stub and body: punched dots, not a dashed border. */
 .ticket::before {
   content: "";
@@ -369,7 +404,7 @@
   bottom: calc(var(--notch) + 0.5rem);
   left: calc(var(--stub) - 1.5px);
   width: 3px;
-  background: radial-gradient(circle 1.5px, var(--color-line) 98%, transparent) 0 0 / 3px 9px
+  background: radial-gradient(circle 1.5px, var(--color-rule) 98%, transparent) 0 0 / 3px 9px
     repeat-y;
   pointer-events: none;
 }
@@ -378,8 +413,9 @@
   border-start-start-radius: var(--radius-card);
   border-end-start-radius: var(--radius-card);
 }
-/* While the poster hands off, a ticket's title flies in from outside it: lift the notch mask so
-   the flight isn't clipped, and drop the hover transition so GSAP's transforms aren't smeared. */
+/* While the scoring board hands off, a ticket's title flies in from outside it: lift the notch
+   mask so the flight isn't clipped, and drop the hover transition so GSAP's transforms aren't
+   smeared. */
 .ticket-flying {
   transition: none;
 }
@@ -389,7 +425,7 @@
 }
 /* A ticket placeholder or empty state: the outline of a ticket not yet printed. */
 .ticket-outline {
-  border: 2px dashed var(--color-line);
+  border: 1.5px dashed var(--color-rule);
   border-radius: var(--radius-card);
 }
 
@@ -400,20 +436,22 @@
   max-height: none;
   padding: 0;
   border: 0;
-  background: var(--color-card);
-  color: var(--color-ink);
+  background: var(--color-surface);
+  color: var(--color-fg);
   inset: auto 0 0 0;
   width: 100%;
   height: min(88dvh, 100%);
   border-start-start-radius: var(--radius-card);
   border-start-end-radius: var(--radius-card);
-  box-shadow: 0 -12px 40px -12px rgb(21 19 15 / 0.35);
+  box-shadow:
+    0 -1px 0 rgb(241 239 233 / 0.08),
+    0 -16px 48px -12px rgb(0 0 0 / 0.8);
 }
 .details-panel[open] {
   animation: sheet-in 400ms var(--ease-drawer);
 }
 .details-panel::backdrop {
-  background: rgb(21 19 15 / 0.38);
+  background: rgb(5 6 8 / 0.66);
   animation: backdrop-in 240ms var(--ease-out);
 }
 @media (min-width: 48rem) {
@@ -424,7 +462,9 @@
     border-radius: 0;
     border-start-start-radius: var(--radius-card);
     border-end-start-radius: var(--radius-card);
-    box-shadow: -16px 0 48px -16px rgb(21 19 15 / 0.35);
+    box-shadow:
+      -1px 0 0 rgb(241 239 233 / 0.08),
+      -24px 0 64px -16px rgb(0 0 0 / 0.8);
   }
   .details-panel[open] {
     animation: drawer-in 400ms var(--ease-drawer);
@@ -446,22 +486,22 @@
   }
 }
 
-/* Cards arriving on the bill one after another. No fill after the end: a card's menus must not be
-   clipped or transformed once it has landed. */
+/* Tickets arriving on the wall one after another. No fill after the end: a ticket's menus must
+   not be clipped or transformed once it has landed. */
 .lineup-print > ol > li {
   animation: fade-up 420ms var(--ease-out) backwards;
 }
 .lineup-print > ol > li:nth-child(2) {
-  animation-delay: 70ms;
+  animation-delay: 60ms;
 }
 .lineup-print > ol > li:nth-child(3) {
-  animation-delay: 140ms;
+  animation-delay: 120ms;
 }
 .lineup-print > ol > li:nth-child(4) {
-  animation-delay: 210ms;
+  animation-delay: 180ms;
 }
 .lineup-print > ol > li:nth-child(n + 5) {
-  animation-delay: 280ms;
+  animation-delay: 240ms;
 }
 
 /* Reduced motion: keep the fades that explain a change, drop the movement. */
@@ -486,14 +526,6 @@
       opacity: 0;
     }
   }
-  @keyframes bill-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
   *,
   *::before,
   *::after {
@@ -502,6 +534,7 @@
   }
   .animate-ping,
   .animate-pulse,
+  .animate-now,
   .skeleton {
     animation: none;
   }
@@ -528,7 +561,7 @@
       opacity: 0;
     }
   }
-  /* Tickets: keep the shadow change on hover, skip the lift and zoom. */
+  /* Tickets: keep the surface change on hover, skip the lift. */
   .ticket-shell,
   .ticket-shell:hover,
   .ticket-shell:active,
@@ -540,4 +573,9 @@
   a:active {
     scale: none !important;
   }
+}
+
+/* A how-it-works station the scroll line hasn't reached yet: an empty ring (landing-motion). */
+.station-pending {
+  background-color: var(--color-ground) !important;
 }

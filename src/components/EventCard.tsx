@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
-import { formatDay, formatEventDates } from "../lib/format.ts";
-import { ACCESS_LABEL, billing, closingBadgeLabel, stubDate, typeAndPlace } from "../lib/ticket.ts";
+import { formatDay } from "../lib/format.ts";
+import { lineOf } from "../lib/lines.ts";
+import {
+  ACCESS_LABEL,
+  billing,
+  closingBadgeLabel,
+  shortDates,
+  typeAndPlace,
+} from "../lib/ticket.ts";
 import type { FeedEvent, UserEventStatus } from "../shared/api.ts";
 import {
   BookmarkIcon,
@@ -10,31 +17,34 @@ import {
   RestoreIcon,
   TrashIcon,
 } from "./icons.tsx";
+import { ScoreBars } from "./ScoreBars.tsx";
 
-/** The score as a stub numeral. Size and colour carry the billing, as on the old bill. */
+/** The score as a stub numeral: amber stub for 8+, outlined dash while the AI score is pending. */
 export function ScoreNumeral({ event, size }: { event: FeedEvent; size: "ticket" | "panel" }) {
   const bill = billing(event);
   const look =
     size === "panel"
       ? {
-          headliner: "text-bill-3xl text-accent-ink",
-          support: "text-bill-3xl text-ink",
-          pencilled: "text-bill-2xl text-outline",
+          headliner: "text-display-3xl text-accent",
+          support: "text-display-3xl text-fg",
+          pencilled: "text-display-2xl text-outline",
         }[bill]
       : {
-          headliner: "text-bill-3xl text-ink sm:text-bill-4xl",
-          support: "text-bill-2xl text-ink",
-          pencilled: "text-bill-xl text-outline",
+          headliner: "text-display-2xl text-ground",
+          support: "text-display-2xl text-fg",
+          pencilled: "text-display-xl text-outline",
         }[bill];
-  const display = bill === "pencilled" ? "—" : event.score;
+  const display = bill === "pencilled" ? "–" : event.score;
   return (
-    /* Keyed, so a new score replays the arrival animation. */
-    <span
-      key={`${event.scoreSource}-${String(display)}`}
-      className={`block animate-settle font-bill leading-numeral tabular-nums ${look}`}
-      data-testid="score"
-    >
-      {display}
+    /* Keyed, so a new score replays the arrival (it rolls up one step, like a blind). */
+    <span className="block overflow-hidden">
+      <span
+        key={`${event.scoreSource}-${String(display)}`}
+        className={`type-display block animate-settle leading-numeral tabular-nums ${look}`}
+        data-testid="score"
+      >
+        {display}
+      </span>
     </span>
   );
 }
@@ -61,11 +71,11 @@ function FooterButton({
   const on = pressed === true;
   const tone = on
     ? accent
-      ? "bg-accent text-ink hover:bg-accent/90"
-      : "bg-ink text-paper hover:bg-ink-soft"
+      ? "bg-accent text-ground hover:bg-accent/90"
+      : "bg-fg text-ground hover:bg-fg-soft"
     : danger
       ? "text-danger hover:bg-danger/10"
-      : "text-muted hover:bg-ink/5 hover:text-ink";
+      : "text-dim hover:bg-fg/8 hover:text-fg";
   return (
     <button
       type="button"
@@ -81,8 +91,8 @@ function FooterButton({
   );
 }
 
-/** One line under the reason: the deadline that matters, or how to get in. */
-function footerNote(event: FeedEvent): string | null {
+/** The deadline that matters, or how to get in. */
+function deadlineNote(event: FeedEvent): string | null {
   if (event.applyDeadline !== null) {
     return `Apply by ${formatDay(event.applyDeadline, event.timezone)}`;
   }
@@ -92,47 +102,40 @@ function footerNote(event: FeedEvent): string | null {
 
 export interface EventCardProps {
   event: FeedEvent;
-  /** Headliners get the big ticket: orange stub, bigger title, longer reason. */
-  featured?: boolean;
-  /** Grid placement on the wall's shared 6-column grid (xl), so every row shares gutters. */
-  span?: string;
   onStatus: (event: FeedEvent, status: UserEventStatus | null) => void;
   onOpen: (event: FeedEvent) => void;
 }
 
-/** An opportunity as a festival ticket: the stub holds the score, the body says why it fits. */
-export function EventCard({
-  event,
-  featured = false,
-  span = "",
-  onStatus,
-  onOpen,
-}: EventCardProps) {
+/**
+ * An opportunity as a transit ticket: the stub holds the score and its four parts, the body names
+ * the line, the title and one line on why it fits. Everything else lives in the details panel.
+ */
+export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
   const bill = billing(event);
-  const big = featured && bill === "headliner";
+  const line = lineOf(event.type);
   const closingLabel = closingBadgeLabel(event.applyDeadline, event.timezone);
   const { type, where } = typeAndPlace(event);
-  const note = footerNote(event);
-  const date = stubDate(event);
+  const deadline = deadlineNote(event);
+  const dates = shortDates(event);
   const toggle = (status: UserEventStatus) => {
     onStatus(event, event.status === status ? null : status);
   };
-  const stubTone =
-    bill === "headliner" ? "bg-accent" : bill === "support" ? "bg-paper" : "bg-paper/60";
+  const headliner = bill === "headliner";
+  const parts = event.scoreSource === "llm" ? event.scoreParts : null;
 
   return (
     <li
-      className={`ticket-shell flex min-w-0 ${span}`}
+      className="ticket-shell flex min-w-0"
       data-testid="event-card"
       data-event-id={event.id}
       data-flip-id={event.id}
     >
       <article
-        className={`ticket flex w-full ${big ? "ticket-headliner min-h-72" : "min-h-56"}`}
+        className="ticket flex min-h-56 w-full"
         aria-labelledby={`ticket-${String(event.id)}`}
       >
         <div
-          className={`ticket-stub flex shrink-0 flex-col items-center justify-between gap-3 py-5 ${stubTone}`}
+          className={`ticket-stub flex shrink-0 flex-col items-center justify-between gap-3 py-5 ${headliner ? "bg-accent" : "bg-fg/[0.035]"}`}
           data-fly-part
         >
           <div
@@ -140,70 +143,48 @@ export function EventCard({
             aria-label={
               bill === "pencilled" ? "AI score pending" : `Score ${String(event.score)} out of 10`
             }
-            className="flex flex-col items-center"
           >
             <ScoreNumeral event={event} size="ticket" />
-            {bill !== "pencilled" && (
+          </div>
+          {parts !== null && <ScoreBars parts={parts} onAccent={headliner} />}
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-2 py-4 pl-5 pr-3">
+          <div className="flex items-center justify-between gap-2" data-fly-part>
+            <p className="flex min-w-0 items-center gap-2 text-dim">
               <span
                 aria-hidden="true"
-                className={`mt-1 tabular-nums ${bill === "headliner" ? "text-ink" : "text-muted"}`}
-              >
-                of 10
+                className={`h-[3px] w-3.5 shrink-0 rounded-pill ${line.dot}`}
+              />
+              <span className="truncate">
+                <span className="font-semibold text-fg">{type}</span>
+                {where}
               </span>
-            )}
-          </div>
-          <div className="flex flex-col items-center gap-2">
+            </p>
             {event.goingCount > 0 && (
               <span
-                className={`flex items-center gap-1 font-medium ${bill === "headliner" ? "text-ink" : "text-muted"}`}
+                className="type-data flex shrink-0 items-center gap-1 text-dim"
                 title={`${String(event.goingCount)} going`}
                 data-testid="going-count"
               >
                 <PeopleIcon className="size-4" />
-                <span className="tabular-nums">{event.goingCount}</span>
+                <span>{event.goingCount}</span>
                 <span className="sr-only">going</span>
               </span>
             )}
-            {/* The stub's printed date, as on a real ticket: day over month. */}
-            {date !== null && (
-              <span
-                aria-hidden="true"
-                className={`flex flex-col items-center border-t pt-2 font-bill leading-none text-ink ${bill === "headliner" ? "border-ink/30" : "border-ink/15"}`}
-              >
-                <span className="text-bill-md tabular-nums">{date.day}</span>
-                <span className="font-sans text-base font-semibold">{date.month}</span>
-              </span>
-            )}
           </div>
-        </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2 py-5 pl-5 pr-4 sm:pl-6 sm:pr-5">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted" data-fly-part>
-            <span className="min-w-0">
-              <span className="font-semibold text-ink">{type}</span>
-              {where}
-            </span>
-          </p>
           {(event.addedByMe ||
-            closingLabel !== null ||
             (event.scoreSource === "llm" && event.scoreParts?.eligible === false)) && (
             <p className="flex flex-wrap gap-1.5" data-fly-part>
               {event.addedByMe && (
-                <span className="rounded-pill bg-ink px-2.5 font-semibold leading-7 text-paper">
+                <span className="rounded-pill bg-fg/10 px-2.5 font-semibold leading-7 text-fg">
                   Added by you
                 </span>
               )}
               {event.scoreSource === "llm" && event.scoreParts?.eligible === false && (
-                <span className="rounded-pill border border-danger/40 px-2.5 font-semibold leading-7 text-danger">
+                <span className="rounded-pill border border-danger/50 px-2.5 font-semibold leading-7 text-danger">
                   Not eligible
-                </span>
-              )}
-              {closingLabel !== null && (
-                <span
-                  data-testid="closing-soon"
-                  className="rounded-pill bg-accent-soft px-2.5 font-semibold leading-7 text-accent-ink"
-                >
-                  {closingLabel}
                 </span>
               )}
             </p>
@@ -211,7 +192,7 @@ export function EventCard({
 
           <h2
             id={`ticket-${String(event.id)}`}
-            className={`font-bill break-words ${big ? "text-bill-lg sm:text-bill-xl" : "text-bill-md"}`}
+            className="text-title font-bold leading-tight tracking-[-0.01em]"
           >
             {/* The whole ticket opens the details: this button stretches over it. */}
             <button
@@ -225,35 +206,36 @@ export function EventCard({
               {event.title}
             </button>
           </h2>
-          <p className="text-muted" data-fly-part>
-            {formatEventDates(event.startsAt, event.endsAt, event.timezone)}
-            {event.organiser !== null && <>, by {event.organiser}</>}
-          </p>
 
           <div className="flex-1" data-fly-part>
             {bill === "pencilled" ? (
-              <p className="text-muted">
-                <span className="font-semibold text-ink">AI score pending</span>, updates
-                automatically.
-              </p>
+              <p className="text-dim">AI score pending</p>
             ) : (
-              <p
-                className={`font-medium text-ink ${big ? "line-clamp-3 text-lg" : "line-clamp-2"}`}
-                data-testid="reason"
-              >
+              <p className="line-clamp-2 text-fg/75" data-testid="reason">
                 <span className="sr-only">Why it fits you: </span>
                 {event.reason}
               </p>
             )}
           </div>
 
+          {deadline !== null && (
+            <p className="type-data flex flex-wrap gap-x-2 text-dim" data-fly-part>
+              <span>{deadline}</span>
+              {closingLabel !== null && (
+                <span data-testid="closing-soon" className="text-accent-text">
+                  {closingLabel}
+                </span>
+              )}
+            </p>
+          )}
+
           <div
-            className="mt-1 flex flex-wrap items-center justify-between gap-x-2 border-t border-ink/10 pt-2"
+            className="flex items-center justify-between gap-2 border-t border-fg/8 pt-2"
             data-fly-part
           >
-            <p className="min-w-0 text-muted">{note}</p>
+            <p className="type-data min-w-0 truncate text-fg">{dates ?? "Date TBA"}</p>
             <div
-              className="-mr-2 flex shrink-0 items-center gap-0.5"
+              className="-mr-1 flex shrink-0 items-center"
               role="group"
               aria-label={`Actions for ${event.title}`}
             >
@@ -293,7 +275,6 @@ export function EventCard({
                   </FooterButton>
                   <FooterButton
                     label="Going"
-                    showLabel={big}
                     accent
                     pressed={event.status === "going"}
                     onClick={() => {
@@ -302,7 +283,6 @@ export function EventCard({
                   >
                     <GoingIcon filled={event.status === "going"} />
                   </FooterButton>
-                  <span aria-hidden="true" className="mx-1 h-5 w-px bg-ink/15" />
                   <FooterButton
                     label="Dismiss"
                     onClick={() => {
@@ -321,18 +301,18 @@ export function EventCard({
   );
 }
 
-export function EventCardSkeleton({ featured = false }: { featured?: boolean }) {
+export function EventCardSkeleton() {
   return (
     <li aria-hidden="true" className="ticket-shell flex min-w-0">
-      <div className={`ticket flex w-full ${featured ? "ticket-headliner min-h-72" : "min-h-56"}`}>
-        <div className="ticket-stub flex shrink-0 justify-center bg-paper py-5">
-          <div className="h-14 w-10 skeleton rounded-control" />
+      <div className="ticket flex min-h-56 w-full">
+        <div className="ticket-stub flex shrink-0 justify-center bg-fg/[0.035] py-5">
+          <div className="skeleton h-12 w-12 rounded-control" />
         </div>
-        <div className="flex flex-1 flex-col gap-3 py-5 pl-6 pr-5">
-          <div className="h-4 w-1/3 skeleton rounded-pill" />
-          <div className="h-7 w-4/5 skeleton rounded-control" />
-          <div className="h-4 w-1/2 skeleton rounded-pill" />
-          <div className="mt-auto h-4 w-2/3 skeleton rounded-pill" />
+        <div className="flex flex-1 flex-col gap-3 py-5 pl-5 pr-4">
+          <div className="skeleton h-4 w-1/3 rounded-pill" />
+          <div className="skeleton h-6 w-4/5 rounded-control" />
+          <div className="skeleton h-4 w-2/3 rounded-pill" />
+          <div className="skeleton mt-auto h-4 w-1/2 rounded-pill" />
         </div>
       </div>
     </li>

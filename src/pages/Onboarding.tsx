@@ -106,7 +106,7 @@ function Section({
       <legend id={id} className="contents">
         <span className="font-semibold">{title}</span>
       </legend>
-      {hint !== undefined && <p className="-mt-2 text-muted">{hint}</p>}
+      {hint !== undefined && <p className="-mt-2 text-dim">{hint}</p>}
       {children}
     </fieldset>
   );
@@ -265,10 +265,10 @@ export function Onboarding() {
   return (
     <Shell>
       <header className="flex flex-col gap-2">
-        <h1 className="font-bill text-bill-2xl sm:text-bill-3xl">
+        <h1 className="type-display text-display-2xl sm:text-display-3xl">
           {editing ? "Your profile" : "Tune your lineup"}
         </h1>
-        <p className="text-lg text-muted">
+        <p className="text-lg text-dim">
           {editing
             ? "Changes to age, city, stage, opportunity types, formats, interests, or goals re-score your feed."
             : "Tell us what you're after. Every opportunity gets scored for you, with a reason."}
@@ -279,10 +279,10 @@ export function Onboarding() {
         <div
           role="status"
           data-testid="scoring-locked-banner"
-          className="flex flex-col gap-1 rounded-control border border-ink/25 bg-card px-4 py-3"
+          className="flex flex-col gap-1 rounded-control border border-fg/25 bg-surface px-4 py-3"
         >
-          <p className="font-semibold text-ink">Daily AI re-scoring limit reached</p>
-          <p className="text-muted">
+          <p className="font-semibold text-fg">Daily AI re-scoring limit reached</p>
+          <p className="text-dim">
             Matching preferences are locked until midnight UTC. You can still update your name,
             link, Who's Going, and email digest below.
           </p>
@@ -351,14 +351,14 @@ export function Onboarding() {
             <svg
               aria-hidden="true"
               viewBox="0 0 20 20"
-              className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink"
+              className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-fg"
             >
               <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </div>
           {errors.cityId !== undefined && <ErrorText>{errors.cityId}</ErrorText>}
           {betaHome !== undefined && (
-            <p className="text-muted">
+            <p className="text-dim">
               {betaHome.countrywide === true ? "Outside Athens" : betaHome.name} is in beta: we're
               still adding local sources, so expect few nearby events for now. Online and travel
               picks aren't affected.
@@ -506,10 +506,10 @@ export function Onboarding() {
           {errors.socialUrl !== undefined && <ErrorText>{errors.socialUrl}</ErrorText>}
         </div>
 
-        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-card border border-ink/25 bg-card p-4 transition-colors duration-150 hover:border-ink">
+        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-card border border-fg/25 bg-surface p-4 transition-colors duration-150 hover:border-fg">
           <span className="flex flex-col gap-1">
             <span className="font-semibold">Show me in Who's Going</span>
-            <span className="text-muted">
+            <span className="text-dim">
               Other members see your name and link on events you mark Going. Off means you're
               neither shown nor counted.
             </span>
@@ -544,7 +544,7 @@ export function Onboarding() {
 
         {errors.form !== undefined && <ErrorText>{errors.form}</ErrorText>}
         {/* A paper band under the sticky button, so the form scrolls beneath solid ground. */}
-        <div className="sticky bottom-0 -mx-4 border-t border-ink/15 bg-paper px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6">
+        <div className="sticky bottom-0 -mx-4 border-t border-fg/15 bg-ground px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6">
           <Button type="submit" disabled={saving} className="w-full">
             {saving ? "Saving…" : editing ? "Save changes" : "Continue"}
           </Button>

@@ -7,7 +7,8 @@ import { EventDetails } from "../components/EventDetails.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
 import { PosterStage } from "../components/PosterStage.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
-import { Button, Masthead, mastLinkClass } from "../components/ui.tsx";
+import { RouteLine } from "../components/RouteLine.tsx";
+import { Button, Masthead, mastLinkClass, pageClass } from "../components/ui.tsx";
 import { api } from "../lib/api.ts";
 import { flyIntoCards, type Landing } from "../lib/poster.ts";
 import { homeById, isBetaHome } from "../shared/cities.ts";
@@ -629,25 +630,6 @@ export function AppHome() {
   const handleCardStatus = (event: FeedEvent, status: UserEventStatus | null) => {
     setStatus(event, status, { renderedIds });
   };
-  // Headliners: up to three AI-scored 8+ matches billed as wide tickets above the grid.
-  const headlinerCount = curateForYou
-    ? visibleFeatured
-        .slice(0, 3)
-        .findIndex((event) => event.scoreSource !== "llm" || event.score < 8)
-    : 0;
-  const headliners = visibleFeatured.slice(
-    0,
-    headlinerCount === -1 ? Math.min(3, visibleFeatured.length) : headlinerCount,
-  );
-  const gridEvents = visibleFeatured.slice(headliners.length);
-  // On the shared 6-column grid (xl) headliners split the row; a lone headliner takes it all.
-  const headlinerSpan =
-    headliners.length === 1
-      ? "lg:col-span-2 xl:col-span-6"
-      : headliners.length === 2
-        ? "xl:col-span-3"
-        : "xl:col-span-2";
-
   const listedEvent =
     load.state === "ready" && Number.isFinite(openId)
       ? load.events.find((event) => event.id === openId)
@@ -742,7 +724,7 @@ export function AppHome() {
           onBlur={() => {
             setToastPaused(false);
           }}
-          className="pointer-events-auto flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control bg-ink py-2 pl-4 pr-2 text-paper shadow-toast"
+          className="pointer-events-auto flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control border border-fg/10 bg-surface-2 py-2 pl-4 pr-2 text-fg shadow-toast"
         >
           <span className="min-w-0 truncate py-2">{toast.message}</span>
           {toast.action !== undefined && (
@@ -753,7 +735,7 @@ export function AppHome() {
                 setToast(null);
                 setToastPaused(false);
               }}
-              className="min-h-10 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-ink-soft"
+              className="min-h-10 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-fg/8"
             >
               {toast.action.label}
             </button>
@@ -765,7 +747,7 @@ export function AppHome() {
 
   return (
     <div className="min-h-dvh">
-      <Masthead to="/app" wide>
+      <Masthead to="/app">
         <InstallApp className={mastLinkClass} />
         <Link to="/sources" className={mastLinkClass}>
           Sources
@@ -773,27 +755,23 @@ export function AppHome() {
         <Link to="/onboarding" className={mastLinkClass}>
           Profile
         </Link>
-        <button
-          type="button"
-          onClick={() => void auth.signOut()}
-          className={`${mastLinkClass} text-muted-on-ink hover:text-paper`}
-        >
+        <button type="button" onClick={() => void auth.signOut()} className={mastLinkClass}>
           Sign out
         </button>
       </Masthead>
 
-      <main className="mx-auto w-full max-w-7xl px-4 pb-28 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-5 pb-6 pt-6 sm:pt-10 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
-          <div className="flex min-w-0 flex-col gap-1.5">
+      <main className={`${pageClass} pb-28`}>
+        <div className="flex flex-col gap-6 pb-8 pt-8 sm:pt-12 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+          <div className="flex min-w-0 flex-col gap-3">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-bill text-bill-xl outline-none sm:text-bill-2xl"
+              className="type-display text-display-2xl outline-none sm:text-display-3xl"
             >
               Your lineup
             </h1>
             <p
-              className="flex min-h-6 items-center gap-2 text-muted"
+              className="flex min-h-6 items-center gap-2 text-dim"
               role="status"
               aria-live="polite"
             >
@@ -806,30 +784,43 @@ export function AppHome() {
               {statusLine}
             </p>
             {overnightNote !== null && (
-              <p className="text-muted" data-testid="overnight-note">
+              <p className="text-dim" data-testid="overnight-note">
                 {overnightNote}
               </p>
             )}
             {betaHome !== undefined && (
-              <p className="text-muted">
+              <p className="text-dim">
                 {betaHome.countrywide === true ? "Outside Athens" : betaHome.name} is in beta: few
                 local sources yet, so nearby events are thin.
               </p>
             )}
           </div>
-          <div className="w-full lg:w-md lg:shrink-0">
+          <div className="w-full lg:w-[28rem] lg:shrink-0">
             <AddByLink onAdded={addedByLink} />
           </div>
         </div>
 
+        {/* The route is what's ahead of you: never the dismissed pile. */}
+        {load.state === "ready" &&
+          !posterShown &&
+          query.view !== "dismissed" &&
+          shown.length > 0 && (
+            <div className="border-t border-rule pb-6 pt-8">
+              <RouteLine events={shown} onOpen={openDetails} />
+            </div>
+          )}
+
         {/* The filter bar stays put while the wall scrolls under it. */}
-        <div className="z-20 -mx-4 sm:sticky sm:top-0 border-b border-ink/10 bg-paper px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-          <FeedFilters
-            query={query}
-            onChange={changeQuery}
-            {...(enabledFormats === undefined ? {} : { enabledFormats })}
-            {...(enabledTypes === undefined ? {} : { enabledTypes })}
-          />
+        {/* The backdrop bleeds to the page edge for the sticky bar; its rules keep to the grid. */}
+        <div className="z-20 -mx-4 bg-ground/92 px-4 backdrop-blur-md sm:sticky sm:top-0 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+          <div className="border-y border-rule py-3">
+            <FeedFilters
+              query={query}
+              onChange={changeQuery}
+              {...(enabledFormats === undefined ? {} : { enabledFormats })}
+              {...(enabledTypes === undefined ? {} : { enabledTypes })}
+            />
+          </div>
         </div>
 
         <section aria-label="Lineup" className="pt-6 sm:pt-8">
@@ -837,11 +828,11 @@ export function AppHome() {
             <div
               role="status"
               data-testid="scoring-banner"
-              className="mb-6 flex flex-col items-start gap-2 rounded-control border border-ink/25 bg-card px-4 py-3"
+              className="mb-6 flex flex-col items-start gap-2 rounded-control border border-fg/25 bg-surface px-4 py-3"
             >
               <div className="flex flex-col gap-1">
-                <p className="font-semibold text-ink">{scoringBanner.title}</p>
-                <p className="text-muted">{scoringBanner.body}</p>
+                <p className="font-semibold text-fg">{scoringBanner.title}</p>
+                <p className="text-dim">{scoringBanner.body}</p>
               </div>
               {scoringBanner.canRetry && (
                 <Button variant="ghost" onClick={retry}>
@@ -855,8 +846,8 @@ export function AppHome() {
             query.view === "dismissed" &&
             shown.length > 0 &&
             !hasRefinements(query) && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-ink/20 bg-card px-4 py-3">
-                <p className="text-muted">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-fg/20 bg-surface px-4 py-3">
+                <p className="text-dim">
                   Dismissed events stay out of your lineup. Restore one, or remove them permanently.
                 </p>
                 {activeUi.confirmClear ? (
@@ -874,7 +865,7 @@ export function AppHome() {
                       type="button"
                       disabled={clearing}
                       onClick={() => void clearAllDismissed()}
-                      className="inline-flex min-h-11 items-center justify-center rounded-control bg-danger px-4 font-semibold text-paper transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center justify-center rounded-control bg-danger px-4 font-semibold text-ground transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
                     >
                       {clearing ? "Removing…" : `Remove all ${String(shown.length)}`}
                     </button>
@@ -893,7 +884,7 @@ export function AppHome() {
             )}
 
           {onlyLowerAvailable && !posterShown && (
-            <p className="mb-4 rounded-control border border-ink/20 bg-card px-4 py-3 text-muted">
+            <p className="mb-4 rounded-control border border-fg/20 bg-surface px-4 py-3 text-dim">
               No 6+ matches right now — showing the {String(lowerScored.length)} closest below 6.
             </p>
           )}
@@ -932,8 +923,8 @@ export function AppHome() {
               className="ticket-outline flex max-w-2xl flex-col items-start gap-4 px-6 py-8 sm:px-8"
             >
               <div className="flex flex-col gap-1">
-                <h2 className="font-bill text-bill-md">Couldn't load your lineup</h2>
-                <p className="text-muted">Check your connection, then try again.</p>
+                <h2 className="type-display text-display-md">Couldn't load your lineup</h2>
+                <p className="text-dim">Check your connection, then try again.</p>
               </div>
               <Button variant="ghost" onClick={retry}>
                 Try again
@@ -946,8 +937,8 @@ export function AppHome() {
               {hasRefinements(query) ? (
                 <>
                   <div className="flex flex-col gap-1">
-                    <h2 className="font-bill text-bill-md">Nothing matches these filters</h2>
-                    <p className="text-muted">Try fewer filters, or clear them all.</p>
+                    <h2 className="type-display text-display-md">Nothing matches these filters</h2>
+                    <p className="text-dim">Try fewer filters, or clear them all.</p>
                   </div>
                   <Button
                     variant="ghost"
@@ -967,8 +958,8 @@ export function AppHome() {
               ) : (
                 <>
                   <div className="flex flex-col gap-1">
-                    <h2 className="font-bill text-bill-md">{EMPTY_COPY[query.view].title}</h2>
-                    <p className="text-muted">{EMPTY_COPY[query.view].body}</p>
+                    <h2 className="type-display text-display-md">{EMPTY_COPY[query.view].title}</h2>
+                    <p className="text-dim">{EMPTY_COPY[query.view].body}</p>
                   </div>
                   {query.view === "all" ? (
                     <Link
@@ -998,47 +989,22 @@ export function AppHome() {
                 ref={listRef}
                 className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-5 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
               >
-                {headliners.length > 0 && (
-                  <ol
-                    className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-6"
-                    aria-label="Headliners, your best matches"
-                    aria-busy={load.refreshing}
-                  >
-                    {headliners.map((event) => (
-                      <EventCard
-                        key={event.id}
-                        event={event}
-                        featured
-                        span={headlinerSpan}
-                        onStatus={handleCardStatus}
-                        onOpen={openDetails}
-                      />
-                    ))}
-                  </ol>
-                )}
-                {gridEvents.length > 0 && (
-                  <ol
-                    className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-6"
-                    aria-label={
-                      query.view === "all"
-                        ? headliners.length > 0
-                          ? "More events, best match first"
-                          : "Events, best match first"
-                        : `${viewLabel} events`
-                    }
-                    aria-busy={load.refreshing}
-                  >
-                    {gridEvents.map((event) => (
-                      <EventCard
-                        key={event.id}
-                        event={event}
-                        span="xl:col-span-2"
-                        onStatus={handleCardStatus}
-                        onOpen={openDetails}
-                      />
-                    ))}
-                  </ol>
-                )}
+                <ol
+                  className="grid grid-cols-1 gap-5 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-3"
+                  aria-label={
+                    query.view === "all" ? "Events, best match first" : `${viewLabel} events`
+                  }
+                  aria-busy={load.refreshing}
+                >
+                  {visibleFeatured.map((event) => (
+                    <EventCard
+                      key={event.id}
+                      event={event}
+                      onStatus={handleCardStatus}
+                      onOpen={openDetails}
+                    />
+                  ))}
+                </ol>
               </div>
 
               {remainingFeatured > 0 && (
@@ -1057,7 +1023,7 @@ export function AppHome() {
 
               {curateForYou && !onlyLowerAvailable && lowerScored.length > 0 && (
                 <div
-                  className="mt-10 flex flex-col gap-2 border-t border-ink/15 pt-8"
+                  className="mt-10 flex flex-col gap-2 border-t border-fg/15 pt-8"
                   data-testid="lower-scored-section"
                 >
                   <button
@@ -1066,7 +1032,7 @@ export function AppHome() {
                     onClick={() => {
                       updateUi({ showLower: !activeUi.showLower });
                     }}
-                    className="inline-flex min-h-11 items-center gap-2 self-start rounded-control border border-ink/25 bg-card px-4 font-semibold text-ink transition-[border-color,scale] duration-150 ease-out hover:border-ink active:scale-97"
+                    className="inline-flex min-h-11 items-center gap-2 self-start rounded-control border border-fg/25 bg-surface px-4 font-semibold text-fg transition-[border-color,scale] duration-150 ease-out hover:border-fg active:scale-97"
                   >
                     <span>
                       {activeUi.showLower
@@ -1076,21 +1042,20 @@ export function AppHome() {
                     <ChevronIcon open={activeUi.showLower} />
                   </button>
                   {!activeUi.showLower && (
-                    <p className="text-muted">
+                    <p className="text-dim">
                       Tucked away so your lineup stays focused on events worth your time.
                     </p>
                   )}
                   {activeUi.showLower && (
                     <>
                       <ol
-                        className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-6"
+                        className="mt-4 grid grid-cols-1 gap-5 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-3"
                         aria-label="Lower-scored events"
                       >
                         {visibleLower.map((event) => (
                           <EventCard
                             key={event.id}
                             event={event}
-                            span="xl:col-span-2"
                             onStatus={handleCardStatus}
                             onOpen={openDetails}
                           />

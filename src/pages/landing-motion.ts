@@ -48,7 +48,7 @@ function maskedLines(target: Element, context: gsap.Context) {
 
 /**
  * The landing's motion, scoped to `scope`. Elements opt in with data attributes:
- * hero-title / hero-rise / hero-bill for the entrance, section-title and reveal-item (with a
+ * hero-title / hero-rise / hero-route for the entrance, section-title and reveal-item (with a
  * data-rule and data-reveal-body inside) for scroll reveals, rail / rail-fill / step-num for the
  * scroll-drawn steps rail. Reduced motion leaves everything in its final state.
  */
@@ -74,7 +74,8 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
           0,
         );
         hero.from(all(root, "[data-hero-rise]"), { ...RISE, stagger: 0.08 }, 0.35);
-        hero.from(all(root, "[data-hero-bill]"), { ...RISE, y: 28, duration: 0.9 }, 0.5);
+        // The route stays visible from the first frame (it animates its own stations); it only settles up.
+        hero.from(all(root, "[data-hero-route]"), { y: 28, duration: 0.9, ease: "power3.out" }, 0.3);
         hero.call(onBillReady, [], 0.8);
 
         // Section titles rise out of their mask when they scroll in. Work started later joins
@@ -94,7 +95,9 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
         // Each item rules its line first, then its text rises under it.
         const items = all<HTMLElement>(root, "[data-reveal-item]");
         for (const item of items) {
-          gsap.set(all(item, "[data-rule]"), { scaleX: 0 });
+          // Not every item draws a rule (the how-it-works stations don't).
+          const rules = all(item, "[data-rule]");
+          if (rules.length > 0) gsap.set(rules, { scaleX: 0 });
           gsap.set(all(item, "[data-reveal-body]"), { y: RISE.y, opacity: 0 });
         }
         ScrollTrigger.batch(items, {
@@ -104,14 +107,15 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
             context.add(() => {
               batch.forEach((item, index) => {
                 const tl = gsap.timeline({ delay: index * 0.1 });
-                tl.to(all(item, "[data-rule]"), { ...RULE, scaleX: 1 });
+                const rules = all(item, "[data-rule]");
+                if (rules.length > 0) tl.to(rules, { ...RULE, scaleX: 1 });
                 tl.to(all(item, "[data-reveal-body]"), { ...RISE, y: 0, opacity: 1 }, 0.15);
               });
             });
           },
         });
 
-        // The bill grows after it scores (and on every re-pick), pushing everything below down:
+        // The route re-sorts after it scores (and on every re-pick), pushing everything below down:
         // re-measure trigger positions when the page height changes.
         let lastHeight = root.offsetHeight;
         let pending = 0;
@@ -125,13 +129,15 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
         });
         heightWatch.observe(root);
 
-        // Steps rail: the orange line follows the scroll down, and each pencilled-in numeral is
-        // billed (filled) as the line reaches it. Both only go forward: scrolling back up keeps
-        // the line drawn and the numerals orange.
+        // Steps rail: the amber line follows the scroll (down on phones, across from lg), and each
+        // station fills as the line reaches it. Both only go forward: scrolling back up keeps the
+        // line drawn and the stations filled.
         const rail = root.querySelector("[data-rail]");
         const fill = root.querySelector("[data-rail-fill]");
         if (rail !== null && fill !== null) {
-          gsap.set(fill, { scaleY: 0 });
+          const across = window.matchMedia("(min-width: 48rem)").matches;
+          const axis = across ? "scaleX" : "scaleY";
+          gsap.set(fill, { [axis]: 0 });
           let reached = 0;
           ScrollTrigger.create({
             trigger: rail,
@@ -143,7 +149,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
               // Join the context so a revert (unmount, reduced motion turned on) kills it.
               context.add(() => {
                 gsap.to(fill, {
-                  scaleY: reached,
+                  [axis]: reached,
                   duration: 0.6,
                   ease: "power3.out",
                   overwrite: true,
@@ -152,13 +158,13 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
             },
           });
           for (const numeral of all(root, "[data-step-num]")) {
-            numeral.classList.add("numeral-pencil");
+            numeral.classList.add("station-pending");
             ScrollTrigger.create({
               trigger: numeral,
               start: "center 65%",
               once: true,
               onEnter: () => {
-                numeral.classList.remove("numeral-pencil");
+                numeral.classList.remove("station-pending");
               },
             });
           }
@@ -167,7 +173,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>, onBillRea
           heightWatch.disconnect();
           window.clearTimeout(pending);
           for (const numeral of all(root, "[data-step-num]")) {
-            numeral.classList.remove("numeral-pencil");
+            numeral.classList.remove("station-pending");
           }
         };
       });

@@ -1,44 +1,63 @@
 import { useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
+import { EventCard } from "../components/EventCard.tsx";
 import { InstallApp } from "../components/InstallApp.tsx";
-import { LandingBill } from "../components/LandingBill.tsx";
-import { buttonBase, Wordmark } from "../components/ui.tsx";
+import { LandingRoute } from "../components/LandingRoute.tsx";
+import { accentLook, buttonBase, ghostLook, pageClass, Wordmark } from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
+import type { FeedEvent } from "../shared/api.ts";
 import { useLandingMotion } from "./landing-motion.ts";
 
 const STEPS = [
-  {
-    title: "Tell us what you're after",
-    body: "Your city, how you'll go, a few interests and one goal. Thirty seconds.",
-  },
-  {
-    title: "We scout every morning",
-    body: "Curated sources are read once for everyone. Dates, deadlines and prizes come with evidence from the page.",
-  },
-  {
-    title: "Everything gets a score",
-    body: "Your best matches are scored 0 to 10 with one line on why they fit, and sit at the top of your lineup.",
-  },
+  { title: "Tell us what you're after", body: "City, interests and one goal. Thirty seconds." },
+  { title: "We scout every morning", body: "Read once for everyone, facts checked on the page." },
+  { title: "You get a score", body: "0 to 10 for you, with the reason why." },
 ];
 
-const EXTRAS = [
-  {
-    title: "Nothing guessed",
-    body: "If a fact couldn't be checked on the event page, the card says so.",
-  },
-  {
-    title: "Add anything by link",
-    body: "Paste a page you found yourself. It's read, scored and added in seconds.",
-  },
-  {
-    title: "See who's going",
-    body: "Opt in, and signed-in members see your name and link on what you're going to. Off by default.",
-  },
-  {
-    title: "Your 8+ matches by email",
-    body: "A daily or weekly digest of what is worth your time. Or none at all.",
-  },
+const CALLOUTS = [
+  { title: "Score out of 10", body: "Four bars: topic, payoff, hands-on, getting there." },
+  { title: "Why it fits you", body: "One line, written for your profile." },
+  { title: "Deadlines up front", body: "Checked on the event page, never guessed." },
+  { title: "Who's going", body: "Opt in, and see who else is going." },
 ];
+
+// Synthetic: the sample ticket on the landing, marked "Sample" beside it.
+const SAMPLE_TICKET: FeedEvent = {
+  id: -1,
+  title: "Autonomous robotics cup",
+  type: "competition",
+  organiser: null,
+  url: "https://example.com",
+  registerUrl: null,
+  startsAt: "2027-02-20T08:00:00Z",
+  endsAt: "2027-02-21T16:00:00Z",
+  timezone: "Europe/Athens",
+  locationText: "Athens",
+  city: "Athens",
+  country: "Greece",
+  isOnline: false,
+  accessType: "application",
+  applyDeadline: "2027-01-31T21:59:00Z",
+  resultsDate: null,
+  cost: null,
+  travelSupport: null,
+  prizes: null,
+  eligibility: null,
+  selectivity: null,
+  summary: null,
+  tags: [],
+  unverifiedFields: [],
+  tier: "local",
+  score: 9,
+  reason: "Your goal is to win a robotics competition this year, and it's in Athens.",
+  scoreParts: { fit: 3, payoff: 3, handsOn: 2, logistics: 1, eligible: true },
+  scoreSource: "llm",
+  status: null,
+  addedByMe: false,
+  goingCount: 4,
+};
+
+const noop = () => undefined;
 
 export function Landing() {
   const session = useSession();
@@ -47,137 +66,150 @@ export function Landing() {
     ? { to: "/app", label: "Open your lineup" }
     : { to: "/signup", label: "Get started" };
   const page = useRef<HTMLDivElement>(null);
-  // The bill starts scoring once the hero entrance hands over to it.
-  const [billReady, setBillReady] = useState(false);
-  const onBillReady = useCallback(() => {
-    setBillReady(true);
+  // The diagram starts scoring once the hero entrance hands over to it.
+  const [routeReady, setRouteReady] = useState(false);
+  const onRouteReady = useCallback(() => {
+    setRouteReady(true);
   }, []);
-  useLandingMotion(page, onBillReady);
+  useLandingMotion(page, onRouteReady);
 
   return (
-    <div ref={page} className="min-h-dvh">
+    <div ref={page} className="min-h-dvh overflow-x-clip">
       <main>
-        <section className="bg-accent text-ink">
-          <div className="mx-auto flex w-full max-w-6xl flex-col px-4 pb-12 pt-[env(safe-area-inset-top)] sm:px-6 lg:pb-20">
+        <section className="pt-[env(safe-area-inset-top)]">
+          <div className={pageClass}>
             <header data-hero-chrome className="flex min-h-16 items-center justify-between gap-4">
-              <Wordmark onAccent />
+              <Wordmark />
               {!signedIn && (
                 <Link
                   to="/signin"
-                  className="inline-flex min-h-11 items-center rounded-control px-3 font-semibold transition-colors duration-150 hover:bg-ink/10"
+                  className="-mr-3 inline-flex min-h-11 items-center rounded-control px-3 font-semibold text-dim transition-colors duration-150 hover:bg-surface hover:text-fg"
                 >
                   Sign in
                 </Link>
               )}
             </header>
 
-            <div className="grid gap-10 pt-4 sm:pt-8 lg:grid-cols-[1fr_minmax(0,34rem)] lg:items-start lg:gap-16 lg:pt-10">
-              <div className="flex flex-col items-start gap-5 sm:gap-7 lg:pt-4">
-                <h1 data-hero-title className="font-bill text-bill-2xl sm:text-bill-4xl">
+            <div className="grid grid-cols-1 gap-12 pb-16 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-center lg:gap-8 lg:pb-20 lg:pt-12">
+              <div className="flex flex-col items-start gap-6 lg:col-span-5 lg:pr-6">
+                <h1 data-hero-title className="type-display text-display-2xl lg:text-display-3xl">
                   Never miss the tech opportunities that matter.
                 </h1>
-                <p data-hero-rise className="max-w-md text-lg sm:text-xl">
-                  Hackathons, fellowships, conferences and meetups in tech, scouted every morning
-                  and scored 0 to 10 for you, with the reason why.
+                <p data-hero-rise className="max-w-md text-lg text-dim sm:text-xl">
+                  Scouted every morning. Scored 0 to 10 for you, with the reason why.
                 </p>
-                <div data-hero-rise className="flex flex-wrap items-center gap-3">
-                  <Link
-                    to={primary.to}
-                    className={`${buttonBase} bg-ink px-8 text-paper hover:bg-ink-soft`}
-                  >
+                <div data-hero-rise className="flex flex-wrap items-center gap-3 pt-2">
+                  <Link to={primary.to} className={`${buttonBase} ${accentLook} px-8`}>
                     {primary.label}
                   </Link>
-                  <InstallApp
-                    className={`${buttonBase} border-2 border-ink text-ink hover:bg-ink/10`}
-                  />
+                  <InstallApp className={`${buttonBase} ${ghostLook}`} />
                 </div>
               </div>
-              <div data-hero-bill>
-                <LandingBill canStart={billReady} />
+              <div data-hero-route className="lg:col-span-7 lg:pl-8">
+                <LandingRoute canStart={routeReady} />
               </div>
             </div>
           </div>
         </section>
 
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-20 px-4 py-20 sm:px-6 lg:gap-28 lg:py-28">
-          <section aria-labelledby="how" className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16">
-            <h2 id="how" data-section-title className="font-bill text-bill-2xl sm:text-bill-3xl">
+        <section aria-labelledby="how" className="bg-surface">
+          <div className={`${pageClass} flex flex-col gap-10 py-16 md:gap-14 lg:py-20`}>
+            <h2
+              id="how"
+              data-section-title
+              className="type-display text-display-xl lg:text-display-2xl"
+            >
               How it works
             </h2>
-            <ol data-rail className="relative flex flex-col">
-              {/* The rail runs behind the numerals; the fill is drawn by scroll (landing-motion). */}
+            {/* Three stations on one line; the line draws as you scroll (landing-motion). */}
+            <ol data-rail className="relative grid gap-10 md:grid-cols-3 md:gap-8">
               <span
                 aria-hidden
-                className="absolute inset-y-0 left-5 w-0.5 -translate-x-1/2 bg-line sm:left-7"
+                className="absolute bottom-0 left-[13px] top-0 w-1 bg-rule md:bottom-auto md:left-0 md:right-0 md:top-[13px] md:h-1 md:w-auto"
               >
-                <span data-rail-fill className="absolute inset-0 origin-top bg-accent" />
+                <span
+                  data-rail-fill
+                  className="absolute inset-0 origin-top bg-accent md:origin-left"
+                />
               </span>
-              {STEPS.map((step, index) => (
-                <li key={step.title} data-reveal-item className="flex gap-5 sm:gap-8">
-                  <span className="relative w-10 shrink-0 pt-6 text-center sm:w-14">
-                    <span
-                      data-step-num
-                      className="inline-block bg-paper py-2 font-bill text-bill-2xl leading-numeral text-accent-ink transition-colors duration-300 sm:text-bill-3xl"
-                    >
-                      {index + 1}
-                    </span>
-                  </span>
-                  <span className="relative flex flex-1 flex-col gap-2 pt-6 pb-8">
-                    <span
-                      data-rule
-                      aria-hidden
-                      className="absolute inset-x-0 top-0 h-0.5 origin-left bg-ink"
-                    />
-                    <span data-reveal-body className="font-bill text-bill-md sm:text-bill-lg">
+              {STEPS.map((step) => (
+                <li key={step.title} data-reveal-item className="relative flex gap-5 md:flex-col">
+                  <span
+                    data-step-num
+                    aria-hidden="true"
+                    className="relative size-[30px] shrink-0 rounded-pill border-4 border-fg bg-accent transition-colors duration-300"
+                  />
+                  <span className="flex flex-col gap-1.5">
+                    <span data-reveal-body className="type-display text-display-md">
                       {step.title}
                     </span>
-                    <span data-reveal-body className="max-w-xl text-muted">
+                    <span data-reveal-body className="text-dim">
                       {step.body}
                     </span>
                   </span>
                 </li>
               ))}
             </ol>
-          </section>
+          </div>
+        </section>
 
-          <section aria-labelledby="extras" className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16">
-            <h2 id="extras" data-section-title className="font-bill text-bill-2xl sm:text-bill-3xl">
-              Also on the bill
-            </h2>
-            <dl className="grid gap-x-10 sm:grid-cols-2">
-              {EXTRAS.map((extra) => (
-                <div
-                  key={extra.title}
-                  data-reveal-item
-                  className="relative flex flex-col gap-1.5 py-5"
-                >
-                  <span
-                    data-rule
-                    aria-hidden
-                    className="absolute inset-x-0 top-0 h-px origin-left bg-ink"
-                  />
-                  <dt data-reveal-body className="font-bill text-bill-md">
-                    {extra.title}
-                  </dt>
-                  <dd data-reveal-body className="text-muted">
-                    {extra.body}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        </div>
+        <section aria-labelledby="ticket">
+          <div
+            className={`${pageClass} grid grid-cols-1 gap-12 py-16 lg:grid-cols-12 lg:items-center lg:gap-8 lg:py-20`}
+          >
+            <div className="flex flex-col gap-8 lg:col-span-5">
+              <h2
+                id="ticket"
+                data-section-title
+                className="type-display text-display-xl lg:text-display-2xl"
+              >
+                Every ticket, at a glance
+              </h2>
+              <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+                {CALLOUTS.map((callout) => (
+                  <div key={callout.title} data-reveal-item className="flex flex-col gap-1">
+                    <dt data-reveal-body className="flex items-center gap-2.5 font-bold">
+                      <span
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 rounded-pill border-[3px] border-fg"
+                      />
+                      {callout.title}
+                    </dt>
+                    <dd data-reveal-body className="pl-6 text-dim">
+                      {callout.body}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <figure className="flex min-w-0 flex-col gap-3 lg:col-span-7 lg:pl-8">
+              <div inert className="w-full max-w-lg lg:ml-auto">
+                <ul>
+                  <EventCard event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
+                </ul>
+              </div>
+              <figcaption className="type-data w-full max-w-lg text-right text-dim lg:ml-auto">
+                Sample
+              </figcaption>
+            </figure>
+          </div>
+        </section>
 
-        <section className="bg-ink text-paper">
-          <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-7 px-4 py-16 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:py-20">
-            <h2 data-section-title className="max-w-2xl font-bill text-bill-2xl sm:text-bill-3xl">
+        <section className="bg-surface">
+          <div
+            className={`${pageClass} flex flex-col items-center gap-8 py-16 text-center lg:py-24`}
+          >
+            <h2
+              data-section-title
+              className="type-display max-w-3xl text-display-xl lg:text-display-3xl"
+            >
               Your lineup is ready in thirty seconds.
             </h2>
-            <div data-reveal-item className="shrink-0">
+            <div data-reveal-item>
               <div data-reveal-body>
                 <Link
                   to={signedIn ? "/app" : "/signup"}
-                  className={`${buttonBase} shrink-0 bg-accent px-8 text-ink hover:bg-accent/90`}
+                  className={`${buttonBase} ${accentLook} px-8`}
                 >
                   {signedIn ? "Go to your lineup" : "Create your lineup"}
                 </Link>
@@ -186,10 +218,12 @@ export function Landing() {
           </div>
         </section>
       </main>
-      <footer className="bg-ink">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 border-t border-paper/20 px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-muted-on-ink sm:px-6">
-          <Wordmark onInk />
-          <Link to="/privacy" className="underline hover:text-paper">
+      <footer>
+        <div
+          className={`${pageClass} flex items-center justify-between gap-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-dim`}
+        >
+          <Wordmark />
+          <Link to="/privacy" className="inline-flex min-h-11 items-center underline hover:text-fg">
             Privacy
           </Link>
         </div>

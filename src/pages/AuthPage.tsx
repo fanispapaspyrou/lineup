@@ -1,12 +1,6 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import {
-  Button,
-  ErrorText,
-  FieldLabel,
-  inputClass,
-  Masthead,
-} from "../components/ui.tsx";
+import { Button, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
 import { useSession } from "../lib/session-context.ts";
@@ -33,7 +27,7 @@ const COPY = {
   },
 } as const;
 
-export const textLinkClass = "font-semibold text-ink underline decoration-accent decoration-2";
+export const textLinkClass = "font-semibold text-fg underline decoration-accent decoration-2";
 
 /** The frame every auth screen shares: masthead, a narrow centred column, title and lede. */
 export function AuthShell({
@@ -53,8 +47,8 @@ export function AuthShell({
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10 sm:px-6">
         <div className="flex flex-1 flex-col justify-center gap-8 py-10">
           <header className="flex flex-col gap-2">
-            <h1 className="font-bill text-bill-2xl">{title}</h1>
-            <p className="text-lg text-muted">{lede}</p>
+            <h1 className="type-display text-display-2xl">{title}</h1>
+            <p className="text-lg text-dim">{lede}</p>
           </header>
           {children}
         </div>
@@ -91,7 +85,7 @@ function CheckInbox({ email, onBack }: { email: string; onBack: () => void }) {
       title="Check your inbox"
       lede={
         <>
-          We sent a link to <strong className="font-semibold text-ink">{email}</strong>. Open it on
+          We sent a link to <strong className="font-semibold text-fg">{email}</strong>. Open it on
           any device to finish creating your account.
         </>
       }
@@ -109,12 +103,12 @@ function CheckInbox({ email, onBack }: { email: string; onBack: () => void }) {
               ? `Resend email in ${String(remaining)}s`
               : "Resend email"}
         </Button>
-        <p role="status" className="min-h-6 text-muted">
+        <p role="status" className="min-h-6 text-dim">
           {note}
         </p>
         {error !== null && <ErrorText>{error}</ErrorText>}
       </div>
-      <p className="text-muted">
+      <p className="text-dim">
         Nothing arrived? Check spam. Already have an account?{" "}
         <Link to="/signin" className={textLinkClass}>
           Sign in
@@ -227,9 +221,9 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
       title={copy.title}
       lede={copy.lede}
       footer={
-        <p className="text-muted">
+        <p className="text-dim">
           By continuing you agree to our{" "}
-          <Link to="/privacy" className="underline hover:text-ink">
+          <Link to="/privacy" className="underline hover:text-fg">
             privacy policy
           </Link>
           .
@@ -244,10 +238,10 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
         onCredential={(token, nonce) => void googleToken(token, nonce)}
       />
 
-      <div className="flex items-center gap-4 text-muted" aria-hidden="true">
-        <span className="h-px flex-1 bg-ink/20" />
+      <div className="flex items-center gap-4 text-dim" aria-hidden="true">
+        <span className="h-px flex-1 bg-fg/20" />
         or with email
-        <span className="h-px flex-1 bg-ink/20" />
+        <span className="h-px flex-1 bg-fg/20" />
       </div>
 
       <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)} noValidate>
@@ -276,7 +270,7 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
                 <Link
                   to="/forgot-password"
                   state={{ email: email.trim() }}
-                  className="underline hover:text-ink"
+                  className="underline hover:text-fg"
                 >
                   Forgot password?
                 </Link>
@@ -314,7 +308,7 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
         </Button>
       </form>
 
-      <p className="text-muted">
+      <p className="text-dim">
         {copy.switchText}{" "}
         <Link to={copy.switchTo} className={textLinkClass}>
           {copy.switchLink}
