@@ -23,3 +23,23 @@ const qualityRows = await store.scoreQualitySince(qualitySince);
 console.log(
   formatStats(activeUserStats(rows, now, weeks), scoreQualityStats(qualityRows, now, weeks)),
 );
+
+const { seen, opened, saved, going } = await store.recommendationStats(qualitySince);
+const rate = (n: number) => (seen ? ((100 * n) / seen).toFixed(1) + "%" : "—");
+console.log("\nFirst viewed recommendations in this window (unique user/event pairs)");
+console.log(
+  String(seen) +
+    " seen, " +
+    String(opened) +
+    " details opened (" +
+    rate(opened) +
+    "), " +
+    String(saved) +
+    " currently saved (" +
+    rate(saved) +
+    "), " +
+    String(going) +
+    " going (" +
+    rate(going) +
+    ")",
+);

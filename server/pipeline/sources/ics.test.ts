@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { icsSchedule, icsDates, icsDurationMs, icsText, IcsSource, parseIcs } from "./ics.js";
+import {
+  calendarRegistrations,
+  icsSchedule,
+  icsDates,
+  icsDurationMs,
+  icsText,
+  IcsSource,
+  parseIcs,
+} from "./ics.js";
 import { PageHttp } from "./page-http.js";
 
 const FEED = "https://calendar.example.org/events.ics";
@@ -57,6 +65,23 @@ describe("parseIcs", () => {
     expect(icsText(second, "DESCRIPTION")).toBe(
       "Details and tickets: https://ai-night.example.org/tickets. More text.",
     );
+  });
+
+  it("tracks whole-event cancellations, never treating one cancelled occurrence as the series", () => {
+    expect(calendarRegistrations(parseIcs(ICS), "ics")).toEqual([
+      {
+        source: "ics",
+        sourceId: "gone",
+        canonicalUrl: "https://example.org/gone",
+        registration: "cancelled",
+      },
+    ]);
+    expect(
+      calendarRegistrations(
+        parseIcs(ICS.replace("UID:gone", "UID:gone\nRECURRENCE-ID:20261210T180000Z")),
+        "ics",
+      ),
+    ).toEqual([]);
   });
 
   it("turns all-day, zoned and UTC times into local dates", () => {

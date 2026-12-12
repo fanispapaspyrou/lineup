@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LlmBudget, monthStart } from "./enrich.js";
 import {
@@ -592,7 +593,83 @@ describe("review regressions", () => {
   });
 });
 
+describe("MLH venue evidence", () => {
+  it.each([
+    ["deltahacks", "Hamilton"],
+    ["sbhacks", "Isla Vista"],
+    ["uottahack", "Ottawa"],
+  ])("retains the listed city for %s on a sparse page", (slug, city) => {
+    const recording = JSON.parse(
+      readFileSync("fixtures/answer-key/pages/mlh-" + slug + ".json", "utf8"),
+    ) as { event: StoredEvent; page: { text: string; url: string } };
+    const source = readPage(recording.page.url, "<p>" + recording.page.text + "</p>");
+    const listing = { ...event, ...recording.event };
+    expect(validateExtraction(extraction(), listing, source).update.city).toBe(city);
+    expect(
+      validateExtraction(extraction(), { ...listing, isOnline: true }, source).update.city,
+    ).toBeNull();
+  });
+});
+
+describe("internship evidence", () => {
+  it("does not mistake the UNDP living stipend for funded travel", () => {
+    const recording = JSON.parse(
+      readFileSync("fixtures/answer-key/pages/oppdesk-undp-internship.json", "utf8"),
+    ) as { event: StoredEvent; page: { text: string; url: string } };
+    const source = readPage(recording.page.url, "<p>" + recording.page.text + "</p>");
+    const evidence = "will provide a monthly stipend";
+    const raw = extraction({
+      payoff: { value: 3, confidence: "high", evidence },
+      travel_support: { value: "Monthly stipend", evidence, confidence: "high" },
+    });
+    expect(validateExtraction(raw, { ...event, ...recording.event }, source).update).toMatchObject({
+      payoff: 1,
+      travelSupport: null,
+      city: "Seoul",
+    });
+  });
+  it("caps a self-funded internship and flags a title-only host city as tentative", () => {
+    const title = "UNDP Seoul Policy Centre Internship";
+    const text =
+      "Monthly stipend for this internship. All other expenses connected with the internship will be borne by the intern.";
+    const source = readPage("https://example.org/", "<p>" + title + "</p><p>" + text + "</p>");
+    const raw = extraction({ payoff: { value: 3, confidence: "high", evidence: text } });
+    const vacancy = {
+      ...event,
+      title,
+      type: "internship" as const,
+      isOnline: false,
+      locationText: "",
+    };
+    const { update } = validateExtraction(raw, vacancy, source);
+    expect(update).toMatchObject({ payoff: 1, city: "Seoul" });
+    expect(update.unverifiedFields).toContain("location");
+    expect(validateExtraction(raw, { ...vacancy, isOnline: true }, source).update.city).toBeNull();
+    const funded = readPage(
+      "https://example.org/",
+      "<p>Monthly stipend with housing and travel paid</p>",
+    );
+    expect(
+      validateExtraction(
+        extraction({
+          payoff: {
+            value: 3,
+            confidence: "high",
+            evidence: "Monthly stipend with housing and travel paid",
+          },
+        }),
+        vacancy,
+        funded,
+      ).update.payoff,
+    ).toBe(3);
+  });
+});
+
 describe("worthEscalating", () => {
+  it("never pays to repair access on a confirmed non-tech listing", () => {
+    const result = validateExtraction(extraction(), event, page);
+    expect(worthEscalating({ ...result, isTech: false, weak: ["access"] })).toBe(false);
+  });
   it("re-checks weak critical fields only", () => {
     // The quote states another day: the model misread the page, so a re-check can help.
     const weakStart = validateExtraction(

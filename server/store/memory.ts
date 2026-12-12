@@ -1,6 +1,7 @@
 import { calendarRefresh } from "../pipeline/calendar.js";
 import { inWindow, profileHash } from "../scoring/match.js";
 import type {
+  RegistrationUpdate,
   EventStatus,
   ExtractionUpdate,
   ScoutedEvent,
@@ -123,6 +124,22 @@ export class MemoryStore implements Store {
     return event.origin === "scout" || (this.links.get(userId)?.has(event.id) ?? false);
   }
 
+  refreshRegistrations(updates: RegistrationUpdate[]): Promise<void> {
+    for (const { event } of this.events) {
+      if (event.origin !== "scout" || !["pending_extraction", "ready"].includes(event.status))
+        continue;
+      const change = updates.find(
+        (u) =>
+          (u.source === event.source && u.sourceId === event.sourceId) ||
+          (event.source === "link" && u.canonicalUrl === event.canonicalUrl),
+      );
+      if (!change) continue;
+      if (change.registration !== "confirmed") event.registration = change.registration;
+      else if (event.registration === "cancelled") delete event.registration;
+    }
+    return Promise.resolve();
+  }
+
   refreshListingText(event: ScoutedEvent, now: Date): Promise<void> {
     if (event.listingText === undefined) return Promise.resolve();
     for (const entry of this.events) {
@@ -172,6 +189,8 @@ export class MemoryStore implements Store {
         .filter(
           ({ event }) =>
             event.status === "pending_extraction" &&
+            event.registration !== "cancelled" &&
+            event.registration !== "sold-out" &&
             event.origin === "scout" &&
             (event.endsAt === null || event.endsAt >= nowIso),
         )
@@ -672,6 +691,37 @@ export class MemoryStore implements Store {
     return Promise.resolve(rows);
   }
 
+  private readonly views = new Map<
+    string,
+    { userId: string; id: number; seenAt: number; opened: boolean }
+  >();
+
+  async recordViews(userId: string, seen: number[], opened: number[], now: Date): Promise<void> {
+    const scored = new Set(
+      (await this.scoresFor(userId)).filter((s) => s.model === "haiku").map((s) => s.eventId),
+    );
+    for (const id of new Set([...seen, ...opened])) {
+      const event = this.find(id)?.event;
+      if (event?.origin !== "scout" || event.status !== "ready" || !scored.has(id)) continue;
+      const key = userId + ":" + String(id);
+      const view = this.views.get(key) ?? { userId, id, seenAt: now.getTime(), opened: false };
+      if (opened.includes(id)) view.opened = true;
+      this.views.set(key, view);
+    }
+  }
+
+  recommendationStats(since: Date) {
+    const stats = { seen: 0, opened: 0, saved: 0, going: 0 };
+    for (const view of this.views.values()) {
+      if (view.seenAt < since.getTime()) continue;
+      stats.seen++;
+      if (view.opened) stats.opened++;
+      const status = this.statuses.get(view.userId)?.get(view.id);
+      if (status === "saved" || status === "going") stats[status]++;
+    }
+    return Promise.resolve(stats);
+  }
+
   private readonly firstScoredAt = new Map<string, string>();
 
   scoreQualitySince(since: Date): Promise<ScoreQualityRow[]> {
@@ -896,6 +946,10 @@ class MemoryUserStore implements UserStore {
     return (await this.store.readyEvents(now))
       .filter((event) => this.store.canSee(this.userId, event))
       .map(toPublic);
+  }
+
+  recordRecommendations(seen: number[], opened: number[], now: Date) {
+    return this.store.recordViews(this.userId, seen, opened, now);
   }
 
   scores(): Promise<UserScore[]> {

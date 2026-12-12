@@ -10,6 +10,7 @@ import {
   postEventFromUrl,
   postDigestSendNow,
   postEventStatus,
+  postRecommendations,
   postScore,
   postSource,
   putMe,
@@ -86,6 +87,9 @@ function match(segments: string[], pathSegments: string[]): Params | null {
 route("GET", "/health", (_request, ctx) => json({ ok: true, mode: ctx.mode }));
 route("GET", "/me", async (request, ctx) => getMe(request, await ctx.services()));
 route("PUT", "/me", async (request, ctx) => putMe(request, await ctx.services()));
+route("POST", "/recommendations", async (request, ctx) =>
+  postRecommendations(request, await ctx.services()),
+);
 route("POST", "/score", async (request, ctx) => postScore(request, await ctx.services()));
 route("GET", "/feed", async (request, ctx) => getFeed(request, await ctx.services()));
 route("POST", "/events/dismissed/clear", async (request, ctx) =>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasTravelFunding } from "../../src/shared/travel.js";
 import { cityById } from "../../src/shared/cities.js";
 import { MAX_TAGS, TAG_VOCABULARY } from "../../src/shared/tags.js";
 import { calendarSchedule } from "./calendar.js";
@@ -140,7 +141,7 @@ Rules:
 - If the page does not state a field, set value and evidence to null. Never infer a value from general knowledge. Exception: payoff and hands_on are judgements from the stated facts and use value -1 and evidence "" (empty string) only when the page lacks facts to judge from, never null.
 - start, end, apply_deadline, results_date: local wall-clock time at the event, formatted "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM" (24h). Copy the page's own times; do not convert time zones. For hackathons, start/end is the hacking or submission period.
 - timezone: an IANA zone name (e.g. Europe/Berlin), only if the page states a zone, abbreviation or UTC offset; the evidence is that statement.
-- attendance: online, in_person or hybrid. city and country: where the in-person part happens.
+- attendance: online, in_person or hybrid. city and country: where the in-person part happens. Check duty station, location, and the named host office in the title for internships. Never treat a remote role as on-site.
 - access: open (anyone can register), application (organisers select participants), invite (invitation only).
 - apply_deadline: the last moment to register or apply. results_date: when applicants hear back.
 - register_url: the absolute URL of the registration or application form, exactly as linked on the page.
@@ -152,7 +153,7 @@ Rules:
 - participation: solo, team (teams required) or either (solo or teams allowed). skill_level: beginner, intermediate, advanced, or all (open to every level), only as the page states it.
 - selectivity: how selective it is, as the page states it ("200 of 2,000 applicants accepted", "50 spots", "invite-only for past finalists"). expected_size: the number of participants or attendees the page states, as an integer.
 - perks: what taking part gets you beyond prizes, as the page states it: job interviews, accelerator places, investor or demo-day access, mentoring, credits, swag. Short phrase.
-- payoff: rate what participants walk away with: 3 = rare or career-changing (prestigious network like top founders/investors, funded scholarship/residency/fellowship/internship/summer school, Erasmus+ exchange, major prizes $15k+, people they could not otherwise meet); 2 = strong (serious prizes $3k-$15k, capable builder field, real mentoring or career payoff); 1 = modest (small local prizes, ordinary weekend hackathon, casual networking); 0 = little beyond basic talks or content, or a hackathon or competition with only certificates, swag or token prizes (under $100) to win, or a tiny event (a handful registered). Count only this edition's cash toward the prize bands: credits, memberships, vouchers and totals across past editions don't count. Judge from the stated facts, not hype. Evidence quotes the facts behind the rating.
+- payoff: rate what participants walk away with: 3 = rare or career-changing (prestigious network like top founders/investors, funded scholarship/residency/fellowship/internship/summer school, Erasmus+ exchange, major prizes $15k+, people they could not otherwise meet); A stipend alone when the intern pays their own expenses is not a funded internship and rates at most 1. 2 = strong (serious prizes $3k-$15k, capable builder field, real mentoring or career payoff); 1 = modest (small local prizes, ordinary weekend hackathon, casual networking); 0 = little beyond basic talks or content, or a hackathon or competition with only certificates, swag or token prizes (under $100) to win, or a tiny event (a handful registered). Count only this edition's cash toward the prize bands: credits, memberships, vouchers and totals across past editions don't count. Judge from the stated facts, not hype. Evidence quotes the facts behind the rating.
 - hands_on: rate depth of involvement: 2 = participants actively build, compete, pitch, research, intern, or join an immersive fellowship, summer school, residency, Erasmus+ exchange, or funded scholarship programme; 1 = interactive workshops or a mix; 0 = passive talks, panels or expo. Evidence quotes the facts behind the rating.
 - summary: at most ${String(MAX_SUMMARY_CHARS)} characters, plain sentences in this order, skipping any part the page doesn't state: what it is (format, length, topic); who it is for; what you get (prizes, perks, people you meet); what it takes (application, team, cost, travel). Facts from the page only. Copy numbers and amounts exactly as the page writes them. No hype or opinions (never "exciting", "amazing", "don't miss", "world-class"). Null if the page says too little.
 - tags: up to ${String(MAX_TAGS)} short lowercase topic tags. Prefer these: ${TAG_VOCABULARY.join(", ")}. Add a free tag only when none fits.`;
@@ -845,7 +846,7 @@ export interface Validated {
 
 /** Sonnet re-checks weak critical fields only; the per-run cap is applied by the caller. */
 export function worthEscalating(validated: Validated): boolean {
-  return validated.weak.length > 0;
+  return validated.isTech && validated.weak.length > 0;
 }
 
 /** Tags: lowercase, trimmed, unique, at most MAX_TAGS, merged after the listing's own tags. */
@@ -1042,7 +1043,7 @@ export function validateExtraction(
   // Attendance decides the location tier (local events rank higher), so only a verified one counts.
   const attendance = checkEnum(extraction.attendance, foldedPage, ENUM_SUPPORT.attendance);
   const attendanceUnclear = attendance.state === "unverified" || attendance.state === "unconfirmed";
-  const city = check("city", extraction.city);
+  const statedCity = check("city", extraction.city);
   const country = check("country", extraction.country);
   unverified.delete("city");
   unverified.delete("country");
@@ -1058,6 +1059,26 @@ export function validateExtraction(
   let isOnline = event.isOnline;
   if (hybridOnSite) isOnline = false;
   else if (attendance.state === "verified") isOnline = attendance.value !== "in_person";
+  // Some vacancy notices name the host office only in the heading. Keep it tentative.
+  const office =
+    event.type === "internship" &&
+    !isOnline &&
+    !statedCity &&
+    !locationValue &&
+    !event.locationText &&
+    !/\b(remote|home.based|virtual)\b/i.test(event.title)
+      ? /^[A-Z]{2,10} (\p{Lu}\p{Ll}{2,}) Policy Cent(?:re|er) Internship\b/u.exec(event.title)
+      : null;
+  const officeCity = office && foldedPage.includes(foldText(office[0])) ? office[1] : undefined;
+  // MLH lists North American venues as City, State/Province, Country. A sparse
+  // event page (sometimes just a title) shouldn't lose the listing's city.
+  const listedCity =
+    event.source === "mlh" && !isOnline && !event.unverifiedFields.includes("location")
+      ? /^([\p{L}][\p{L} .’'-]{1,60}), [\p{L} .'-]+, (?:Canada|United States)$/u.exec(
+          event.locationText,
+        )?.[1]
+      : undefined;
+  const city = statedCity ?? officeCity ?? listedCity ?? null;
   const locationText = locationValue ?? event.locationText;
   const tierInput =
     city !== null || country !== null
@@ -1070,7 +1091,7 @@ export function validateExtraction(
     null;
   // A zone the source itself stated (Luma) beats a guess from the city.
   const sourceZone = event.unverifiedFields.includes("timezone") ? null : event.timezone;
-  if (attendanceUnclear) {
+  if (attendanceUnclear || officeCity) {
     unverified.add("location");
   } else if (attendance.state === "verified" || locationValue !== null) {
     unverified.delete("location");
@@ -1276,9 +1297,28 @@ export function validateExtraction(
   const describes = { numbers: true, lenient: true };
   const registerSteps = short(check("steps", extraction.register_steps, describes));
   const cost = short(check("cost", extraction.cost, describes));
-  const travelSupport = short(
+  const claimedSupport = short(
     check("travel support", extraction.travel_support, { numbers: true }),
   );
+  // A monthly living stipend is not a travel grant. Require a separate, positive
+  // travel or accommodation clause when the intern is responsible for other expenses.
+  const paysExpenses =
+    event.type === "internship" &&
+    /\bstipend\b.{0,280}\b(?:all (?:other )?(?:costs|expenses).{0,95}borne by (?:the )?intern|interns? (?:must (?:pay|cover)|are responsible for) (?:all |their )?(?:own )?(?:expenses|costs))\b/.test(
+      foldedPage,
+    );
+  const covered = (extraction.travel_support.evidence ?? "")
+    .split(/[;,.()]/)
+    .some(
+      (clause) =>
+        /\b(travel|flight[s]?|airfare|transportation|housing|accommodation|lodging|relocation|hotel)\b/i.test(
+          clause,
+        ) &&
+        /\b(stipend|grant|allowance|paid|covered|provided|funded|reimburs\w*)\b/i.test(clause) &&
+        hasTravelFunding(clause),
+    );
+  const travelSupport =
+    paysExpenses && (!covered || !hasTravelFunding(claimedSupport)) ? null : claimedSupport;
   // Age and stage limits hide events from people they don't fit: kept even when unconfirmed.
   const eligibility = short(check("eligibility", extraction.eligibility, describes));
   const parsedEligibility = parseEligibility(eligibility);
@@ -1314,16 +1354,18 @@ export function validateExtraction(
   const rated = checkRating(extraction.payoff, foldedPage);
   const contest = event.type === "hackathon" || event.type === "competition";
   const payoff =
-    (prizeCash(pagePrizes) ?? 0) >= STRONG_PRIZE_CASH
-      ? Math.max(rated ?? 0, 2)
-      : contest &&
-          (rated ?? 0) <= 1 &&
-          negligiblePrizes(prizes) &&
-          !CAREER_PERK.test(`${prizes ?? ""} ${perks ?? ""}`)
-        ? 0
-        : contest && rated === 0 && prizesPending(pagePrizes)
-          ? 1
-          : rated;
+    paysExpenses && !travelSupport
+      ? Math.min(rated ?? 1, 1)
+      : (prizeCash(pagePrizes) ?? 0) >= STRONG_PRIZE_CASH
+        ? Math.max(rated ?? 0, 2)
+        : contest &&
+            (rated ?? 0) <= 1 &&
+            negligiblePrizes(prizes) &&
+            !CAREER_PERK.test(`${prizes ?? ""} ${perks ?? ""}`)
+          ? 0
+          : contest && rated === 0 && prizesPending(pagePrizes)
+            ? 1
+            : rated;
   const handsOn = checkRating(extraction.hands_on, foldedPage);
   const expectedSize = checkSize(extraction.expected_size, foldedPage);
   if (expectedSize === "unverified") unverified.add("size");
