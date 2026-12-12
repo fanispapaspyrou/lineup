@@ -1,50 +1,161 @@
-type PostHogClient = typeof import("posthog-js").default;
+import { SEO_PAGES } from "../seo/content.ts";
+import type { UserEventStatus } from "../shared/api.ts";
+import type { FeedView } from "./feed-query.ts";
 
-let clientPromise: Promise<PostHogClient | null> | null = null;
+const preference = "lineup.analytics";
+const visitor = "lineup.analytics.visitor";
+const routes = new Set([
+  "/",
+  "/signin",
+  "/signup",
+  "/onboarding",
+  "/app",
+  "/sources",
+  "/privacy",
+  ...SEO_PAGES.map((page) => page.path),
+]);
+type Events = {
+  signup_requested: { method: "email" };
+  signed_in: { method: "google" | "email" };
+  signin_redirect_started: { method: "google" };
+  profile_saved: { editing: boolean };
+  event_status_changed: {
+    status: UserEventStatus | "cleared";
+    score: number;
+    view: FeedView;
+    undo: boolean;
+  };
+};
+type Choice = "allow" | "decline" | "ask" | "off";
+let userId: string | null = null;
+let generation = 0;
 
-export function analyticsConfigured(): boolean {
-  return ((import.meta.env.VITE_POSTHOG_KEY ?? "") as string) !== "";
+function config() {
+  const token = (import.meta.env.VITE_POSTHOG_KEY as string | undefined)?.trim();
+  const host = (import.meta.env.VITE_POSTHOG_HOST as string | undefined)?.trim() || "/ingest/eu";
+  if (
+    import.meta.env.VITE_LINEUP_MODE !== "live" ||
+    !token?.startsWith("phc_") ||
+    (host !== "/ingest/eu" && host !== "/ingest/us")
+  )
+    return null;
+  return { token, host };
 }
 
-function host(): string {
-  const configured = (import.meta.env.VITE_POSTHOG_HOST ?? "") as string;
-  return configured === "" ? "/ingest/eu" : configured;
+export function analyticsChoice(): Choice {
+  if (!config()) return "off";
+  try {
+    const value = localStorage.getItem(preference);
+    return value === "allow" || value === "decline" ? value : "ask";
+  } catch {
+    return "off";
+  }
 }
 
-async function client(): Promise<PostHogClient | null> {
-  if (!analyticsConfigured()) return null;
-  clientPromise ??= import("posthog-js").then(({ default: posthog }) => {
-    posthog.init(import.meta.env.VITE_POSTHOG_KEY as string, {
-      api_host: host(),
-      autocapture: false,
-      capture_pageview: false,
-      capture_pageleave: false,
-      disable_session_recording: true,
-      person_profiles: "identified_only",
-      persistence: "localStorage",
-      mask_all_element_attributes: true,
-      mask_all_text: true,
-    });
-    return posthog;
+export function chooseAnalytics(choice: "allow" | "decline"): boolean {
+  try {
+    localStorage.setItem(preference, choice);
+    generation++;
+    window.dispatchEvent(new Event(preference));
+    if (choice === "decline") forgetVisitor();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function forgetVisitor() {
+  try {
+    sessionStorage.removeItem(visitor);
+  } catch {
+    // When storage is unavailable, anonymous capture is disabled too.
+  }
+}
+
+export function subscribeAnalytics(update: () => void) {
+  function sync(event: Event) {
+    if (event.type === "storage") {
+      const key = (event as StorageEvent).key;
+      if (key !== null && key !== preference) return;
+      generation++;
+    }
+    if (analyticsChoice() !== "allow") forgetVisitor();
+    update();
+  }
+  window.addEventListener("storage", sync);
+  window.addEventListener(preference, sync);
+  return () => {
+    window.removeEventListener("storage", sync);
+    window.removeEventListener(preference, sync);
+  };
+}
+
+export function setAnalyticsUser(id: string | null) {
+  if (id === userId) return;
+  if (userId !== null) generation++;
+  if (analyticsChoice() === "allow") forgetVisitor();
+  userId = id;
+}
+
+function visitorId() {
+  const saved = sessionStorage.getItem(visitor);
+  if (saved) return saved;
+  const id = crypto.randomUUID();
+  sessionStorage.setItem(visitor, id);
+  return id;
+}
+
+// Explicit Capture v1 payloads avoid sending automatic SDK properties, referrers or cookies.
+// Delivery is best effort. Never queue actions for a later user or retry after withdrawal.
+async function capture(event: keyof Events | "$pageview", properties: object) {
+  const target = config();
+  if (!target || analyticsChoice() !== "allow") return;
+  const timestamp = new Date().toISOString();
+  await fetch(target.host, {
+    method: "POST",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    keepalive: true,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${target.token}`,
+      "PostHog-Sdk-Info": "lineup/1.0.0",
+      "PostHog-Request-Id": crypto.randomUUID(),
+      "PostHog-Attempt": "1",
+      "PostHog-Request-Timestamp": timestamp,
+    },
+    body: JSON.stringify({
+      created_at: timestamp,
+      batch: [
+        {
+          event,
+          uuid: crypto.randomUUID(),
+          timestamp,
+          distinct_id: userId ?? visitorId(),
+          options: { process_person_profile: userId !== null },
+          properties,
+        },
+      ],
+    }),
   });
-  return clientPromise;
 }
 
-export function track(event: string, properties: Record<string, unknown> = {}): void {
-  void client().then((posthog) => posthog?.capture(event, properties));
+/** Bind to the consent and account at the start of a write. Sign-in itself can acquire an ID. */
+export function trackOnSuccess<T extends keyof Events>(event: T, properties: Events[T]) {
+  const started = generation;
+  const allowed = analyticsChoice() === "allow";
+  const account = userId;
+  return () => {
+    if (!allowed || started !== generation) return;
+    if (account !== userId && event !== "signed_in" && event !== "signup_requested") return;
+    void capture(event, properties).catch(() => undefined);
+  };
 }
 
-export function trackPageview(pathname: string): void {
-  track("$pageview", {
-    path: pathname,
-    $current_url: `${window.location.origin}${pathname}`,
-  });
-}
-
-export function identifyUser(userId: string): void {
-  void client().then((posthog) => posthog?.identify(userId));
-}
-
-export function resetAnalytics(): void {
-  void client().then((posthog) => posthog?.reset());
+export function trackPageview(pathname: string) {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (!routes.has(path)) return;
+  void capture("$pageview", { path, $current_url: window.location.origin + path }).catch(
+    () => undefined,
+  );
 }

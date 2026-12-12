@@ -19,10 +19,13 @@ user chose dark everywhere, Archivo + IBM Plex Mono, and simplified tickets.
   a legend of family counts. Next comes a sticky filter bar of words, not chips: pressed ones get
   an underline stroke, and each row is one sideways-scrolling line. No pill-and-dot chips anywhere. Then the ticket wall: equal-height transit cards in a 1 / 2 / 3-column grid, with no
   headliner tickets.
-- Ticket: the stub holds the score numeral. It is amber for 8+ and dark below that, with four
-  score-breakdown bars (topic fit, payoff, hands-on, getting there). The body has a family stroke +
-  type + place, the title (3 lines max), a short reason (2 lines max), the deadline in mono, then
-  dates + Save / Going / Dismiss. Hover lifts the card and lightens it, with no drop shadow.
+- Ticket (v3.1): a printed paper ticket torn off a thermal roll: paper `#f2eee4`, ink `#17181b`,
+  zigzag top and bottom edges. The score is in an ink box (amber numeral on ink for 8+, an ink
+  outline for 6–7, a dashed outline while pending). Then the family stroke + type + place, the
+  title, a two-line reason, and printed line items with dotted leaders: the four score parts, then
+  dates and the deadline. Actions and a barcode sit at the foot. Status is a rubber stamp over the
+  barcode (Saved, Going, Void). Tickets print in: they feed out top first in line-sized steps,
+  queued one after another; the landing's sample feeds out of a printer slot on scroll.
 - Landing: the hero is the metro diagram. Four source lines merge into the "You" interchange,
   whose interests (text toggles) re-score Alex's sample. One amber line then leaves past score-sized
   stations. Below it come How it works as a three-station rail, a sample ticket with four

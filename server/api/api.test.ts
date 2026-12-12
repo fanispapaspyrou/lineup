@@ -55,6 +55,50 @@ describe("API in replay mode", () => {
     expect((await call(ctx, "POST", "/score", { token: "forged" })).status).toBe(401);
   });
 
+  it("measures unique scored impressions and opens, preserves plans when registration changes", async () => {
+    const ctx = replayContext();
+    const token = await signUp(ctx, "views@example.test");
+    await call(ctx, "PUT", "/me", { token, body: alex });
+    await call(ctx, "POST", "/score", { token });
+    const feed = async (view = "all") =>
+      (await call(ctx, "GET", "/feed?view=" + view, { token })).body as FeedResponse;
+    const event = (await feed()).events[0];
+    if (!event) throw new Error("missing recommendation");
+    const id = event.id;
+    const store = (await ctx.services()).store;
+    const row = await store.getEvent(id);
+    if (!row) throw new Error("missing event");
+    expect((await call(ctx, "POST", "/recommendations")).status).toBe(401);
+    expect(
+      (await call(ctx, "POST", "/recommendations", { token, body: { seen: [-1], opened: [] } }))
+        .status,
+    ).toBe(400);
+    await call(ctx, "POST", "/recommendations", {
+      token,
+      body: { seen: [id, id, 99999], opened: [id] },
+    });
+    await call(ctx, "POST", "/events/" + String(id) + "/status", {
+      token,
+      body: { status: "saved" },
+    });
+    expect(await store.recommendationStats(new Date(0))).toEqual({
+      seen: 1,
+      opened: 1,
+      saved: 1,
+      going: 0,
+    });
+    const { source, sourceId } = row;
+    for (const registration of ["sold-out", "cancelled", "waitlist", "open"] as const) {
+      await store.refreshRegistrations([{ source, sourceId, registration }]);
+      expect((await feed()).events.some((e) => e.id === id)).toBe(
+        ["waitlist", "open"].includes(registration),
+      );
+      const saved = (await feed("saved")).events.find((e) => e.id === id);
+      expect(saved).toBeDefined();
+      expect(saved?.registration).toBe(registration === "open" ? undefined : registration);
+    }
+  });
+
   it("rejects oversized JSON bodies", async () => {
     const ctx = replayContext();
     const token = await signUp(ctx, "large@example.test");
@@ -100,7 +144,9 @@ describe("API in replay mode", () => {
       ["Athens AI Meetup: Agents in Production", 6],
       ["Product Design Systems Meetup (Online)", 2],
     ]);
-    const globalHackathon = feed.events.find((event) => event.title === "Global Online AI Hackathon");
+    const globalHackathon = feed.events.find(
+      (event) => event.title === "Global Online AI Hackathon",
+    );
     expect(globalHackathon?.scoreParts).toEqual({
       fit: 3,
       payoff: 2,

@@ -8,6 +8,14 @@ export type AccessType = "open" | "application" | "invite";
 /** Calendar date without a time, as "YYYY-MM-DD". */
 export type IsoDate = string;
 
+export type Registration = "open" | "sold-out" | "waitlist" | "cancelled";
+export interface RegistrationUpdate {
+  source: string;
+  sourceId: string;
+  registration: Registration | "confirmed";
+  canonicalUrl?: string;
+}
+
 /** One item as a source adapter reports it, before normalization. */
 export interface SourceItem {
   source: string;
@@ -42,6 +50,7 @@ export interface SourceItem {
 
 /** An item after normalization: canonical URL, dedupe hash, UTC times. */
 export interface ScoutedEvent {
+  registration?: Registration;
   source: string;
   sourceId: string;
   canonicalUrl: string;

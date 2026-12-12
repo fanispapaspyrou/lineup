@@ -100,6 +100,25 @@ export function storeContract(
       expect(await store.insertIfNew(scouted({ dedupeHash: null }), now)).not.toBeNull();
     });
 
+    it("updates registration separately from extraction and reopens events", async () => {
+      const store = await open();
+      const record = scouted();
+      const id = await store.insertIfNew(record, now);
+      if (id === null) throw new Error("missing event");
+      const { source, sourceId } = record;
+      await store.refreshRegistrations([{ source, sourceId, registration: "sold-out" }]);
+      expect((await store.eventsPendingExtraction(now, 100)).some((e) => e.id === id)).toBe(false);
+      await store.refreshRegistrations([{ source, sourceId, registration: "confirmed" }]);
+      expect((await store.getEvent(id))?.registration).toBe("sold-out");
+      await store.refreshRegistrations([{ source, sourceId, registration: "waitlist" }]);
+      expect((await store.getEvent(id))?.registration).toBe("waitlist");
+      await store.applyExtraction(id, update(), "ready", now);
+      await store.refreshRegistrations([{ source, sourceId, registration: "cancelled" }]);
+      expect((await store.getEvent(id))?.registration).toBe("cancelled");
+      await store.refreshRegistrations([{ source, sourceId, registration: "open" }]);
+      expect(await store.getEvent(id)).toMatchObject({ status: "ready", registration: "open" });
+    });
+
     it("round-trips every field of a stored event", async () => {
       const store = await open();
       const event = scouted({ listingText: "Listing: Contract Hack" });
@@ -596,6 +615,17 @@ export function storeContract(
         { ...high, score: 7, profileHash: "quality-low", scoredAt: later.toISOString() },
       ]);
       await store.forUser(userId, accessToken).setStatus(id, "going", later);
+      const account = store.forUser(userId, accessToken);
+      const start = new Date(0);
+      const before = await store.recommendationStats(start);
+      await account.recordRecommendations([id, id], [], now);
+      await account.recordRecommendations([id], [id], later);
+      expect(await store.recommendationStats(start)).toEqual({
+        seen: before.seen + 1,
+        opened: before.opened + 1,
+        going: before.going + 1,
+        saved: before.saved,
+      });
       const rows = (await store.scoreQualitySince(now)).filter(
         (row) => row.userId === userId && row.eventId === id,
       );

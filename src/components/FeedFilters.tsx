@@ -76,7 +76,7 @@ export function FeedFilters({
   const visibleTypes =
     enabledTypes === undefined
       ? FILTER_TYPES
-      : FILTER_TYPES.filter((type) => enabledTypes.includes(type) || query.type === type);
+      : FILTER_TYPES.filter((type) => enabledTypes.includes(type) || query.types.includes(type));
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
@@ -152,9 +152,15 @@ export function FeedFilters({
             <FilterChip
               key={type}
               bar={lineOf(type).color}
-              pressed={query.type === type}
+              pressed={query.types.includes(type)}
               onToggle={() => {
-                onChange({ ...query, type: query.type === type ? null : type });
+                // Types add up: press several to see hackathons and fellowships together.
+                onChange({
+                  ...query,
+                  types: query.types.includes(type)
+                    ? query.types.filter((other) => other !== type)
+                    : [...query.types, type],
+                });
               }}
             >
               {TYPE_LABEL[type] ?? type}

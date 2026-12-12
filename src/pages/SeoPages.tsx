@@ -19,6 +19,7 @@ function RelatedLinks({ page }: { page: SeoPageContent }) {
         {page.related.map((link) => (
           <li key={link.href}>
             <Link
+              reloadDocument
               to={link.href}
               className="flex h-full flex-col gap-2 rounded-card border border-rule bg-surface p-5 transition-colors duration-150 hover:border-fg/50 hover:bg-surface-2"
             >
@@ -36,10 +37,10 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
   return (
     <div className="min-h-dvh">
       <Masthead>
-        <Link to="/hackathons" className={mastLinkClass}>
+        <Link reloadDocument to="/hackathons" className={mastLinkClass}>
           Hackathons
         </Link>
-        <Link to="/signup" className={mastLinkClass}>
+        <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook}`}>
           Get started
         </Link>
       </Masthead>
@@ -54,7 +55,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
                     {crumb.label}
                   </span>
                 ) : (
-                  <Link to={crumb.href} className="underline hover:text-fg">
+                  <Link reloadDocument to={crumb.href} className="underline hover:text-fg">
                     {crumb.label}
                   </Link>
                 )}
@@ -65,8 +66,8 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
         <header className="flex flex-col gap-5">
           <h1 className="type-display text-display-2xl sm:text-display-3xl">{page.heading}</h1>
-          <p className="max-w-3xl text-lg leading-relaxed text-dim sm:text-xl">{page.intro}</p>
-          <p className="type-data text-sm text-dim">Last updated {SEO_DATE_LABEL}</p>
+          <p className="max-w-[65ch] text-lg leading-relaxed text-dim sm:text-xl">{page.intro}</p>
+          <p className="text-dim">Last updated {SEO_DATE_LABEL}</p>
         </header>
 
         {page.sections.map((section) => (
@@ -82,12 +83,12 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
               {section.heading}
             </h2>
             {section.paragraphs.map((paragraph) => (
-              <p key={paragraph} className="max-w-3xl leading-relaxed text-fg-soft">
+              <p key={paragraph} className="max-w-[65ch] leading-relaxed text-fg-soft">
                 {paragraph}
               </p>
             ))}
             {section.bullets !== undefined && (
-              <ul className="flex max-w-3xl list-disc flex-col gap-2 pl-5 leading-relaxed marker:text-accent">
+              <ul className="flex max-w-[65ch] list-disc flex-col gap-2 pl-5 leading-relaxed marker:text-accent">
                 {section.bullets.map((bullet) => (
                   <li key={bullet}>{bullet}</li>
                 ))}
@@ -98,7 +99,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
         <section
           aria-labelledby="faq"
-          className="flex flex-col gap-5 rounded-card bg-surface p-6 sm:p-8"
+          className="flex flex-col gap-5 rounded-card bg-surface p-5 sm:p-8"
         >
           <h2 id="faq" className="type-display text-display-xl">
             Frequently asked questions
@@ -107,7 +108,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
             {page.faqs.map((faq) => (
               <section key={faq.question} className="flex flex-col gap-2">
                 <h3 className="type-display text-display-md">{faq.question}</h3>
-                <p className="max-w-3xl leading-relaxed text-dim">{faq.answer}</p>
+                <p className="max-w-[65ch] leading-relaxed text-dim">{faq.answer}</p>
               </section>
             ))}
           </div>
@@ -121,7 +122,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
             Set your city, formats, interests and goals once. Lineup scouts every morning and shows
             the opportunities most worth your time, with the reason behind each score.
           </p>
-          <Link to="/signup" className={`${buttonBase} ${accentLook} px-8`}>
+          <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook} px-8`}>
             Get started
           </Link>
         </section>
@@ -132,13 +133,17 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
         >
           <Wordmark />
           <nav className="flex flex-wrap items-center gap-4">
-            <Link to="/hackathons" className="underline hover:text-fg">
+            <Link reloadDocument to="/hackathons" className="underline hover:text-fg">
               Hackathons
             </Link>
-            <Link to="/tech-opportunities-for-students" className="underline hover:text-fg">
+            <Link
+              reloadDocument
+              to="/tech-opportunities-for-students"
+              className="underline hover:text-fg"
+            >
               Students
             </Link>
-            <Link to="/privacy" className="underline hover:text-fg">
+            <Link reloadDocument to="/privacy" className="underline hover:text-fg">
               Privacy
             </Link>
           </nav>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { identifyUser, resetAnalytics } from "./analytics.ts";
+import { setAnalyticsUser } from "./analytics.ts";
 import { auth, type Session } from "./auth.ts";
 import { SessionContext, type SessionState } from "./session-context.ts";
 
@@ -34,19 +34,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: "loading" });
   useEffect(() => {
     let active = true;
-    let wasSignedIn = false;
     const apply = (session: Session | null) => {
-      if (session === null) {
-        dropApiCache();
-        if (wasSignedIn) resetAnalytics();
-        wasSignedIn = false;
-      } else {
-        claimApiCache(session.user.id);
-        identifyUser(session.user.id);
-        wasSignedIn = true;
-      }
-      if (active)
-        setState(session === null ? { status: "signed-out" } : { status: "signed-in", session });
+      if (!active) return;
+      setAnalyticsUser(session?.user.id ?? null);
+      if (session === null) dropApiCache();
+      else claimApiCache(session.user.id);
+      setState(session === null ? { status: "signed-out" } : { status: "signed-in", session });
     };
     const unsubscribe = auth.subscribe(apply);
     void auth.current().then(apply);

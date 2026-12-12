@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
+import { AnalyticsSettings } from "../components/Analytics.tsx";
 import { Masthead } from "../components/ui.tsx";
 
 // Linked from the Google OAuth consent screen and the landing footer. Keep it true to docs/SPEC.md:
 // when a feature changes what data Lineup collects or who processes it, update this page too.
 
 const CONTACT_EMAIL = "fpapaspyrou2008@gmail.com";
-const UPDATED = "10 December 2026";
+const UPDATED = "12 December 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -38,6 +39,22 @@ export function Privacy() {
           </p>
         </header>
 
+        <Section title="Optional analytics">
+          <p>
+            If you allow analytics, PostHog receives page paths, sign-up requests, Google sign-in
+            redirects, successful sign-ins, profile saves and event status changes. We include the
+            feed view, score and action, without event titles, email addresses, form contents or
+            private links. We use a random ID for this tab until sign-in and your account ID while
+            signed in. We never record your screen.
+          </p>
+          <p>
+            Your choice is saved in this browser. You can turn analytics off here at any time. This
+            stops future PostHog events. Lineup still measures recommendation views and active days
+            as described below.
+          </p>
+          <AnalyticsSettings />
+        </Section>
+
         <Section title="What we collect">
           <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-accent">
             <li>
@@ -50,7 +67,11 @@ export function Privacy() {
               link, your digest frequency and whether you appear in "Who's Going".
             </li>
             <li>What you do with events: saved, going and dismissed, and links you add.</li>
-            <li>Which days you used Lineup while signed in (the date only, not what you did).</li>
+            <li>Which days you used Lineup while signed in.</li>
+            <li>
+              When a public recommendation first appears in view on your For you feed and whether
+              you open its details. We store this against your account and the event.
+            </li>
             <li>
               What Lineup works out for you: each event's score and "why it fits" reason, and which
               events were sent to you in digests and when.
@@ -68,8 +89,8 @@ export function Privacy() {
             <li>To score events for you and explain why each one fits.</li>
             <li>To email you digests of strong matches, if you leave digests on.</li>
             <li>
-              To count how many people use Lineup each day, week and month. We only share these as
-              totals, never who used it.
+              To measure how many people use Lineup and how often people open, save or plan to
+              attend events they see. We report only totals.
             </li>
             <li>
               "Who's Going" is off unless you turn it on. When it is on, other signed-in Lineup
@@ -77,9 +98,9 @@ export function Privacy() {
               off are not shown or counted.
             </li>
             <li>
-              Events you add by link are shared: once Lineup has read the page, the event (its
-              title, dates, place and summary) can appear in other users' feeds. Who added it is
-              never shown. Don't add links to private events.
+              Events you add by link are visible to people who add the same link. If our scout finds
+              the event independently, it can also appear in other feeds. We keep who added it
+              private.
             </li>
           </ul>
           <p>

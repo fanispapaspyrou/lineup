@@ -144,9 +144,9 @@ export const SEO_PAGES: readonly SeoPageContent[] = [
     title: "Athens hackathons & tech events — Lineup",
     description:
       "Find Athens hackathons, meetups, conferences, competitions and tech opportunities, with each event checked on its page and scored 0 to 10 for you.",
-    heading: "Athens hackathons and tech events, without the tab sprawl",
+    heading: "Athens hackathons and tech events",
     intro:
-      "Lineup helps students and builders in Athens track hackathons, meetups, conferences, competitions, fellowships and other tech opportunities in one place. Athens is Lineup's fullest local coverage area: the app watches local public calendars and pages every morning, adds relevant online and travel opportunities, and scores each one for your profile.",
+      "Every morning, Lineup checks local calendars for hackathons, meetups and conferences in Athens. It scores each event against your interests and goals, so you can decide where to spend your time.",
     sections: [
       {
         heading: "Athens tech opportunities in one lineup",

@@ -2,7 +2,7 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Button, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
-import { track } from "../lib/analytics.ts";
+import { trackOnSuccess } from "../lib/analytics.ts";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
 import { useSession } from "../lib/session-context.ts";
 import { useEmailCooldown } from "../lib/use-cooldown.ts";
@@ -184,15 +184,18 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
     setBusy("email");
     try {
       if (mode === "signup") {
-        if ((await auth.signUp(email.trim(), password)) === "check-email") {
+        const success = trackOnSuccess("signup_requested", { method: "email" });
+        const result = await auth.signUp(email.trim(), password);
+        success();
+        if (result === "check-email") {
           setBusy(null);
           setSentTo(email.trim());
-          track("account_created", { method: "email" });
           return;
         }
       } else {
+        const success = trackOnSuccess("signed_in", { method: "email" });
         await auth.signIn(email.trim(), password);
-        track("signed_in", { method: "email" });
+        success();
       }
       void navigate("/app", { replace: true });
     } catch (caught) {
@@ -204,8 +207,9 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
     setError(null);
     setBusy("google");
     try {
+      const success = trackOnSuccess("signed_in", { method: "google" });
       await auth.signInWithGoogleIdToken(token, nonce);
-      track("signed_in", { method: "google" });
+      success();
       void navigate("/app", { replace: true });
     } catch (caught) {
       fail(caught);
@@ -216,8 +220,9 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
     setError(null);
     setBusy("google");
     try {
+      const success = trackOnSuccess("signin_redirect_started", { method: "google" });
       await auth.signInWithGoogle();
-      track("signin_redirect_started", { method: "google" });
+      success();
     } catch (caught) {
       fail(caught);
     }
@@ -230,7 +235,7 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
       footer={
         <p className="text-dim">
           By continuing you agree to our{" "}
-          <Link to="/privacy" className="underline hover:text-fg">
+          <Link reloadDocument to="/privacy" className="underline hover:text-fg">
             privacy policy
           </Link>
           .
