@@ -5,6 +5,7 @@ import { hasTravelFunding } from "../../src/shared/travel.js";
 import { parseEligibility } from "../pipeline/eligibility.js";
 import { hasOnlyPastYear } from "../pipeline/filter.js";
 import { containsPhrase, locationTier } from "../pipeline/normalize.js";
+import { countryName } from "../pipeline/places.js";
 import type { LocationTier } from "../pipeline/types.js";
 import { HORIZON_DAYS, type PublicEvent, type UserEventStatus } from "../store/store.js";
 import { HIGH_PAYOFF_TYPES } from "./prompt.js";
@@ -60,20 +61,6 @@ type TierEvent = Pick<
  * Where the event is for this user. Users with no curated city ("Other / anywhere") have no home,
  * so every in-person event is "abroad" for them (but never hidden: see isCandidate).
  */
-const REGION_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
-
-/** A two-letter country code as its English name ("GR" -> "Greece"); anything else unchanged. */
-export function countryName(country: string | null): string | null {
-  if (country === null || !/^[a-z]{2}$/i.test(country.trim())) return country;
-  const code = country.trim().toUpperCase();
-  try {
-    const name = REGION_NAMES.of(code);
-    return name === undefined || name === code ? country : name;
-  } catch {
-    return country;
-  }
-}
-
 export function tierFor(stored: TierEvent, cityId: string | null): LocationTier {
   if (stored.isOnline) return "online";
   // Extraction sometimes copies a code ("gr" from Meetup's address): read it as the country.

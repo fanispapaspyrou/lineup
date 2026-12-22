@@ -5,6 +5,11 @@ export interface SourceResult {
   registrations?: RegistrationUpdate[];
   /** Non-fatal problems, e.g. one malformed item. A thrown error means the whole source failed. */
   warnings: string[];
+  /**
+   * The ids of everything the source lists, set only when the whole listing was read. An upcoming
+   * event missing from it was removed by its organiser.
+   */
+  listedIds?: string[];
 }
 
 /** A source adapter. Adding a source = one file implementing this plus a recorded fixture test. */

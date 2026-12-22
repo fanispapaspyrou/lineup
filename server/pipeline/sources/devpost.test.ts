@@ -89,8 +89,26 @@ describe("DevpostSource", () => {
         meta: { total_count: 2, per_page: 1 },
       },
     });
-    const { items } = await new DevpostSource(http).fetch();
+    const { items, listedIds } = await new DevpostSource(http).fetch();
     expect(items.map((item) => item.sourceId)).toEqual(["1", "2"]);
+    expect(listedIds).toEqual(["1", "2"]);
+
+    // Fewer than Devpost says it has: not the whole listing, so nothing may be closed from it.
+    const short = new MapHttp({
+      [devpostPageUrl(1)]: { hackathons: [hackathon], meta: { total_count: 3, per_page: 1 } },
+      [devpostPageUrl(2)]: { hackathons: [], meta: { total_count: 3, per_page: 1 } },
+    });
+    expect((await new DevpostSource(short).fetch()).listedIds).toBeUndefined();
+    // One hackathon repeated across pages hides another; an empty listing proves nothing.
+    const repeated = new MapHttp({
+      [devpostPageUrl(1)]: { hackathons: [hackathon], meta: { total_count: 2, per_page: 1 } },
+      [devpostPageUrl(2)]: { hackathons: [hackathon], meta: { total_count: 2, per_page: 1 } },
+    });
+    expect((await new DevpostSource(repeated).fetch()).listedIds).toBeUndefined();
+    const empty = new MapHttp({
+      [devpostPageUrl(1)]: { hackathons: [], meta: { total_count: 0, per_page: 9 } },
+    });
+    expect((await new DevpostSource(empty).fetch()).listedIds).toBeUndefined();
   });
 
   it("skips ended and malformed items, flags unparseable dates", async () => {
@@ -159,7 +177,8 @@ describe("DevpostSource pagination limits", () => {
 
   it("keeps earlier pages when a later page fails", async () => {
     const http = new MapHttp({ [devpostPageUrl(1)]: page(1) });
-    const { items, warnings } = await new DevpostSource(http).fetch();
+    const { items, warnings, listedIds } = await new DevpostSource(http).fetch();
+    expect(listedIds).toBeUndefined();
     expect(items.map((item) => item.sourceId)).toEqual(["1"]);
     expect(warnings[0]).toMatch(/devpost page 2: .*kept 1 items/);
   });

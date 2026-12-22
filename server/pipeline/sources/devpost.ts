@@ -120,6 +120,8 @@ export class DevpostSource implements Source {
   async fetch(): Promise<SourceResult> {
     const items: SourceItem[] = [];
     const warnings: string[] = [];
+    const listedIds: string[] = [];
+    let total = Infinity;
     for (let page = 1; ; page++) {
       let parsed;
       try {
@@ -136,12 +138,14 @@ export class DevpostSource implements Source {
         break;
       }
       const { hackathons, meta } = parsed.data;
+      total = meta.total_count;
       for (const raw of hackathons) {
         const hackathon = hackathonSchema.safeParse(raw);
         if (!hackathon.success) {
           warnings.push(`devpost page ${String(page)}: skipped malformed item`);
           continue;
         }
+        listedIds.push(String(hackathon.data.id));
         if (hackathon.data.open_state === "ended") continue;
         items.push(toSourceItem(hackathon.data));
       }
@@ -153,6 +157,10 @@ export class DevpostSource implements Source {
         break;
       }
     }
-    return { items, warnings };
+    // Complete only when nothing was skipped and Devpost sent as many different hackathons as it
+    // says it has: a listing that reorders between pages repeats one and skips another.
+    const listed = new Set(listedIds).size;
+    const complete = warnings.length === 0 && listed > 0 && listed >= total;
+    return { items, warnings, ...(complete ? { listedIds } : {}) };
   }
 }
