@@ -96,3 +96,26 @@ export function assertReadable(listed: number, unreadable: number): void {
     throw new Error(`none of ${String(listed)} items could be read (format changed?)`);
   }
 }
+
+/** `priorityPattern` as a case-insensitive expression, or null when the source has none. */
+export function priorityRegExp(pattern: string | undefined): RegExp | null {
+  return pattern === undefined ? null : new RegExp(pattern, "i");
+}
+
+/**
+ * The first `max` rows, but rows whose place matches `priority` are never the ones cut: a long
+ * European list kept to its first 40 dropped every conference in Greece. Order is kept.
+ */
+export function priorityFirst<T>(
+  rows: readonly T[],
+  priority: RegExp | null,
+  place: (row: T) => string,
+  max: number,
+): T[] {
+  if (rows.length <= max) return [...rows];
+  const preferred = new Set(
+    priority === null ? [] : rows.filter((row) => priority.test(place(row))).slice(0, max),
+  );
+  let others = max - preferred.size;
+  return rows.filter((row) => preferred.has(row) || others-- > 0);
+}

@@ -4,7 +4,14 @@ import type { EventType } from "../event-type.js";
 import type { Http } from "../http.js";
 import { canonicalUrl } from "../normalize.js";
 import type { IsoDate, SourceItem } from "../types.js";
-import { assertReadable, cleanText, feedName, guessType } from "./feed.js";
+import {
+  assertReadable,
+  cleanText,
+  feedName,
+  guessType,
+  priorityFirst,
+  priorityRegExp,
+} from "./feed.js";
 import type { Source, SourceResult } from "./types.js";
 
 /** Default cap on upcoming conferences kept per run so one dataset can't flood the LLM cap. */
@@ -39,6 +46,8 @@ export interface DevelopersEventsConfig {
   type?: EventType | undefined;
   /** Optional regex filtering `location`, `city`, and `country` (e.g. Europe + Online). */
   locationPattern?: string | undefined;
+  /** Rows whose place matches are kept first when `maxItems` cuts the list (e.g. Greece). */
+  priorityPattern?: string | undefined;
   /** Maximum upcoming items emitted per run (default 40), sorted soonest-first. */
   maxItems?: number | undefined;
 }
@@ -77,11 +86,7 @@ function formatLocation(event: DevelopersEvent): string {
  * Plain labelled facts from developers.events: extraction uses this as fallback evidence if the
  * conference's own site blocks automated fetching. Only states fields present in the JSON.
  */
-export function listingText(
-  event: DevelopersEvent,
-  startDate: IsoDate,
-  endDate: IsoDate,
-): string {
+export function listingText(event: DevelopersEvent, startDate: IsoDate, endDate: IsoDate): string {
   const title = cleanText(event.name);
   const location = formatLocation(event);
   const tags = topicTags(event.tags);
@@ -153,6 +158,7 @@ export class DevelopersEventsSource implements Source {
   private readonly config: DevelopersEventsConfig;
   private readonly now: () => Date;
   private readonly locationRe: RegExp | null;
+  private readonly priorityRe: RegExp | null;
   private readonly maxItems: number;
 
   constructor(http: Http, config: DevelopersEventsConfig, now: () => Date) {
@@ -162,6 +168,7 @@ export class DevelopersEventsSource implements Source {
     this.name = feedName("developers-events", config);
     this.locationRe =
       config.locationPattern === undefined ? null : new RegExp(config.locationPattern, "i");
+    this.priorityRe = priorityRegExp(config.priorityPattern);
     this.maxItems = config.maxItems ?? DEFAULT_MAX_ITEMS;
   }
 
@@ -233,6 +240,12 @@ export class DevelopersEventsSource implements Source {
       );
     }
 
-    return { items: deduped.slice(0, this.maxItems), warnings };
+    const items = priorityFirst(
+      deduped,
+      this.priorityRe,
+      (item) => item.locationText,
+      this.maxItems,
+    );
+    return { items, warnings };
   }
 }

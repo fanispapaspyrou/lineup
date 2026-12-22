@@ -73,6 +73,25 @@ function samePlace(a: StoredEvent, b: StoredEvent): boolean {
   return a.city === null || b.city === null || foldText(a.city) === foldText(b.city);
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * One hackathon listed a day apart: MLH gives placeholder times that fall on the next local day
+ * where Devpost has the right one. Only for the same year-less name in the same named city.
+ */
+function nextDayTwin(a: StoredEvent, b: StoredEvent): boolean {
+  return (
+    a.type === "hackathon" &&
+    b.type === "hackathon" &&
+    a.source !== b.source &&
+    a.city !== null &&
+    b.city !== null &&
+    a.startsAt !== null &&
+    b.startsAt !== null &&
+    Math.abs(Date.parse(a.startsAt) - Date.parse(b.startsAt)) <= DAY_MS
+  );
+}
+
 export interface DuplicateGroup {
   keep: StoredEvent;
   drop: StoredEvent[];
@@ -86,8 +105,8 @@ export function findDuplicates(events: readonly StoredEvent[]): DuplicateGroup[]
   const groups = new Map<string, StoredEvent[]>();
   for (const event of events) {
     if (event.status !== "ready" || event.origin !== "scout") continue;
-    const key = duplicateKey(event);
-    if (key === null) continue;
+    if (duplicateKey(event) === null) continue;
+    const key = yearlessTitle(event.title);
     groups.set(key, [...(groups.get(key) ?? []), event]);
   }
   const found: DuplicateGroup[] = [];
@@ -96,7 +115,11 @@ export function findDuplicates(events: readonly StoredEvent[]): DuplicateGroup[]
     // Fullest first: each listing joins the first kept copy in the same place, or starts its own.
     const merged: DuplicateGroup[] = [];
     for (const event of [...group].sort(moreDetailed)) {
-      const match = merged.find(({ keep }) => samePlace(keep, event));
+      const match = merged.find(
+        ({ keep }) =>
+          samePlace(keep, event) &&
+          (duplicateKey(keep) === duplicateKey(event) || nextDayTwin(keep, event)),
+      );
       if (match === undefined) merged.push({ keep: event, drop: [] });
       else match.drop.push(event);
     }

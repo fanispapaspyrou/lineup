@@ -21,6 +21,37 @@ export function canonicalUrl(url: string): string {
   return parsed.toString();
 }
 
+/**
+ * A link for people to open: tracking and hash removed, but host and scheme as the page wrote them.
+ * Some sites answer only on www (or only on http), so `canonicalUrl`, made for comparing, breaks them.
+ */
+export function cleanLink(url: string): string {
+  const parsed = new URL(url);
+  const canonical = new URL(canonicalUrl(url));
+  canonical.protocol = parsed.protocol;
+  if (parsed.hostname.toLowerCase().startsWith("www.")) {
+    canonical.hostname = parsed.hostname.toLowerCase();
+  }
+  return canonical.toString();
+}
+
+/**
+ * The link that opens an event's page. `canonicalUrl` drops "www.", so the registration link shows
+ * how the site really spells itself: the same page is linked as written, and a www site keeps its www.
+ */
+export function publicUrl(event: { canonicalUrl: string; registerUrl: string | null }): string {
+  if (event.registerUrl === null) return event.canonicalUrl;
+  try {
+    if (canonicalUrl(event.registerUrl) === event.canonicalUrl) return event.registerUrl;
+    const page = new URL(event.canonicalUrl);
+    if (new URL(event.registerUrl).hostname !== `www.${page.hostname}`) return event.canonicalUrl;
+    page.hostname = `www.${page.hostname}`;
+    return page.toString();
+  } catch {
+    return event.canonicalUrl;
+  }
+}
+
 /** Lowercase, accents removed, punctuation collapsed to single spaces. */
 export function foldText(text: string): string {
   return text

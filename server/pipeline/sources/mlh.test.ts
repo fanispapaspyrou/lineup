@@ -37,6 +37,8 @@ describe("MlhSource", () => {
       prizes: null,
       tags: [],
       unverifiedFields: ["access"],
+      listingText:
+        "Hackathon: HackEPS\nDates: 2026-11-28 to 2026-11-29\nLocation: Lleida, Lleida, Spain\nEvent site: https://hackeps.dev/",
     });
     // The country is added when the listing leaves it out, so the location tier can see it.
     expect(

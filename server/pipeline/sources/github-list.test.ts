@@ -91,6 +91,27 @@ describe("GithubListSource", () => {
     expect(result.items[1]?.title).toBe("Apple — Internship - Software Development Engineer");
   });
 
+  it("never cuts rows in priority places, however long the list is", async () => {
+    const row = (place: string, n: number) =>
+      `| Co${String(n)} | Software Intern ${String(n)} | ${place} | [Apply](https://jobs.example/${String(n)}) | Dec 21 |`;
+    const markdown = [
+      "| Company | Position | Location | Apply | Date |",
+      "| --- | --- | --- | --- | --- |",
+      row("Berlin, Germany", 1),
+      row("Paris, France", 2),
+      row("Madrid, Spain", 3),
+      row("Αθήνα, Greece", 4),
+    ].join("\n");
+    const source = new GithubListSource(fakeHttp(markdown), {
+      name: "EU",
+      url: "https://raw.githubusercontent.com/org/repo/main/README.md",
+      priorityPattern: "(greece|athens)",
+      maxItems: 2,
+    });
+    const { items } = await source.fetch();
+    expect(items.map((item) => item.locationText)).toEqual(["Berlin, Germany", "Αθήνα, Greece"]);
+  });
+
   it("marks remote rows as online", async () => {
     const source = new GithubListSource(fakeHttp(SAMPLE_MD), {
       name: "Remote List",

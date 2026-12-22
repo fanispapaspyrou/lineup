@@ -40,12 +40,12 @@ const STAGE_PATTERNS: { stage: Stage; pattern: RegExp }[] = [
   {
     stage: "undergrad",
     pattern:
-      /(?:^|[^\p{L}\p{N}])(undergrad(?:uate)?s?|bachelor(?:'?s)?|university students?|college students?|προπτυχιακ\p{L}*)(?:$|[^\p{L}\p{N}])/u,
+      /(?:^|[^\p{L}\p{N}])(under ?grad(?:uate)?s?|bachelor(?:'?s)?|b\s?sc|προπτυχιακ\p{L}*)(?:$|[^\p{L}\p{N}])/u,
   },
   {
     stage: "grad",
     pattern:
-      /(?:^|[^\p{L}\p{N}])(master(?:'?s)?|ph\s*d|doctoral|postgrad(?:uate)?|graduate students?|μεταπτυχιακ\p{L}*|διδακτορικ\p{L}*)(?:$|[^\p{L}\p{N}])/u,
+      /(?:^|[^\p{L}\p{N}])(master(?:'?s)?|m\s?sc|ph\s*d|doctoral|post ?grad(?:uate)?s?|(?<!under )(?<!post )graduate students?|(?:undergraduate|undergrad)s?(?: students?)?(?: and| or| to)? (?:first year )?grad(?:uate)?s?|μεταπτυχιακ\p{L}*|διδακτορικ\p{L}*)(?:$|[^\p{L}\p{N}])/u,
   },
   {
     stage: "early_career",
@@ -68,6 +68,28 @@ const GREEK_AGE_RANGE =
  * undergrads/grads by matching only `early_career`.
  */
 const GENERIC_STUDENT = /(?:^|[^\p{L}\p{N}])(students?|φοιτητ\p{L}*)(?:$|[^\p{L}\p{N}])/u;
+
+/**
+ * Students of a university or college, at no particular level: "College students only", "students of
+ * a recognised university", "high school or college". Never a campus that only hosts the event, or
+ * university staff.
+ */
+const HIGHER_EDUCATION =
+  /(?:^|\s)(?:(?:university|college|higher education)(?: (?:and|or) (?:university|college|high school))? students?|(?<!high school )(?<!secondary school )students? (?:of|at|in|from|enrolled (?:at|in)) (?:\p{L}+ ){0,3}(?:university|universities|college|colleges)|high school(?: students?)?(?: and| or| to)? (?:university|college)|(?:university|college)(?: and| or)? high school)(?:\s|$)/u;
+/** "Bachelor's degree or above", "undergraduates and higher". */
+const OR_ABOVE = /(?:^|\s)(?:or|and) (?:above|higher)(?:\s|$)/u;
+/** "Above legal age of majority in country of residence": 18 almost everywhere. */
+const LEGAL_AGE =
+  /\b(?:above|over|of|reached|attained)\s+(?:the\s+)?(?:legal\s+age|age\s+of\s+(?:legal\s+)?majority)\b/i;
+/** Minors may come with someone's permission, or the sentence is about those not of age. */
+const MINORS_WELCOME =
+  /\b(?:not|or\s+have|guardians?|parent(?:s|al)?|consent|permission|minors?)\b/i;
+const AGE_OF_MAJORITY = 18;
+/** "Grades 5-8", "grades 6–8 and 9–12". */
+const SCHOOL_GRADES =
+  /\bgrades?\s*\d{1,2}\s*(?:to|[-–—])\s*\d{1,2}(?:\s*(?:,|and|&|or)\s*\d{1,2}\s*(?:to|[-–—])\s*\d{1,2})*\b/gi;
+/** The grades are who they teach or bring, not who takes part. */
+const FOR_ADULTS = /\b(?:teachers?|educators?|parents?|mentors?|instructors?)\b/i;
 
 /** Parses verified eligibility text into optional age bounds and exclusive stage list. */
 export function parseEligibility(eligibility: string | null): ParsedEligibility {
@@ -97,7 +119,7 @@ export function parseEligibility(eligibility: string | null): ParsedEligibility 
   } else {
     // Lower bound with explicit age context or unambiguous `18+` (never `30+ countries` or `60 ECTS`).
     const minMatch =
-      /\b(\d{2})\s*\+(?=\s*(?:$|[,.;:()\-–—]|only\b|years?\s*old\b|y\.?o\.?\b|and\b|or\b|in\b|from\b))|\bminimum\s+age(?:\s+of)?\s*(\d{2})\b|\bat\s+least\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b|\b(?:aged?\s+over|older\s+than)\s*(\d{2})\b|\b(\d{2})\s*(?:years?\s*old\s*)?(?:and|or)\s+older\b|\b(?:ages?|aged|be)\s+(\d{2})\s*(?:years?\s*old\s*)?(?:and|or)\s+(?:over|above)\b|\b(\d{2})\s*years?\s*old\s*(?:and|or)\s+(?:over|above)\b/i.exec(
+      /\b(?:ages?|aged|students?)\s+(\d{2})\s*\+|\b(\d{2})\s*\+(?=\s*(?:$|[,.;:()\-–—]|only\b|years?\s*old\b|y\.?o\.?\b|and\b|or\b|in\b|from\b))|\bminimum\s+age(?:\s+of)?\s*(\d{2})\b|\bat\s+least\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b|\b(?:aged?\s+over|older\s+than)\s*(\d{2})\b|\b(\d{2})\s*(?:years?\s*old\s*)?(?:and|or)\s+older\b|\b(?:ages?|aged|be|students?)\s+(\d{2})\s*(?:years?\s*old\s*)?(?:and|or)\s+(?:over|above)\b|\b(\d{2})\s*years?\s*old\s*(?:and|or)\s+(?:over|above)\b/i.exec(
         text,
       );
     if (minMatch !== null) {
@@ -109,14 +131,15 @@ export function parseEligibility(eligibility: string | null): ParsedEligibility 
             minMatch[4] ??
             minMatch[5] ??
             minMatch[6] ??
-            minMatch[7],
+            minMatch[7] ??
+            minMatch[8],
         ),
       );
       if (parsed !== null) minAge = parsed;
     }
     // Upper bound with explicit age context (never `up to 20 spots` or `max 30 participants`).
     const maxMatch =
-      /\bmax(?:imum)?\s+age(?:\s+of)?\s*(\d{2})\b|\b(?:aged?\s+)?under\s*(\d{2})(?=\s*(?:$|[,.;:()\-–—]|years?\s*old\b|y\.?o\.?\b|only\b))|\b(?:aged?\s+)?(?:up\s+to|max(?:imum)?(?:\s+of)?|<=|≤)\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b|\byounger\s+than\s*(\d{2})\b|\b(\d{2})\s*(?:years?\s*old\s*)?(?:and\s+under|or\s+younger)\b/i.exec(
+      /\bmax(?:imum)?\s+age(?:\s+of)?\s*(\d{2})\b|\b(?:aged?\s+)?under\s*(\d{2})(?=\s*(?:$|[,.;:()\-–—]|years?\s*(?:old|of\s+age)\b|y\.?o\.?\b|only\b))|\b(?:aged?\s+)?(?:up\s+to|max(?:imum)?(?:\s+of)?|<=|≤)\s*(\d{2})\s*(?:years?\s*old|y\.?o\.?)\b|\byounger\s+than\s*(\d{2})\b|\b(\d{2})\s*(?:years?\s*old\s*)?(?:and\s+under|or\s+younger)\b/i.exec(
         text,
       );
     if (maxMatch !== null) {
@@ -135,6 +158,16 @@ export function parseEligibility(eligibility: string | null): ParsedEligibility 
     }
   }
 
+  // Children's grades ("Grades 5-8"): everyone the app asks for is older.
+  const topGrade = FOR_ADULTS.test(text)
+    ? 0
+    : Math.max(0, ...(text.match(SCHOOL_GRADES)?.join(" ").match(/\d+/g) ?? []).map(Number));
+  if (maxAge === null && topGrade >= 1 && topGrade <= 8) {
+    // The database takes only 10–100, lowest first. A higher "18+" beside them is for helpers.
+    maxAge = Math.max(MIN_VALID_AGE, topGrade + 6);
+    if (minAge !== null && minAge > maxAge) minAge = null;
+  }
+
   // Only restrict `audience` when the eligibility line names specific stages without also welcoming
   // everyone/professionals/founders/builders or unqualified "students".
   const audience: Stage[] = [];
@@ -142,6 +175,17 @@ export function parseEligibility(eligibility: string | null): ParsedEligibility 
     for (const { stage, pattern } of STAGE_PATTERNS) {
       if (pattern.test(folded)) audience.push(stage);
     }
+    const add = (...stages: Stage[]): void => {
+      for (const stage of stages) if (!audience.includes(stage)) audience.push(stage);
+    };
+    const named = (stage: Stage): boolean => audience.includes(stage);
+    // "College students" and "high school or university" name no level: both kinds are welcome.
+    if (HIGHER_EDUCATION.test(folded) && !named("undergrad") && !named("grad"))
+      add("undergrad", "grad");
+    if (named("undergrad") && OR_ABOVE.test(folded)) add("grad");
+    // "From high school to Master level" includes the years between.
+    if (named("high_school") && named("grad")) add("undergrad");
+    if (audience.length === 0 && topGrade >= 9 && topGrade <= 12) add("high_school");
     const hasSpecificStudentStage = audience.some(
       (stage) => stage === "high_school" || stage === "undergrad" || stage === "grad",
     );
@@ -150,6 +194,17 @@ export function parseEligibility(eligibility: string | null): ParsedEligibility 
     if (!hasSpecificStudentStage && GENERIC_STUDENT.test(folded)) {
       audience.length = 0;
     }
+  }
+
+  // Organisers often tick "legal age" along with "high school students": leave that to scoring.
+  if (
+    minAge === null &&
+    maxAge === null &&
+    LEGAL_AGE.test(text) &&
+    !MINORS_WELCOME.test(text) &&
+    !STAGE_PATTERNS.some(({ stage, pattern }) => stage === "high_school" && pattern.test(folded))
+  ) {
+    minAge = AGE_OF_MAJORITY;
   }
 
   return { minAge, maxAge, audience };

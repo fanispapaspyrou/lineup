@@ -12,6 +12,11 @@ on:
         description: "Also re-extract up to N ready events (npm run scout -- --reextract N); empty for a normal run"
         required: false
         default: ""
+      listing_only:
+        description: "With reextract: only events read from a listing because their page was blocked"
+        type: boolean
+        required: false
+        default: false
       revalidate:
         description: "Also re-check every ready event's stored extraction with the current rules, no LLM calls (npm run scout -- --revalidate). Not with reextract."
         type: boolean
@@ -38,7 +43,10 @@ jobs:
       - run: npm ci
       - name: npm run scout
         run: |
-          if [ -z "$REEXTRACT" ] && [ "$REVALIDATE" = "true" ]; then
+          if [ -z "$REEXTRACT" ] && [ "$LISTING_ONLY" = "true" ]; then
+            echo "listing_only needs reextract: how many events to re-read" >&2
+            exit 1
+          elif [ -z "$REEXTRACT" ] && [ "$REVALIDATE" = "true" ]; then
             npm run scout -- --revalidate
           elif [ -z "$REEXTRACT" ]; then
             npm run scout
@@ -46,7 +54,11 @@ jobs:
             echo "use either reextract or revalidate, not both" >&2
             exit 1
           elif [[ "$REEXTRACT" =~ ^[1-9][0-9]{0,2}$ ]]; then
-            npm run scout -- --reextract "$REEXTRACT"
+            if [ "$LISTING_ONLY" = "true" ]; then
+              npm run scout -- --reextract "$REEXTRACT" --listing-only
+            else
+              npm run scout -- --reextract "$REEXTRACT"
+            fi
           else
             echo "reextract must be a whole number from 1 to 999" >&2
             exit 1
@@ -54,6 +66,7 @@ jobs:
         env:
           # Passed through env, never interpolated into the script: inputs are untrusted text.
           REEXTRACT: ${{ inputs.reextract || '' }}
+          LISTING_ONLY: ${{ inputs.listing_only && 'true' || 'false' }}
           REVALIDATE: ${{ inputs.revalidate && 'true' || 'false' }}
           LINEUP_MODE: live
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

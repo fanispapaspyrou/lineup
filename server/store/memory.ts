@@ -1,4 +1,4 @@
-import { calendarRefresh } from "../pipeline/calendar.js";
+import { calendarRefresh, listingRefresh } from "../pipeline/calendar.js";
 import { inWindow, profileHash } from "../scoring/match.js";
 import type {
   RegistrationUpdate,
@@ -152,12 +152,15 @@ export class MemoryStore implements Store {
         Object.assign(row, change);
         entry.closesAt = null;
         entry.updatedAt = now.toISOString();
-      } else if (
-        row.status === "pending_extraction" &&
-        event.source !== "luma" &&
-        event.source !== "ics"
-      )
-        row.listingText = event.listingText;
+      } else if (event.source !== "luma" && event.source !== "ics") {
+        const moved = listingRefresh(row, event);
+        if (moved === null) continue;
+        row.listingText = moved.listingText;
+        if (moved.dates === undefined) continue;
+        Object.assign(row, moved.dates);
+        entry.closesAt = null;
+        if (row.status === "ready") entry.updatedAt = now.toISOString();
+      }
     }
     return Promise.resolve();
   }
@@ -211,8 +214,8 @@ export class MemoryStore implements Store {
     return Promise.resolve(row === undefined ? null : { ...row });
   }
 
-  saveExtraction(extraction: CachedExtraction): Promise<void> {
-    this.extractions.set(extraction.url, { ...extraction });
+  saveExtraction(extraction: CachedExtraction, now: Date): Promise<void> {
+    this.extractions.set(extraction.url, { ...extraction, createdAt: now.toISOString() });
     return Promise.resolve();
   }
 
@@ -289,6 +292,18 @@ export class MemoryStore implements Store {
         row.updatedAt = now.toISOString();
         closed++;
       }
+    }
+    return Promise.resolve(closed);
+  }
+
+  closeEvents(eventIds: readonly number[], now: Date): Promise<number> {
+    let closed = 0;
+    for (const id of eventIds) {
+      const row = this.find(id);
+      if (row?.event.status !== "ready" || row.event.origin !== "scout") continue;
+      row.event.status = "closed";
+      row.updatedAt = now.toISOString();
+      closed++;
     }
     return Promise.resolve(closed);
   }

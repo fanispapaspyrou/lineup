@@ -23,6 +23,7 @@ import {
   type LlmEffort,
   type LlmModel,
 } from "./llm.js";
+import { publicUrl } from "./normalize.js";
 import { listingPage, readPage, type Page } from "./page.js";
 import type { StoredEvent } from "./types.js";
 
@@ -110,6 +111,22 @@ const BLOCKED_STATUSES = new Set([401, 403]);
  */
 const NOT_RELISTED = new Set(["rss", "page", "custom"]);
 
+/**
+ * A page that can't be reached at all (dead host, timeout, 5xx) is retried for this long since it
+ * first failed; then the source's listing text is used instead, if it gave any.
+ */
+export const UNREACHABLE_LISTING_AFTER_MS = 3 * 86_400_000;
+/** With no listing text either, the event is dropped after this long. */
+export const UNREACHABLE_DROP_AFTER_MS = 5 * 86_400_000;
+
+/**
+ * Setting that holds when an event's page started failing ("" once it answers again). Kept apart
+ * from the event's attempt count, which is for unusable answers: outages must not use those up.
+ */
+function unreachableKey(eventId: number): string {
+  return `page-unreachable-since:${String(eventId)}`;
+}
+
 /** Blocked pages (with no listing to fall back on) of one source in one run before a warning. */
 export const PAGES_BLOCKED_NOTICE_AFTER = 3;
 
@@ -119,6 +136,34 @@ function message(error: unknown): string {
 
 export function monthStart(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+/**
+ * Event URLs are stored without "www." (so two spellings dedupe), but some sites answer only on
+ * www: when the bare host can't be reached at all, that spelling is tried once. Returns the URL
+ * that answered, so links can point at it.
+ */
+async function fetchPage(http: Http, url: string): Promise<{ url: string; html: string }> {
+  try {
+    return { url, html: await http.getText(url) };
+  } catch (error) {
+    const www = new URL(url);
+    // An HTTP status means the host answered; a deep subdomain never has a www twin.
+    if (
+      error instanceof HttpError ||
+      error instanceof UnsafeUrlError ||
+      www.hostname.startsWith("www.") ||
+      www.hostname.split(".").length > 3
+    ) {
+      throw error;
+    }
+    www.hostname = `www.${www.hostname}`;
+    try {
+      return { url: www.href, html: await http.getText(www.href) };
+    } catch {
+      throw error;
+    }
+  }
 }
 
 type CallResult =
@@ -147,6 +192,8 @@ export interface EnrichOptions {
    * reusing the cached answer, so a prompt-only change takes effect.
    */
   reextractIds?: readonly number[];
+  /** With `reextractIds`: leave an event alone unless its own page can be read (no listing text). */
+  pageOnly?: boolean;
   /**
    * Revalidation: work only these (requeued) events, re-checking their stored answer against the
    * page as it is now with the current validation rules. Never calls the LLM: an event with no
@@ -290,6 +337,8 @@ export async function enrichPending(
     const label = `extract event ${String(event.id)}`;
     const now = (): Date => deps.now();
     let page: Page;
+    /** Where the page really answered, when that isn't its stored URL. */
+    let workingUrl: string | null = null;
     try {
       if (event.origin === "link") {
         const fetcher =
@@ -302,7 +351,12 @@ export async function enrichPending(
         if (html.length > MAX_PAGE_BYTES) throw new Error("page too large");
         page = readPage(event.canonicalUrl, html);
       } else {
-        page = readPage(event.canonicalUrl, await deps.http.getText(event.canonicalUrl));
+        const fetched = await fetchPage(deps.http, event.canonicalUrl);
+        if (fetched.url !== event.canonicalUrl) workingUrl = fetched.url;
+        page = readPage(event.canonicalUrl, fetched.html);
+        // It answers again: a later outage starts its own count.
+        if (await store.getSetting(unreachableKey(event.id)))
+          await store.saveSetting(unreachableKey(event.id), "", now());
       }
     } catch (error) {
       if (revalidate) {
@@ -322,25 +376,50 @@ export async function enrichPending(
         continue;
       }
       const blocked = error instanceof HttpError && BLOCKED_STATUSES.has(error.status);
-      if (blocked && event.listingText !== undefined) {
+      const gone = error instanceof HttpError && GONE_STATUSES.has(error.status);
+      if (
+        reextract !== undefined &&
+        !gone &&
+        (!blocked ||
+          options.pageOnly === true ||
+          (await store.getExtraction(event.canonicalUrl)) !== null)
+      ) {
+        // The event already has facts read from its page (thinner listing data must not replace
+        // them), or this run is only after the page itself.
+        errors.push(`${label}: page fetch failed, left unchanged: ${message(error)}`);
+        continue;
+      }
+      let unreachableMs = 0;
+      if (!blocked && !gone) {
+        const since = Date.parse((await store.getSetting(unreachableKey(event.id))) ?? "");
+        if (Number.isNaN(since)) {
+          await store.saveSetting(unreachableKey(event.id), now().toISOString(), now());
+        } else unreachableMs = now().getTime() - since;
+      }
+      if (
+        (blocked || unreachableMs >= UNREACHABLE_LISTING_AFTER_MS) &&
+        event.listingText !== undefined
+      ) {
         // Weaker evidence than the page, but real data: fields it lacks stay unverified.
         page = listingPage(
           event.canonicalUrl,
           event.listingText,
           event.source === "rss" ? "feed" : "listing",
         );
-        fromListing++;
+        if (blocked) fromListing++;
+        else errors.push(`${label}: page unreachable for days, read from its listing`);
       } else {
         errors.push(`${label}: page fetch failed: ${message(error)}`);
         if (blocked)
           blockedBySource.set(event.source, (blockedBySource.get(event.source) ?? 0) + 1);
         // A gone page counts against the event, and so does a blocked RSS or `page` post with no text
         // to read: feeds and listing pages show only their newest posts, so it would otherwise wait forever. Other sources
-        // re-list their events while upcoming (and may gain listing text), so they are just retried,
-        // as is anything else (site down today).
-        const gone = error instanceof HttpError && GONE_STATUSES.has(error.status);
+        // re-list their events while upcoming (and may gain listing text), so they are just retried.
+        // Anything else (site down today) is retried for days, but not forever.
         if (gone || (blocked && NOT_RELISTED.has(event.source))) {
           await store.failExtraction(event.id, MAX_EXTRACT_ATTEMPTS, now());
+        } else if (unreachableMs >= UNREACHABLE_DROP_AFTER_MS && event.origin === "scout") {
+          await store.failExtraction(event.id, 1, now());
         } else {
           await store.deferExtraction(event.id, now());
         }
@@ -482,6 +561,13 @@ export async function enrichPending(
     }
 
     const status = decideStatus(validated.update, validated.isTech, now(), validated.unusedEndsAt);
+    if (
+      workingUrl !== null &&
+      publicUrl({ ...validated.update, canonicalUrl: event.canonicalUrl }) === event.canonicalUrl
+    ) {
+      // The stored URL doesn't open for users either: link to the page that does (it has the form).
+      validated.update.registerUrl = workingUrl;
+    }
     await store.applyExtraction(event.id, validated.update, status, now(), {
       keepRatedAt: revalidate,
       closesAt: undatedClosesAt(validated),

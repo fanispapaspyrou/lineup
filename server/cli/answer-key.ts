@@ -132,18 +132,33 @@ if (budgetUsd < 0.5) {
 const llm = new AnthropicLlm(new Anthropic({ apiKey, timeout: 90_000, maxRetries: 2 }), 90_000);
 const errors: string[] = [];
 const stats: EnrichStats = { llmCalls: 0, costUsd: 0, extracted: 0 };
-await enrichPending(
-  {
-    config: { ...config, limits: { ...config.limits, maxLlmCallsPerRun: 60 } },
-    store,
-    http,
-    llm,
-    now: () => now,
-    monthlyBudgetUsd: budgetUsd,
-  },
-  0,
-  errors,
-  stats,
+// Pages don't depend on each other: a few lanes at once, sharing the budget through the store.
+const LANES = 4;
+const pageIds = [...idByPage.values()];
+await Promise.all(
+  Array.from({ length: LANES }, (_, lane) =>
+    enrichPending(
+      {
+        config: {
+          ...config,
+          limits: {
+            ...config.limits,
+            maxLlmCallsPerRun: 60,
+            maxEscalationsPerRun: Math.ceil(config.limits.maxEscalationsPerRun / LANES),
+          },
+        },
+        store,
+        http,
+        llm,
+        now: () => now,
+        monthlyBudgetUsd: budgetUsd,
+      },
+      0,
+      errors,
+      stats,
+      { onlyIds: pageIds.filter((_id, index) => index % LANES === lane) },
+    ),
+  ),
 );
 
 const results: { page: string; result: FieldResult }[] = [];

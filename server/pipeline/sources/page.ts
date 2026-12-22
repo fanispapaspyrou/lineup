@@ -8,7 +8,11 @@ import type { Source, SourceResult } from "./types.js";
 export interface PageSourceConfig {
   name: string;
   url: string;
-  /** Regular expression an absolute link must match to count as an event (e.g. the site's post URLs). */
+  /**
+   * Regular expression an absolute link must match to count as an event (e.g. the site's post URLs).
+   * A group named `title` marks the part of the URL that spells the event's name, for sites whose
+   * links only say "View details".
+   */
   linkPattern: string;
   type?: EventType | undefined;
   /** Fetch through Firecrawl even when a plain fetch works: for listings built by JavaScript. */
@@ -26,6 +30,23 @@ const HINT =
 /** Only in parentheses, or as the very end of the link text: never from inside a real title. */
 const LINK_HINT = new RegExp(`\\s*\\(\\s*(?:${HINT})\\s*\\)|\\s*\\b(?:${HINT})\\s*$`, "gi");
 
+/** Inside a link that wraps a whole card: its heading, or the part its site calls a name or title. */
+const CARD_TITLE =
+  /<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>|<(\w+)\b[^>]*\bclass\s*=\s*["'][^"']*(?:name|title)[^"']*["'][^>]*>([\s\S]*?)<\/\3>/i;
+
+function linkTitle(inner: string): string {
+  const clean = (html: string): string =>
+    cleanText(decodeEntities(html.replace(/<[^>]+>/g, " ")).replace(LINK_HINT, " "));
+  const card = CARD_TITLE.exec(inner);
+  const heading = clean(card?.[2] ?? card?.[4] ?? "");
+  return heading.length >= MIN_TITLE_LENGTH ? heading : clean(inner);
+}
+
+/** "ai-hackathon-greece-2027" → "ai hackathon greece 2027" ("amp" is a slugged "&"). */
+function slugTitle(slug: string): string {
+  return cleanText(slug.replace(/[-_]+/g, " ").replace(/\bamp\b/g, "&"));
+}
+
 /** Each link on the page whose URL matches `pattern`, with its text; first occurrence wins. */
 export function matchingLinks(
   html: string,
@@ -34,9 +55,9 @@ export function matchingLinks(
 ): { url: string; title: string }[] {
   const found = new Map<string, string>();
   for (const match of html.matchAll(
-    /<a\b[^>]*\shref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi,
+    /<a\b[^>]*\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)<\/a>/gi,
   )) {
-    const raw = decodeEntities(match[1] ?? match[2] ?? "").trim();
+    const raw = decodeEntities(match[1] ?? match[2] ?? match[3] ?? "").trim();
     let url: string;
     try {
       const parsed = new URL(raw, pageUrl);
@@ -46,10 +67,12 @@ export function matchingLinks(
     } catch {
       continue;
     }
-    if (url === pageUrl || !pattern.test(url)) continue;
-    const text = decodeEntities((match[3] ?? "").replace(/<[^>]+>/g, " "));
-    const title = cleanText(text.replace(LINK_HINT, " "));
-    if (title.length < MIN_TITLE_LENGTH) continue;
+    const matched = pattern.exec(url);
+    if (url === pageUrl || matched === null) continue;
+    const named = matched.groups?.["title"];
+    const title = named === undefined ? linkTitle(match[4] ?? "") : slugTitle(named);
+    // A title spelled by the URL is never a menu item, however short ("devfest 2027").
+    if (named === undefined ? title.length < MIN_TITLE_LENGTH : title === "") continue;
     if (!found.has(url)) found.set(url, title);
   }
   return [...found].map(([url, title]) => ({ url, title }));

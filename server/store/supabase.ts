@@ -1,4 +1,4 @@
-import { calendarRefresh } from "../pipeline/calendar.js";
+import { calendarRefresh, listingRefresh } from "../pipeline/calendar.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database, Json } from "../db/database.types.js";
@@ -448,16 +448,57 @@ export class SupabaseStore implements Store {
       );
       return;
     }
-    check(
-      "refresh listing text",
+    const row = check(
+      "read listing evidence",
       await this.db
         .from("events")
-        .update({ listing_text: event.listingText })
+        .select(
+          "id, status, updated_at, listing_text, timezone, unverified_fields, dedupe_hash, starts_at, ends_at",
+        )
         .eq("source", event.source)
         .eq("source_id", event.sourceId)
         .eq("origin", "scout")
-        // Only while it can still be used: an extracted event keeps the evidence it was judged on.
-        .eq("status", "pending_extraction"),
+        .in("status", ["pending_extraction", "ready"])
+        .maybeSingle(),
+    );
+    if (row === null) return;
+    const change = listingRefresh(
+      {
+        status: statusSchema.parse(row.status),
+        dedupeHash: row.dedupe_hash,
+        timezone: row.timezone,
+        unverifiedFields: row.unverified_fields,
+        startsAt: iso(row.starts_at),
+        endsAt: iso(row.ends_at),
+        ...(row.listing_text === null ? {} : { listingText: row.listing_text }),
+      },
+      event,
+    );
+    if (change === null) return;
+    const { dates } = change;
+    check(
+      "refresh listing",
+      await this.db
+        .from("events")
+        .update({
+          listing_text: change.listingText,
+          ...(dates === undefined
+            ? {}
+            : {
+                dedupe_hash: dates.dedupeHash,
+                starts_at: dates.startsAt,
+                ends_at: dates.endsAt,
+                timezone: dates.timezone,
+                apply_deadline: null,
+                closes_at: null,
+                unverified_fields: dates.unverifiedFields,
+                // A waiting event keeps its place in the extraction queue.
+                ...(row.status === "ready" ? { updated_at: now.toISOString() } : {}),
+              }),
+        })
+        .eq("id", row.id)
+        .eq("status", row.status)
+        .eq("updated_at", row.updated_at),
     );
   }
 
@@ -516,6 +557,7 @@ export class SupabaseStore implements Store {
       inputTokens: row.input_tokens,
       outputTokens: row.output_tokens,
       costUsd: row.cost_usd,
+      createdAt: new Date(row.created_at).toISOString(),
     };
   }
 
@@ -661,6 +703,21 @@ export class SupabaseStore implements Store {
         .update({ status: "closed", updated_at: now.toISOString() })
         .eq("status", "ready")
         .lt("closes_at", now.toISOString())
+        .select("id"),
+    );
+    return rows.length;
+  }
+
+  async closeEvents(eventIds: readonly number[], now: Date): Promise<number> {
+    if (eventIds.length === 0) return 0;
+    const rows = checkData(
+      "close events",
+      await this.db
+        .from("events")
+        .update({ status: "closed", updated_at: now.toISOString() })
+        .in("id", [...eventIds])
+        .eq("status", "ready")
+        .eq("origin", "scout")
         .select("id"),
     );
     return rows.length;

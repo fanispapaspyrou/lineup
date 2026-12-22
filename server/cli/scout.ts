@@ -27,6 +27,8 @@ const { values } = parseArgs({
     reextract: { type: "string" },
     /** With --reextract: only events whose payoff the prize rules may change (issue #45). */
     "prizes-only": { type: "boolean", default: false },
+    /** With --reextract: only events read from a listing because their page was blocked. */
+    "listing-only": { type: "boolean", default: false },
     /** Re-check every ready event's stored answer with the current validation rules (no LLM calls). */
     revalidate: { type: "boolean", default: false },
   },
@@ -37,8 +39,8 @@ if (reextract !== undefined && !(Number.isInteger(reextract) && reextract > 0)) 
   console.error("--reextract needs a positive whole number of events");
   process.exit(2);
 }
-if (values["prizes-only"] && reextract === undefined) {
-  console.error("--prizes-only needs --reextract N");
+if ((values["prizes-only"] || values["listing-only"]) && reextract === undefined) {
+  console.error("--prizes-only and --listing-only need --reextract N");
   process.exit(2);
 }
 if (reextract !== undefined && values.revalidate) {
@@ -81,7 +83,11 @@ try {
   const summary = await runPipeline(
     deps,
     reextract !== undefined
-      ? { reextract, prizesOnly: values["prizes-only"] }
+      ? {
+          reextract,
+          prizesOnly: values["prizes-only"],
+          listingOnly: values["listing-only"],
+        }
       : { revalidate: values.revalidate },
   );
   if (values.revalidate) {

@@ -12,7 +12,7 @@ import { prizeCash, STRONG_PRIZE_CASH } from "./extract.js";
 import { FirecrawlFallbackHttp, FirecrawlScraper, ScrapeBudget } from "./firecrawl.js";
 import { mergeDuplicates } from "./duplicates.js";
 import { applyRules } from "./filter.js";
-import { FetchHttp, ReplayHttp, type Http } from "./http.js";
+import { FetchHttp, HttpError, ReplayHttp, type Http } from "./http.js";
 import { AnthropicLlm, ReplayLlm, type LlmClient } from "./llm.js";
 import { normalizeItem } from "./normalize.js";
 import { negligiblePrizes, prizesPending } from "./prizes.js";
@@ -115,6 +115,11 @@ export interface RunOptions {
    */
   prizesOnly?: boolean;
   /**
+   * With `reextract`: only events whose current facts came from the source's listing because their
+   * page was blocked, to read the page itself now.
+   */
+  listingOnly?: boolean;
+  /**
    * Re-check every ready event's stored extraction against its page with the current validation
    * rules, without LLM calls (after a validation change). Not combined with `reextract`.
    */
@@ -137,11 +142,11 @@ async function reextractReady(
   limit: number,
   now: Date,
   deadlineAt: number,
-  prizesOnly: boolean,
+  pick: { prizesOnly: boolean; listingOnly: boolean },
 ): Promise<void> {
   const { limits } = deps.config;
   const includeLinks = deps.linkHttp !== undefined;
-  const ids = await pickForReextraction(deps.store, now, limit, { includeLinks, prizesOnly });
+  const ids = await pickForReextraction(deps.store, now, limit, { includeLinks, ...pick });
   errors.push(`re-extracting ${String(ids.length)} ready events`);
   const stopped = /stopped for this run|monthly budget \(|call cap \(|time budget reached/;
   // A cap, outage or the time budget hit by the normal pass stops re-extraction before it starts.
@@ -174,6 +179,7 @@ async function reextractReady(
       };
       await enrichPending({ ...deps, config }, runId, errors, stats, {
         reextractIds: chunk,
+        pageOnly: pick.listingOnly,
         deadlineAt,
       });
     } finally {
@@ -253,6 +259,67 @@ export function prizeRulesMayChange(
   return payoff >= 2 && prizes !== null && (prizeCash(prizes) ?? 0) < STRONG_PRIZE_CASH;
 }
 
+/** Events whose latest answer came from the source's listing text, not from their own page. */
+async function readFromListing(
+  store: PipelineDeps["store"],
+  events: readonly StoredEvent[],
+): Promise<StoredEvent[]> {
+  const found: StoredEvent[] = [];
+  for (const event of events) {
+    const listing = await store.getExtraction(`${event.canonicalUrl}#listing`);
+    if (listing === null) continue;
+    const page = await store.getExtraction(event.canonicalUrl);
+    if (page === null || (page.createdAt ?? "") < (listing.createdAt ?? "")) found.push(event);
+  }
+  return found;
+}
+
+/** Each ready event's page is checked once in this many runs (two runs a day: once a week). */
+export const GONE_CHECK_RUNS = 14;
+const RUN_INTERVAL_MS = 12 * 3_600_000;
+const GONE_CHECK_CONCURRENCY = 4;
+const GONE_CHECK_BUDGET_MS = 90_000;
+
+async function isGone(http: Http, url: string): Promise<boolean> {
+  try {
+    await http.getText(url);
+    return false;
+  } catch (error) {
+    // Only the site saying so counts: a timeout, a block or an outage is not a removed event.
+    return error instanceof HttpError && (error.status === 404 || error.status === 410);
+  }
+}
+
+/**
+ * Closes ready scout events whose page now answers 404 or 410 twice: cancelled hackathons and
+ * filled internships otherwise stay in feeds until their date passes, or forever when undated. Plain
+ * fetches only (no Firecrawl, no LLM), a slice of the events each run.
+ */
+export async function closeGoneEvents(store: Store, http: Http, now: Date): Promise<StoredEvent[]> {
+  const slice = Math.floor(now.getTime() / RUN_INTERVAL_MS) % GONE_CHECK_RUNS;
+  const queue = (await store.readyEvents(now)).filter(
+    (event) => event.origin === "scout" && event.id % GONE_CHECK_RUNS === slice,
+  );
+  const deadline = Date.now() + GONE_CHECK_BUDGET_MS;
+  const suspects: StoredEvent[] = [];
+  const worker = async (): Promise<void> => {
+    for (let event = queue.shift(); event !== undefined; event = queue.shift()) {
+      if (Date.now() >= deadline) return;
+      if (await isGone(http, event.canonicalUrl)) suspects.push(event);
+    }
+  };
+  await Promise.all(Array.from({ length: GONE_CHECK_CONCURRENCY }, worker));
+  const gone: StoredEvent[] = [];
+  for (const event of suspects) {
+    if (await isGone(http, event.canonicalUrl)) gone.push(event);
+  }
+  await store.closeEvents(
+    gone.map((event) => event.id),
+    now,
+  );
+  return gone;
+}
+
 /**
  * Ready events to re-extract: events never extracted with the payoff/hands-on ratings first (so
  * repeated runs finish that rollout instead of redoing the same events, including ones whose page
@@ -263,9 +330,10 @@ export async function pickForReextraction(
   store: PipelineDeps["store"],
   now: Date,
   limit: number,
-  options: { includeLinks?: boolean; prizesOnly?: boolean } = {},
+  options: { includeLinks?: boolean; prizesOnly?: boolean; listingOnly?: boolean } = {},
 ): Promise<number[]> {
-  return (await store.readyEvents(now))
+  const ready = await store.readyEvents(now);
+  return (options.listingOnly === true ? await readFromListing(store, ready) : ready)
     .filter((event) => event.origin === "scout" || options.includeLinks === true)
     .filter((event) => options.prizesOnly !== true || prizeRulesMayChange(event))
     .sort((a, b) => {
@@ -400,16 +468,23 @@ export async function runPipeline(
       await enrichPending(deps, runId, errors, llm, { deadlineAt });
       itemsNew += await pollCustomSources(deps, runId, errors, llm, startedAt, deadlineAt);
       if (options.reextract !== undefined && options.reextract > 0) {
-        await reextractReady(
-          deps,
-          runId,
-          errors,
-          llm,
-          options.reextract,
-          startedAt,
-          deadlineAt,
-          options.prizesOnly === true,
-        );
+        await reextractReady(deps, runId, errors, llm, options.reextract, startedAt, deadlineAt, {
+          prizesOnly: options.prizesOnly === true,
+          listingOnly: options.listingOnly === true,
+        });
+      }
+    }
+    // Events whose page the site has removed. Housekeeping, like the two steps below.
+    if (options.revalidate !== true) {
+      try {
+        const gone = await closeGoneEvents(deps.store, deps.sourceHttp, deps.now());
+        if (gone.length > 0) {
+          errors.push(
+            `closed ${String(gone.length)} events whose page is gone: ${gone.map((event) => String(event.id)).join(", ")}`,
+          );
+        }
+      } catch (error) {
+        errors.push(`checking for removed pages failed: ${String(error)}`);
       }
     }
     // Undated events whose year-less page dates have now passed (SPEC Ingestion step 4).

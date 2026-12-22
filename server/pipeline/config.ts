@@ -98,6 +98,12 @@ export const scoutConfigSchema = z.strictObject({
             .min(1)
             .refine(isValidRegExp, "must be a valid regular expression")
             .optional(),
+          /** Rows in these places survive the `maxItems` cut (case-insensitive). */
+          priorityPattern: z
+            .string()
+            .min(1)
+            .refine(isValidRegExp, "must be a valid regular expression")
+            .optional(),
           maxItems: z.number().int().positive().max(200).optional(),
         }),
         // Global developer conferences JSON dataset (developers.events/all-events.json).
@@ -105,6 +111,12 @@ export const scoutConfigSchema = z.strictObject({
           kind: z.literal("developers-events"),
           ...feedOptions,
           locationPattern: z
+            .string()
+            .min(1)
+            .refine(isValidRegExp, "must be a valid regular expression")
+            .optional(),
+          /** Rows in these places survive the `maxItems` cut (case-insensitive). */
+          priorityPattern: z
             .string()
             .min(1)
             .refine(isValidRegExp, "must be a valid regular expression")

@@ -202,6 +202,119 @@ export function storeContract(
       expect((await store.getEvent(id))?.status).toBe("extraction_failed");
     });
 
+    it("moves a ready event when its listed dates change, keeping what its page said", async () => {
+      const store = await open();
+      const event = scouted({
+        listingText:
+          "Hackathon: X\nSubmission period: Jan 09 - 10, 2099\nParticipants registered: 1",
+      });
+      const id = await store.insertIfNew(event, now);
+      if (id === null) throw new Error("not inserted");
+      const facts = update({
+        timezone: "UTC",
+        eligibility: "Ages 13+",
+        applyDeadline: "2099-01-20T21:59:59.000Z",
+      });
+      await store.applyExtraction(id, facts, "ready", now);
+      const before = await store.getEvent(id);
+
+      // More sign-ups is not a new date.
+      const moreSignups = event.listingText?.replace("registered: 1", "registered: 40") ?? "";
+      await store.refreshListingText({ ...event, listingText: moreSignups }, later);
+      expect(await store.getEvent(id)).toEqual(before);
+
+      const moved = {
+        ...event,
+        listingText: event.listingText?.replace("Jan 09 - 10", "Jan 30 - 31") ?? "",
+        timezone: "UTC",
+        startsAt: "2099-01-30T00:00:00.000Z",
+        endsAt: "2099-01-31T23:59:59.000Z",
+      };
+      await store.refreshListingText(moved, later);
+      const after = await store.getEvent(id);
+      expect(after).toMatchObject({
+        status: "ready",
+        startsAt: moved.startsAt,
+        endsAt: moved.endsAt,
+        applyDeadline: null,
+        eligibility: "Ages 13+",
+        listingText: moved.listingText,
+      });
+      expect(after?.unverifiedFields).toEqual(expect.arrayContaining(["time", "deadline"]));
+    });
+
+    it("keeps hours read from the page on days the listing agrees with, and moves waiting events", async () => {
+      const store = await open();
+      const listed = (dates: string, startsAt: string, endsAt: string) =>
+        scouted({ listingText: `Submission period: ${dates}`, timezone: "UTC", startsAt, endsAt });
+      const event = listed("Jan 09 - 10", "2099-01-09T00:00:00.000Z", "2099-01-10T23:59:59.000Z");
+      const id = await store.insertIfNew(event, now);
+      if (id === null) throw new Error("not inserted");
+      const longer = {
+        ...event,
+        listingText: "Submission period: Jan 09 - 12",
+        endsAt: "2099-01-12T23:59:59.000Z",
+      };
+      // Still waiting for its page: the listing is all it has, so its dates follow it.
+      await store.refreshListingText(longer, now);
+      expect((await store.getEvent(id))?.endsAt).toBe(longer.endsAt);
+
+      // The page was read after the listing changed: same days, better hours, a real deadline.
+      const read = update({
+        timezone: "UTC",
+        startsAt: "2099-01-09T18:00:00.000Z",
+        endsAt: "2099-01-14T12:00:00.000Z",
+        applyDeadline: "2099-01-08T12:00:00.000Z",
+      });
+      await store.applyExtraction(id, read, "ready", now);
+      const agreed = {
+        ...event,
+        listingText: "Submission period: Jan 09 - 14",
+        endsAt: "2099-01-14T23:59:59.000Z",
+      };
+      await store.refreshListingText(agreed, later);
+      expect(await store.getEvent(id)).toMatchObject({
+        startsAt: read.startsAt,
+        endsAt: read.endsAt,
+        applyDeadline: read.applyDeadline,
+        listingText: agreed.listingText,
+      });
+
+      // Only the end moves: the start keeps its hours.
+      const extended = {
+        ...event,
+        listingText: "Submission period: Jan 09 - 20",
+        endsAt: "2099-01-20T23:59:59.000Z",
+      };
+      await store.refreshListingText(extended, later);
+      expect(await store.getEvent(id)).toMatchObject({
+        startsAt: read.startsAt,
+        endsAt: extended.endsAt,
+        applyDeadline: null,
+      });
+
+      // A source that lists exact times (CTFtime) moves the hours too.
+      const exact = {
+        ...event,
+        listingText: "Dates: 2099-01-09T20:00:00+00:00 to 2099-01-20T20:00:00+00:00 (UTC)",
+      };
+      await store.refreshListingText(exact, later);
+      expect(await store.getEvent(id)).toMatchObject({
+        startsAt: "2099-01-09T20:00:00.000Z",
+        endsAt: "2099-01-20T20:00:00.000Z",
+      });
+    });
+
+    it("closes only ready scout events", async () => {
+      const store = await open();
+      const id = await store.insertIfNew(scouted(), now);
+      if (id === null) throw new Error("not inserted");
+      expect(await store.closeEvents([id], now)).toBe(0);
+      await store.applyExtraction(id, update(), "ready", now);
+      expect(await store.closeEvents([id], later)).toBe(1);
+      expect((await store.getEvent(id))?.status).toBe("closed");
+    });
+
     it("refreshes listing text only while pending", async () => {
       const store = await open();
       const event = scouted({ listingText: "old" });
@@ -228,7 +341,7 @@ export function storeContract(
         costUsd: 0.000035,
       };
       await store.saveExtraction(cached, now);
-      expect(await store.getExtraction(url)).toEqual(cached);
+      expect(await store.getExtraction(url)).toEqual({ ...cached, createdAt: now.toISOString() });
       await store.saveExtraction(
         { ...cached, model: "claude-sonnet-5-5", contentHash: "h2" },
         later,
