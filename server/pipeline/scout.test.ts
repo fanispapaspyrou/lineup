@@ -11,6 +11,7 @@ import { HttpError, type Http } from "./http.js";
 import { LlmError, type LlmClient } from "./llm.js";
 import { canonicalUrl, normalizeItem, publicUrl } from "./normalize.js";
 import {
+  closeDelisted,
   closeGoneEvents,
   GONE_CHECK_RUNS,
   createReplayDeps,
@@ -361,6 +362,40 @@ describe("runPipeline (replay)", () => {
       },
     );
     expect((await deps.store.getEvent(first.id))?.status).toBe("pending_extraction");
+  });
+
+  it("closes events a complete listing dropped twice in a row, and never on a broken listing", async () => {
+    const { deps } = await withPages(() => null);
+    await runPipeline(deps);
+    const { store } = deps;
+    const own = (await store.eventsByStatus("ready", 10)).filter((e) => e.source === "devpost");
+    const [removed] = own;
+    if (removed === undefined) throw new Error("no ready devpost event");
+    const all = new Set(own.map((event) => event.sourceId));
+    const without = new Set([...all].filter((id) => id !== removed.sourceId));
+    const status = async () => (await store.getEvent(removed.id))?.status;
+
+    expect(await closeDelisted(store, "devpost", without, deps.now())).toEqual([]);
+    // Listed again in between: one bad listing, not a removed event.
+    await closeDelisted(store, "devpost", all, deps.now());
+    await closeDelisted(store, "devpost", without, deps.now());
+    expect(await status()).toBe("ready");
+    const notes = await closeDelisted(store, "devpost", without, deps.now());
+    expect(notes).toEqual([`closed 1 events devpost no longer lists: ${String(removed.id)}`]);
+    expect(await status()).toBe("closed");
+
+    // A listing that suddenly lacks most events says nothing about any of them.
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      ...removed,
+      id: 1000 + index,
+      sourceId: `x${String(index)}`,
+    }));
+    store.readyEvents = () => Promise.resolve(many);
+    for (let run = 0; run < 2; run++) {
+      expect((await closeDelisted(store, "devpost", new Set(), deps.now()))[0]).toMatch(
+        /none closed/,
+      );
+    }
   });
 
   it("closes events whose page is gone, but not ones that time out or refuse us", async () => {

@@ -326,6 +326,36 @@ export async function closeGoneEvents(store: Store, http: Http, now: Date): Prom
   return gone;
 }
 
+/** More missing events than this share of a source's own (and than 10) is a broken listing. */
+const DELISTED_MAX_SHARE = 0.2;
+
+/**
+ * Closes a source's upcoming events that its complete listing no longer has, two runs in a row:
+ * hackathons their organisers deleted, on sites whose pages block us (Devpost). Returns run notes.
+ */
+export async function closeDelisted(
+  store: Store,
+  source: string,
+  listed: ReadonlySet<string>,
+  now: Date,
+): Promise<string[]> {
+  const own = (await store.readyEvents(now)).filter(
+    (event) => event.origin === "scout" && event.source === source,
+  );
+  const missing = own.filter((event) => !listed.has(event.sourceId)).map((event) => event.id);
+  if (missing.length > Math.max(10, own.length * DELISTED_MAX_SHARE)) {
+    return [`${source}: ${String(missing.length)} events missing from its listing, none closed`];
+  }
+  const key = `delisted:${source}`;
+  const before = new Set(((await store.getSetting(key)) ?? "").split(","));
+  const removed = missing.filter((id) => before.has(String(id)));
+  await store.closeEvents(removed, now);
+  await store.saveSetting(key, missing.filter((id) => !removed.includes(id)).join(","), now);
+  return removed.length === 0
+    ? []
+    : [`closed ${String(removed.length)} events ${source} no longer lists: ${removed.join(", ")}`];
+}
+
 /**
  * Ready events to re-extract: events never extracted with the payoff/hands-on ratings first (so
  * repeated runs finish that rollout instead of redoing the same events, including ones whose page
@@ -393,6 +423,8 @@ export async function runPipeline(
     const survivors: ScoutedEvent[] = [];
     const registrations = new Map<string, RegistrationUpdate>();
     const priority = { confirmed: 0, open: 1, waitlist: 2, "sold-out": 3, cancelled: 4 };
+    /** Complete listings read this run, by source. */
+    const listings = new Map<string, Set<string>>();
     const fetchErrors = new Map<string, string | null>();
     for (const source of sources) {
       if (source.cadence === "weekly" && deps.mode === "live") {
@@ -420,6 +452,7 @@ export async function runPipeline(
           );
         }
         errors.push(...result.warnings);
+        if (result.listedIds !== undefined) listings.set(source.name, new Set(result.listedIds));
         itemsFetched += result.items.length;
         for (const item of result.items) {
           const event = normalizeItem(item);
@@ -488,6 +521,9 @@ export async function runPipeline(
           errors.push(
             `closed ${String(gone.length)} events whose page is gone: ${gone.map((event) => String(event.id)).join(", ")}`,
           );
+        }
+        for (const [source, listed] of listings) {
+          errors.push(...(await closeDelisted(deps.store, source, listed, deps.now())));
         }
       } catch (error) {
         errors.push(`checking for removed pages failed: ${String(error)}`);

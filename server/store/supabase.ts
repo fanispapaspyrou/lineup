@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database, Json } from "../db/database.types.js";
 import { eventTypeSchema } from "../pipeline/event-type.js";
+import { cityName, countryName } from "../pipeline/places.js";
 import { inWindow, profileHash } from "../scoring/match.js";
 import {
   type RegistrationUpdate,
@@ -134,8 +135,9 @@ function toPublicEvent(row: PublicEventRow): PublicEvent {
     prizes: row.prizes,
     tags: row.tags,
     unverifiedFields: row.unverified_fields,
-    city: row.city,
-    country: row.country,
+    // Rows stored before names were unified ("Athina", "USA") read the same as new ones.
+    city: cityName(row.city),
+    country: countryName(row.country),
     registerSteps: row.register_steps,
     applyDeadline: iso(row.apply_deadline),
     resultsDate: iso(row.results_date),

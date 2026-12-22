@@ -6,6 +6,7 @@ import { calendarSchedule } from "./calendar.js";
 import { isoDate, localDate, parseMonthDayRange, zonedToUtc } from "./dates.js";
 import { parseEligibility } from "./eligibility.js";
 import { cleanLink, foldText, matchCity } from "./normalize.js";
+import { cityName, countryName } from "./places.js";
 import type { Page } from "./page.js";
 import { negligiblePrizes, prizesPending } from "./prizes.js";
 import { pageStamp, resolveYearless, singleYear } from "./yearless.js";
@@ -1043,8 +1044,8 @@ export function validateExtraction(
   // Attendance decides the location tier (local events rank higher), so only a verified one counts.
   const attendance = checkEnum(extraction.attendance, foldedPage, ENUM_SUPPORT.attendance);
   const attendanceUnclear = attendance.state === "unverified" || attendance.state === "unconfirmed";
-  const statedCity = check("city", extraction.city);
-  const country = check("country", extraction.country);
+  const statedCity = cityName(check("city", extraction.city));
+  const country = countryName(check("country", extraction.country));
   unverified.delete("city");
   unverified.delete("country");
   const locationValue = short(check("location", extraction.location, { numbers: true }));
