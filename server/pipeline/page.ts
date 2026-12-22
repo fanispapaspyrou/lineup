@@ -1,3 +1,4 @@
+import { foldText } from "./normalize.js";
 import { createHash } from "node:crypto";
 import { isoDate } from "./dates.js";
 import type { IsoDate } from "./types.js";
@@ -222,4 +223,23 @@ export function pageTitle(html: string): string | null {
   }
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
   return title === null ? null : cleanTitle(title[1] ?? "");
+}
+
+/**
+ * The page's own spelling of a name we only know from its URL ("devfest 2027 athens"): "DevFest
+ * 2027 · Athens | Google Developer Groups" without the site's name. Null when the page's title
+ * isn't about that event (a login or error page).
+ */
+export function titleMatching(html: string, known: string): string | null {
+  const full = pageTitle(html);
+  if (full === null) return null;
+  const words = foldText(known).split(" ").filter(Boolean);
+  const shared = (title: string): number => {
+    const found = new Set(foldText(title).split(" "));
+    return words.filter((word) => found.has(word)).length;
+  };
+  // The last part goes only when it names nothing of the event ("Study Jam | Cloud Track" stays).
+  const short = full.replace(/\s+\|\s+[^|]+$/, "");
+  const best = shared(short) === shared(full) ? short : full;
+  return shared(best) * 2 >= words.length ? best : null;
 }

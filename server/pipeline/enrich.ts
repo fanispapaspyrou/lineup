@@ -24,7 +24,7 @@ import {
   type LlmModel,
 } from "./llm.js";
 import { publicUrl } from "./normalize.js";
-import { listingPage, pageTitle, readPage, type Page } from "./page.js";
+import { listingPage, readPage, titleMatching, type Page } from "./page.js";
 import type { StoredEvent } from "./types.js";
 
 /** Unusable LLM answers per page before the event is given up on (each one costs money). */
@@ -359,8 +359,7 @@ export async function enrichPending(
         if (fetched.url !== event.canonicalUrl) workingUrl = fetched.url;
         page = readPage(event.canonicalUrl, fetched.html);
         if (event.source === "page" && event.title === event.title.toLowerCase())
-          // "BIOHackathon 2027 · Session 1 | Google Developer Groups": without the site's name.
-          betterTitle = pageTitle(fetched.html)?.replace(/\s+\|\s+[^|]+$/, "") ?? null;
+          betterTitle = titleMatching(fetched.html, event.title);
         // It answers again: a later outage starts its own count.
         if (await store.getSetting(unreachableKey(event.id)))
           await store.saveSetting(unreachableKey(event.id), "", now());
