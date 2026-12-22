@@ -199,6 +199,39 @@ describe("runPipeline (replay)", () => {
     return { deps, http, requested };
   }
 
+  it("closes an event whose page turns out to be removed when it is read again", async () => {
+    const { deps, http } = await withPages(() =>
+      Promise.reject(new HttpError("GET page failed: HTTP 403; the site answered HTTP 410", 410)),
+    );
+    await runPipeline(deps);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    const run = await runPipeline({ ...deps, http }, { reextract: 1 });
+    expect(run.errors.some((error) => error.startsWith("closed 1 removed events"))).toBe(true);
+    expect(await deps.store.eventsByStatus("closed", 10)).toHaveLength(1);
+    expect(await deps.store.eventsByStatus("ready", 10)).toHaveLength(ready.length - 1);
+  });
+
+  it("names an event listed only by its URL after its own page", async () => {
+    const seen = await withPages(() => null);
+    await runPipeline(seen.deps);
+    const known = (await seen.deps.store.eventsByStatus("ready", 10))[0];
+    if (known === undefined) throw new Error("nothing ready");
+    const { deps, http } = await withPages((url) =>
+      seen.deps.http
+        .getText(url)
+        .then((html) => `<meta property="og:title" content="DevFest 2027 · Athens | GDG">${html}`),
+    );
+    const id = await deps.store.insertIfNew(
+      { ...known, title: "devfest 2027", source: "page", dedupeHash: null },
+      deps.now(),
+    );
+    if (id === null) throw new Error("not inserted");
+    await enrichPending({ ...deps, http }, 0, [], { llmCalls: 0, costUsd: 0, extracted: 0 });
+    const event = await deps.store.getEvent(id);
+    expect(event?.status).toBe("ready");
+    expect(event?.title).toBe("DevFest 2027 · Athens");
+  });
+
   it("never lets a listing replace facts read from the page on re-extraction", async () => {
     const { deps, http } = await withPages(() =>
       Promise.reject(new HttpError("GET page failed: HTTP 403", 403)),

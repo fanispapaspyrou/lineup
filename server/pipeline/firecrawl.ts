@@ -60,7 +60,7 @@ export class FirecrawlScraper implements Scraper {
     }
     const status = parsed.data.data.metadata?.statusCode;
     if (status !== undefined && (status < 200 || status > 299)) {
-      throw new Error(`Firecrawl: the site answered HTTP ${String(status)}`);
+      throw new HttpError(`Firecrawl: the site answered HTTP ${String(status)}`, status);
     }
     return parsed.data.data.rawHtml;
   }
@@ -266,7 +266,8 @@ export class FirecrawlFallbackHttp implements Http, Renderer {
         const reason = scrapeError instanceof Error ? scrapeError.message : String(scrapeError);
         throw new HttpError(
           `${error.message}; Firecrawl fallback failed: ${reason}`,
-          error.status,
+          // Seen from Firecrawl's network, the site says the page was removed: it isn't just blocked.
+          scrapeError instanceof HttpError && scrapeError.status === 410 ? 410 : error.status,
           {
             cause: scrapeError,
           },

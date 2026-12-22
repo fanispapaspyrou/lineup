@@ -582,7 +582,7 @@ export class SupabaseStore implements Store {
     update: ExtractionUpdate,
     status: EventStatus,
     now: Date,
-    options: { keepRatedAt?: boolean; closesAt?: string | null } = {},
+    options: { keepRatedAt?: boolean; closesAt?: string | null; title?: string } = {},
   ): Promise<void> {
     check(
       "apply extraction",
@@ -616,6 +616,7 @@ export class SupabaseStore implements Store {
           hands_on: update.handsOn,
           ...(options.keepRatedAt === true ? {} : { rated_at: now.toISOString() }),
           ...(options.closesAt === undefined ? {} : { closes_at: options.closesAt }),
+          ...(options.title === undefined ? {} : { title: options.title }),
           min_age: update.minAge,
           max_age: update.maxAge,
           audience: update.audience,

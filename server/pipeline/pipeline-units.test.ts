@@ -1,3 +1,4 @@
+import { titleMatching } from "./page.js";
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { CITIES, cityById } from "../../src/shared/cities.js";
@@ -439,5 +440,22 @@ describe("applyRules", () => {
     expect(
       rule({ title: "AI Hackathon — 2000 EUR grant", startDate: null, endDate: null }),
     ).toEqual({ keep: true });
+  });
+});
+
+describe("titleMatching", () => {
+  it("takes the page's own name only when it is the same event", () => {
+    const named = (title: string, known: string) =>
+      titleMatching(`<meta property="og:title" content="${title}">`, known);
+    expect(named("DevFest 2027 · Athens | Google Developer Groups", "devfest 2027 athens")).toBe(
+      "DevFest 2027 · Athens",
+    );
+    expect(named("Study Jam | Cloud Track", "study jam cloud track")).toBe(
+      "Study Jam | Cloud Track",
+    );
+    expect(named("The Rise of Agents: ADK, A2A | GDG", "the rise of agents adk a2a 4")).toBe(
+      "The Rise of Agents: ADK, A2A",
+    );
+    expect(named("Google Developer Groups", "devfest 2027")).toBeNull();
   });
 });

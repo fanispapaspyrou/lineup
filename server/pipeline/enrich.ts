@@ -24,7 +24,7 @@ import {
   type LlmModel,
 } from "./llm.js";
 import { publicUrl } from "./normalize.js";
-import { listingPage, readPage, type Page } from "./page.js";
+import { listingPage, readPage, titleMatching, type Page } from "./page.js";
 import type { StoredEvent } from "./types.js";
 
 /** Unusable LLM answers per page before the event is given up on (each one costs money). */
@@ -194,6 +194,8 @@ export interface EnrichOptions {
   reextractIds?: readonly number[];
   /** With `reextractIds`: leave an event alone unless its own page can be read (no listing text). */
   pageOnly?: boolean;
+  /** With `reextractIds`: collects the events whose page the site says was removed (410). */
+  removedIds?: number[];
   /**
    * Revalidation: work only these (requeued) events, re-checking their stored answer against the
    * page as it is now with the current validation rules. Never calls the LLM: an event with no
@@ -339,6 +341,8 @@ export async function enrichPending(
     let page: Page;
     /** Where the page really answered, when that isn't its stored URL. */
     let workingUrl: string | null = null;
+    /** The page's own name for an event listed only by its URL ("devfest 2027"). */
+    let betterTitle: string | null = null;
     try {
       if (event.origin === "link") {
         const fetcher =
@@ -354,6 +358,8 @@ export async function enrichPending(
         const fetched = await fetchPage(deps.http, event.canonicalUrl);
         if (fetched.url !== event.canonicalUrl) workingUrl = fetched.url;
         page = readPage(event.canonicalUrl, fetched.html);
+        if (event.source === "page" && event.title === event.title.toLowerCase())
+          betterTitle = titleMatching(fetched.html, event.title);
         // It answers again: a later outage starts its own count.
         if (await store.getSetting(unreachableKey(event.id)))
           await store.saveSetting(unreachableKey(event.id), "", now());
@@ -377,6 +383,7 @@ export async function enrichPending(
       }
       const blocked = error instanceof HttpError && BLOCKED_STATUSES.has(error.status);
       const gone = error instanceof HttpError && GONE_STATUSES.has(error.status);
+      if (error instanceof HttpError && error.status === 410) options.removedIds?.push(event.id);
       if (
         reextract !== undefined &&
         !gone &&
@@ -571,6 +578,7 @@ export async function enrichPending(
     await store.applyExtraction(event.id, validated.update, status, now(), {
       keepRatedAt: revalidate,
       closesAt: undatedClosesAt(validated),
+      ...(betterTitle === null ? {} : { title: betterTitle }),
     });
     stats.extracted++;
   }

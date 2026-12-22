@@ -52,7 +52,6 @@ export const DEFAULT_GLOBAL_SOURCES: readonly GlobalSourceSummary[] = [
   { name: "ELLIS AI Events", kind: "page", cadence: "weekly" },
   { name: "SALTO-YOUTH Digital Trainings (Erasmus+)", kind: "page", cadence: "weekly" },
   { name: "CERN Summer Student Programmes", kind: "page", cadence: "weekly" },
-  { name: "BEST Courses (Europe)", kind: "page", cadence: "weekly" },
   {
     name: "Archimedes AI Events (Athens)",
     kind: "page",
