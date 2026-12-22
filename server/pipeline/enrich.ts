@@ -24,7 +24,7 @@ import {
   type LlmModel,
 } from "./llm.js";
 import { publicUrl } from "./normalize.js";
-import { listingPage, readPage, type Page } from "./page.js";
+import { listingPage, pageTitle, readPage, type Page } from "./page.js";
 import type { StoredEvent } from "./types.js";
 
 /** Unusable LLM answers per page before the event is given up on (each one costs money). */
@@ -339,6 +339,8 @@ export async function enrichPending(
     let page: Page;
     /** Where the page really answered, when that isn't its stored URL. */
     let workingUrl: string | null = null;
+    /** The page's own name for an event listed only by its URL ("devfest 2027"). */
+    let betterTitle: string | null = null;
     try {
       if (event.origin === "link") {
         const fetcher =
@@ -354,6 +356,9 @@ export async function enrichPending(
         const fetched = await fetchPage(deps.http, event.canonicalUrl);
         if (fetched.url !== event.canonicalUrl) workingUrl = fetched.url;
         page = readPage(event.canonicalUrl, fetched.html);
+        if (event.source === "page" && event.title === event.title.toLowerCase())
+          // "BIOHackathon 2027 · Session 1 | Google Developer Groups": without the site's name.
+          betterTitle = pageTitle(fetched.html)?.replace(/\s+\|\s+[^|]+$/, "") ?? null;
         // It answers again: a later outage starts its own count.
         if (await store.getSetting(unreachableKey(event.id)))
           await store.saveSetting(unreachableKey(event.id), "", now());
@@ -571,6 +576,7 @@ export async function enrichPending(
     await store.applyExtraction(event.id, validated.update, status, now(), {
       keepRatedAt: revalidate,
       closesAt: undatedClosesAt(validated),
+      ...(betterTitle === null ? {} : { title: betterTitle }),
     });
     stats.extracted++;
   }

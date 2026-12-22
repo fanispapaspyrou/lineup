@@ -199,6 +199,27 @@ describe("runPipeline (replay)", () => {
     return { deps, http, requested };
   }
 
+  it("names an event listed only by its URL after its own page", async () => {
+    const seen = await withPages(() => null);
+    await runPipeline(seen.deps);
+    const known = (await seen.deps.store.eventsByStatus("ready", 10))[0];
+    if (known === undefined) throw new Error("nothing ready");
+    const { deps, http } = await withPages((url) =>
+      seen.deps.http
+        .getText(url)
+        .then((html) => `<meta property="og:title" content="DevFest 2027 · Athens | GDG">${html}`),
+    );
+    const id = await deps.store.insertIfNew(
+      { ...known, title: "devfest 2027", source: "page", dedupeHash: null },
+      deps.now(),
+    );
+    if (id === null) throw new Error("not inserted");
+    await enrichPending({ ...deps, http }, 0, [], { llmCalls: 0, costUsd: 0, extracted: 0 });
+    const event = await deps.store.getEvent(id);
+    expect(event?.status).toBe("ready");
+    expect(event?.title).toBe("DevFest 2027 · Athens");
+  });
+
   it("never lets a listing replace facts read from the page on re-extraction", async () => {
     const { deps, http } = await withPages(() =>
       Promise.reject(new HttpError("GET page failed: HTTP 403", 403)),

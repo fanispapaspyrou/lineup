@@ -277,13 +277,14 @@ export interface Store {
    * Marks the event rated now, unless `keepRatedAt` (revalidation re-checks an old answer: it isn't
    * a new extraction, so --reextract's oldest-first order must not change). `closesAt` (undated
    * events only, from year-less page dates) replaces the stored closing time; null clears it.
+   * `title` replaces a name that was only spelled by the event's URL.
    */
   applyExtraction(
     eventId: number,
     update: ExtractionUpdate,
     status: EventStatus,
     now: Date,
-    options?: { keepRatedAt?: boolean; closesAt?: string | null },
+    options?: { keepRatedAt?: boolean; closesAt?: string | null; title?: string },
   ): Promise<void>;
   /**
    * Merges a ready scout event into another listing of the same event: it becomes `duplicate` of

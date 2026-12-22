@@ -23,7 +23,6 @@ describe("parseScoutConfig", () => {
       "page",
       "page",
       "page",
-      "page", // BEST courses
       "page", // Archimedes AI
       "rss",
       "rss",
@@ -75,7 +74,7 @@ describe("parseScoutConfig", () => {
     // The broad all-field feeds read only posts that name a tech topic.
     expect(
       config.sources.filter((s) => "topicFilter" in s && s.topicFilter).map((s) => s.kind),
-    ).toEqual(["rss", "page", "page", "rss", "rss", "rss", "rss", "rss"]);
+    ).toEqual(["rss", "page", "rss", "rss", "rss", "rss", "rss"]);
     expect(config.keywords.topics).toContain("software");
     expect(config.keywords.topics).not.toContain("fellowship");
   });
@@ -174,7 +173,7 @@ describe("buildSources", () => {
     expect(calendars).toHaveLength(26);
     expect(calendars.every((s) => (s.cadence ?? "daily") === "daily")).toBe(true);
     const broad = built.filter((source) => source.topicFilter === true);
-    expect(broad.map((source) => source.cadence)).toEqual(Array<string>(5).fill("weekly"));
+    expect(broad.map((source) => source.cadence)).toEqual(Array<string>(4).fill("weekly"));
     expect(built.find((source) => source.name === "devpost")?.topicFilter).toBeUndefined();
     expect(built.some((source) => source.name.includes("Thessaloniki"))).toBe(false);
 

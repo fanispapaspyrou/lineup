@@ -294,19 +294,13 @@ sources:
     linkPattern: ^https://careers\.cern/jobs/[^/?#]+/?$
     type: internship
     cadence: weekly
-  # Week-long courses run by student groups across Europe (Athens and Thessaloniki included).
-  - kind: page
-    name: BEST Courses (Europe)
-    url: https://www.best.eu.org/courses/list.jsp
-    linkPattern: ^https://www\.best\.eu\.org/event/details\.jsp\?activity=
-    type: summer_school
-    topicFilter: true
-    cadence: weekly
   # Athens universities (weekly) and community calendars (daily).
   - kind: page
     name: Archimedes AI Events (Athens)
     url: https://archimedesai.gr/en/events
     # Their weekly reading groups have no sign-up or dates of their own.
+    # Refuses requests from cloud servers, though its robots.txt welcomes everyone.
+    render: true
     linkPattern: ^https://archimedesai\.gr/en/events/\d+-(?![^/]*reading-group)
     type: workshop
     city: athens
