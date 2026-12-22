@@ -99,6 +99,16 @@ describe("DevpostSource", () => {
       [devpostPageUrl(2)]: { hackathons: [], meta: { total_count: 3, per_page: 1 } },
     });
     expect((await new DevpostSource(short).fetch()).listedIds).toBeUndefined();
+    // One hackathon repeated across pages hides another; an empty listing proves nothing.
+    const repeated = new MapHttp({
+      [devpostPageUrl(1)]: { hackathons: [hackathon], meta: { total_count: 2, per_page: 1 } },
+      [devpostPageUrl(2)]: { hackathons: [hackathon], meta: { total_count: 2, per_page: 1 } },
+    });
+    expect((await new DevpostSource(repeated).fetch()).listedIds).toBeUndefined();
+    const empty = new MapHttp({
+      [devpostPageUrl(1)]: { hackathons: [], meta: { total_count: 0, per_page: 9 } },
+    });
+    expect((await new DevpostSource(empty).fetch()).listedIds).toBeUndefined();
   });
 
   it("skips ended and malformed items, flags unparseable dates", async () => {

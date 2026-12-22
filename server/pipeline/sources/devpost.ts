@@ -157,11 +157,10 @@ export class DevpostSource implements Source {
         break;
       }
     }
-    // Complete only when nothing was skipped and Devpost sent as many as it says it has.
-    return {
-      items,
-      warnings,
-      ...(warnings.length === 0 && listedIds.length >= total ? { listedIds } : {}),
-    };
+    // Complete only when nothing was skipped and Devpost sent as many different hackathons as it
+    // says it has: a listing that reorders between pages repeats one and skips another.
+    const listed = new Set(listedIds).size;
+    const complete = warnings.length === 0 && listed > 0 && listed >= total;
+    return { items, warnings, ...(complete ? { listedIds } : {}) };
   }
 }
