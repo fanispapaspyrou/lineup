@@ -71,7 +71,8 @@ export function matchingLinks(
     if (url === pageUrl || matched === null) continue;
     const named = matched.groups?.["title"];
     const title = named === undefined ? linkTitle(match[4] ?? "") : slugTitle(named);
-    if (title.length < MIN_TITLE_LENGTH) continue;
+    // A title spelled by the URL is never a menu item, however short ("devfest 2027").
+    if (named === undefined ? title.length < MIN_TITLE_LENGTH : title === "") continue;
     if (!found.has(url)) found.set(url, title);
   }
   return [...found].map(([url, title]) => ({ url, title }));

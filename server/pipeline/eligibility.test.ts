@@ -63,6 +63,10 @@ describe("parseEligibility: children's events and open-ended ages", () => {
       ["Must be over the age of majority or have a guardian", null, null, []],
       ["Hackers from grades 6-8 and 9-12", null, null, ["high_school"]],
       ["Teachers of grades 5-8", null, null, []],
+      // Limits the database accepts: 10 to 100, lowest first.
+      ["Students in grades 1-3", null, 10, []],
+      ["Grades 5-8; volunteers must be 18+", null, 14, []],
+      ["Ages 13+, grades 1-6", null, 12, []],
       ["Open to students, university staff and faculty", null, null, []],
       ["High school students only, hosted at Columbia University", null, null, ["high_school"]],
     ];

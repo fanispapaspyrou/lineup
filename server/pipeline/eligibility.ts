@@ -162,7 +162,11 @@ export function parseEligibility(eligibility: string | null): ParsedEligibility 
   const topGrade = FOR_ADULTS.test(text)
     ? 0
     : Math.max(0, ...(text.match(SCHOOL_GRADES)?.join(" ").match(/\d+/g) ?? []).map(Number));
-  if (maxAge === null && topGrade >= 1 && topGrade <= 8) maxAge = topGrade + 6;
+  if (maxAge === null && topGrade >= 1 && topGrade <= 8) {
+    // The database takes only 10–100, lowest first. A higher "18+" beside them is for helpers.
+    maxAge = Math.max(MIN_VALID_AGE, topGrade + 6);
+    if (minAge !== null && minAge > maxAge) minAge = null;
+  }
 
   // Only restrict `audience` when the eligibility line names specific stages without also welcoming
   // everyone/professionals/founders/builders or unqualified "students".

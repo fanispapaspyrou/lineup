@@ -154,5 +154,12 @@ describe("PageSource", () => {
         /\/events\/details\/[^/?#]+-presents-(?<title>[^/?#]+)\/?$/,
       ).map((link) => link.title),
     ).toEqual(["ai & biohackathon 2027"]);
+    expect(
+      matchingLinks(
+        '<a href="/events/details/x-presents-devfest-2027">View details</a>',
+        "https://gdg.community.dev/gdg-athens/",
+        /-presents-(?<title>[^/?#]+)$/,
+      ).map((link) => link.title),
+    ).toEqual(["devfest 2027"]);
   });
 });

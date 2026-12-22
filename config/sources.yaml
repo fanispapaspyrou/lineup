@@ -137,7 +137,6 @@ keywords:
     - casino
     - betting
     - MLM
-    - reading group
     - running club
     - run club
     - runners club
@@ -307,7 +306,8 @@ sources:
   - kind: page
     name: Archimedes AI Events (Athens)
     url: https://archimedesai.gr/en/events
-    linkPattern: ^https://archimedesai\.gr/en/events/\d+-
+    # Their weekly reading groups have no sign-up or dates of their own.
+    linkPattern: ^https://archimedesai\.gr/en/events/\d+-(?![^/]*reading-group)
     type: workshop
     city: athens
     cadence: weekly
