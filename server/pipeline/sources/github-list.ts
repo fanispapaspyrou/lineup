@@ -1,7 +1,15 @@
 import type { EventType } from "../event-type.js";
 import type { Http } from "../http.js";
 import type { SourceItem } from "../types.js";
-import { cleanText, decodeEntities, feedName, fetchFeed, guessType } from "./feed.js";
+import {
+  cleanText,
+  decodeEntities,
+  feedName,
+  fetchFeed,
+  guessType,
+  priorityFirst,
+  priorityRegExp,
+} from "./feed.js";
 import type { Source, SourceResult } from "./types.js";
 
 export interface GithubListConfig {
@@ -10,6 +18,8 @@ export interface GithubListConfig {
   type?: EventType | undefined;
   /** Optional case-insensitive regex to keep only matching locations (e.g. Europe / Remote). */
   locationPattern?: string | undefined;
+  /** Rows whose place matches are kept first when `maxItems` cuts the list (e.g. Greece). */
+  priorityPattern?: string | undefined;
   /** Cap the number of freshest matching rows per run (default 25). */
   maxItems?: number | undefined;
 }
@@ -149,6 +159,7 @@ export class GithubListSource implements Source {
   private readonly http: Http;
   private readonly config: GithubListConfig;
   private readonly locationRe: RegExp | null;
+  private readonly priorityRe: RegExp | null;
   private readonly maxItems: number;
 
   constructor(http: Http, config: GithubListConfig) {
@@ -157,6 +168,7 @@ export class GithubListSource implements Source {
     this.name = feedName("github-list", config);
     this.locationRe =
       config.locationPattern === undefined ? null : new RegExp(config.locationPattern, "i");
+    this.priorityRe = priorityRegExp(config.priorityPattern);
     this.maxItems = config.maxItems ?? DEFAULT_MAX_ITEMS;
   }
 
@@ -177,7 +189,12 @@ export class GithubListSource implements Source {
       );
     }
 
-    const items: SourceItem[] = matching.slice(0, this.maxItems).map((row) => {
+    const items: SourceItem[] = priorityFirst(
+      matching,
+      this.priorityRe,
+      (row) => row.location,
+      this.maxItems,
+    ).map((row) => {
       const title =
         row.company !== "" && !row.position.toLowerCase().includes(row.company.toLowerCase())
           ? `${row.company} — ${row.position}`

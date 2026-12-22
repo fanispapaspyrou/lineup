@@ -5,7 +5,7 @@ import { MAX_TAGS, TAG_VOCABULARY } from "../../src/shared/tags.js";
 import { calendarSchedule } from "./calendar.js";
 import { isoDate, localDate, parseMonthDayRange, zonedToUtc } from "./dates.js";
 import { parseEligibility } from "./eligibility.js";
-import { canonicalUrl, foldText, matchCity } from "./normalize.js";
+import { cleanLink, foldText, matchCity } from "./normalize.js";
 import type { Page } from "./page.js";
 import { negligiblePrizes, prizesPending } from "./prizes.js";
 import { pageStamp, resolveYearless, singleYear } from "./yearless.js";
@@ -151,9 +151,9 @@ Rules:
 - travel_support: any travel or stay funding the page states — flights, travel stipends, reimbursement, paid accommodation, housing, or stay covered. Short phrase. If the page says there is none (for example no reimbursement, or participants pay for their own travel), set value and evidence to null.
 - is_tech_event: true ONLY if this page is a specific tech/STEM/startup event or opportunity that people can register for or apply to: hackathon, conference, meetup, workshop, competition, fellowship, residency, accelerator, summer school, scholarship/grant, tech internship, or Erasmus+ youth/student programme (software, AI/ML, data, hardware, robotics, security, cloud, web, mobile, developer tools, tech startups or founders, STEM research, product or design for software). Set false if it is NOT a specific opportunity at all (company homepage, product page, blog post, news article, GitHub repo, generic job board, administrative university notice, directory listing many events) OR unrelated to tech/STEM/startups (arts, sports, crypto trading). The evidence is a quote showing what the page is.
 - participation: solo, team (teams required) or either (solo or teams allowed). skill_level: beginner, intermediate, advanced, or all (open to every level), only as the page states it.
-- selectivity: how selective it is, as the page states it ("200 of 2,000 applicants accepted", "50 spots", "invite-only for past finalists"). expected_size: the number of participants or attendees the page states, as an integer.
+- selectivity: how selective it is, as the page states it ("200 of 2,000 applicants accepted", "50 spots", "invite-only for past finalists"). expected_size: the number of participants or attendees the page states, as an integer. A small sign-up count so far ("7 going", "26 participants" while registration is open) is not the event's size: use null.
 - perks: what taking part gets you beyond prizes, as the page states it: job interviews, accelerator places, investor or demo-day access, mentoring, credits, swag. Short phrase.
-- payoff: rate what participants walk away with: 3 = rare or career-changing (prestigious network like top founders/investors, funded scholarship/residency/fellowship/internship/summer school, Erasmus+ exchange, major prizes $15k+, people they could not otherwise meet); A stipend alone when the intern pays their own expenses is not a funded internship and rates at most 1. 2 = strong (serious prizes $3k-$15k, capable builder field, real mentoring or career payoff); 1 = modest (small local prizes, ordinary weekend hackathon, casual networking); 0 = little beyond basic talks or content, or a hackathon or competition with only certificates, swag or token prizes (under $100) to win, or a tiny event (a handful registered). Count only this edition's cash toward the prize bands: credits, memberships, vouchers and totals across past editions don't count. Judge from the stated facts, not hype. Evidence quotes the facts behind the rating.
+- payoff: rate what participants walk away with: 3 = rare or career-changing (prestigious network like top founders/investors, funded scholarship/residency/fellowship/internship/summer school, Erasmus+ exchange, major prizes $15k+, people they could not otherwise meet); A stipend alone when the intern pays their own expenses is not a funded internship and rates at most 1. 2 = strong (serious prizes $3k-$15k, capable builder field, real mentoring or career payoff); 1 = modest (small local prizes, ordinary weekend hackathon, casual networking); 0 = little beyond basic talks or content, or a hackathon or competition with only certificates, swag or token prizes (under $100) to win, or an event that says it is for a handful of people. How many have signed up so far never lowers the rating. Count only this edition's cash toward the prize bands: credits, memberships, vouchers and totals across past editions don't count. Judge from the stated facts, not hype. Evidence quotes the facts behind the rating.
 - hands_on: rate depth of involvement: 2 = participants actively build, compete, pitch, research, intern, or join an immersive fellowship, summer school, residency, Erasmus+ exchange, or funded scholarship programme; 1 = interactive workshops or a mix; 0 = passive talks, panels or expo. Evidence quotes the facts behind the rating.
 - summary: at most ${String(MAX_SUMMARY_CHARS)} characters, plain sentences in this order, skipping any part the page doesn't state: what it is (format, length, topic); who it is for; what you get (prizes, perks, people you meet); what it takes (application, team, cost, travel). Facts from the page only. Copy numbers and amounts exactly as the page writes them. No hype or opinions (never "exciting", "amazing", "don't miss", "world-class"). Null if the page says too little.
 - tags: up to ${String(MAX_TAGS)} short lowercase topic tags. Prefer these: ${TAG_VOCABULARY.join(", ")}. Add a free tag only when none fits.`;
@@ -1293,7 +1293,7 @@ export function validateExtraction(
   const link = extraction.register_url.value?.trim() ?? "";
   if (link !== "") {
     if (linkIsTrusted(link, page)) {
-      registerUrl = canonicalUrl(link);
+      registerUrl = cleanLink(link);
       unverified.delete("register link");
     } else {
       unverified.add("register link");
@@ -1379,7 +1379,7 @@ export function validateExtraction(
             ? 1
             : rated;
   const handsOn = checkRating(extraction.hands_on, foldedPage);
-  const expectedSize = checkSize(extraction.expected_size, foldedPage);
+  const expectedSize = checkSize(extraction.expected_size, foldedPage, event.source);
   if (expectedSize === "unverified") unverified.add("size");
   else unverified.delete("size");
   const tags = cleanTags(extraction.tags, event.tags);
@@ -1557,10 +1557,21 @@ function checkRating(
   return f.value;
 }
 
-/** Expected size: the quote must be on the page and state the same number. */
+/** Below this, a count of sign-ups says how new the listing is, not how big the event will be. */
+const SMALL_COUNT = 50;
+const SIGNED_UP_SO_FAR = /\b(?:going|registered|joined)\b/i;
+/** Devpost's page shows its sign-up count as a bare "26 participants". */
+const DEVPOST_COUNT = /(?:^|;)\s*\d+\s+participants?\s*(?:;|$)/i;
+const CAPACITY = /\b(?:up to|max(?:imum)?|limit(?:ed)?|capacity|spots?|places?|seats?|only)\b/i;
+
+/**
+ * Expected size: the quote must be on the page and state the same number. A handful of sign-ups so
+ * far ("7 Going" three weeks ahead) is dropped: it made new local events look tiny.
+ */
 function checkSize(
   f: { value: number | null; evidence: string | null; confidence: "high" | "medium" | "low" },
   foldedPage: string,
+  source: string,
 ): number | null | "unverified" {
   if (f.value === null) return null;
   if (
@@ -1570,6 +1581,9 @@ function checkSize(
     evidenceOnPage(f.evidence, foldedPage) &&
     numbersIn(f.evidence).includes(String(f.value))
   ) {
+    const soFar =
+      SIGNED_UP_SO_FAR.test(f.evidence) || (source === "devpost" && DEVPOST_COUNT.test(f.evidence));
+    if (f.value < SMALL_COUNT && soFar && !CAPACITY.test(f.evidence)) return null;
     return f.value;
   }
   return "unverified";

@@ -39,6 +39,8 @@ export interface CachedExtraction {
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
+  /** When it was saved; set by the store. */
+  createdAt?: string;
 }
 
 export type LlmPurpose = "extract" | "escalate" | "score" | "source_check";
@@ -295,6 +297,8 @@ export interface Store {
   keptCopyOf(eventId: number): Promise<StoredEvent | null>;
   /** Closes ready events whose stored `closesAt` has passed; returns how many. */
   closeExpired(now: Date): Promise<number>;
+  /** Closes these ready scout events (their pages are gone). Returns how many it closed. */
+  closeEvents(eventIds: readonly number[], now: Date): Promise<number>;
   /** Moves an event to the back of the extraction queue (its page or call failed, not counted). */
   deferExtraction(eventId: number, now: Date): Promise<void>;
   /** Counts an unusable LLM answer for the event; after `maxAttempts` it becomes extraction_failed. */

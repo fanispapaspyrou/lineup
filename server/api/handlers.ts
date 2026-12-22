@@ -1,3 +1,4 @@
+import { publicUrl } from "../pipeline/normalize.js";
 import { z } from "zod";
 import type {
   AddLinkLine,
@@ -245,7 +246,7 @@ function toFeedEvent(item: FeedItem, addedByMe: boolean, goingCount: number): Fe
     title: event.title,
     type: event.type,
     organiser: event.organiser,
-    url: event.canonicalUrl,
+    url: publicUrl(event),
     registerUrl: event.registerUrl,
     ...(event.registration && event.registration !== "open"
       ? { registration: event.registration }

@@ -146,6 +146,26 @@ describe("DevelopersEventsSource", () => {
     ]);
   });
 
+  it("keeps a later conference in a priority place ahead of the soonest ones", async () => {
+    const conf = (name: string, iso: string, location: string) => ({
+      name,
+      date: [Date.parse(`${iso}T00:00:00Z`)],
+      hyperlink: `https://${name.toLowerCase()}.example/`,
+      location,
+      tags: [],
+    });
+    const http = new MapHttp({
+      [FEED_URL]: [
+        conf("Berlinconf", "2027-01-15", "Berlin (Germany)"),
+        conf("Parisconf", "2027-01-16", "Paris (France)"),
+        conf("Devoxx", "2027-04-15", "Athens (Greece)"),
+      ],
+    });
+    const config = { name: "DevConfs", url: FEED_URL, maxItems: 2, priorityPattern: "greece" };
+    const { items } = await new DevelopersEventsSource(http, config, NOW).fetch();
+    expect(items.map((item) => item.title)).toEqual(["Berlinconf", "Devoxx"]);
+  });
+
   it("fails loudly on an unexpected non-array JSON shape", async () => {
     const http = new MapHttp({ [FEED_URL]: { error: "maintenance" } });
     const source = new DevelopersEventsSource(http, { name: "DevConfs", url: FEED_URL }, NOW);

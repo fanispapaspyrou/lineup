@@ -33,6 +33,49 @@ describe("parseEligibility: children's events and open-ended ages", () => {
     expect(parseEligibility("Επαγγελματίες με εμπειρία 3–15 ετών").maxAge).toBeNull();
   });
 
+  it("reads the wordings Devpost, MLH and job boards really use", () => {
+    const both = ["undergrad", "grad"];
+    const cases: [string, number | null, number | null, string[]][] = [
+      ["Students only; above legal age of majority in country of residence", 18, null, []],
+      ["College students only; above legal age of majority", 18, null, both],
+      // Contradictory organiser ticks, and an explicit age: neither may add an 18+ rule.
+      ["High school students only; above legal age of majority", null, null, ["high_school"]],
+      ["Ages 12 and over; rules also list 'Above legal age of majority'", 12, null, []],
+      ["Students aged 16+ studying in Singapore", 16, null, []],
+      ["Students 16 and over", 16, null, []],
+      ["Under 36 years of age", null, 35, []],
+      ["Students in Grades 5-8 at GEAR", null, 14, []],
+      ["Students in grades 9-12", null, null, ["high_school"]],
+      ["Any student in high school or university", null, null, ["high_school", ...both]],
+      [
+        "Current students (high school, undergraduate, graduate)",
+        null,
+        null,
+        ["high_school", ...both],
+      ],
+      ["Undergraduate college students from India", null, null, ["undergrad"]],
+      ["Under-graduate students", null, null, ["undergrad"]],
+      ["Enrolled in a Bachelor's degree or above in CS", null, null, both],
+      ["MSc students (graduation research)", null, null, ["grad"]],
+      ["Students from recognised colleges across India", null, null, both],
+      // Not a limit on who may come.
+      ["Participants not of legal age need parental consent", null, null, []],
+      ["Must be over the age of majority or have a guardian", null, null, []],
+      ["Hackers from grades 6-8 and 9-12", null, null, ["high_school"]],
+      ["Teachers of grades 5-8", null, null, []],
+      ["Open to students, university staff and faculty", null, null, []],
+      ["High school students only, hosted at Columbia University", null, null, ["high_school"]],
+    ];
+    for (const [text, minAge, maxAge, audience] of cases) {
+      const parsed = parseEligibility(text);
+      expect({ ...parsed, audience: [...parsed.audience].sort() }, text).toEqual({
+        minAge,
+        maxAge,
+        audience: [...audience].sort(),
+      });
+    }
+  });
+
   it("reads 'aged 19 and over' as a lower bound, so juniors and seniors divisions hide no one", () => {
     expect(parseEligibility("Ages 15 and over").minAge).toBe(15);
     expect(parseEligibility("Student builders, must be 18 or over").minAge).toBe(18);

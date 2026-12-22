@@ -2,7 +2,7 @@ import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import { HttpError, MAX_PAGE_BYTES, READABLE_TYPE, type Http } from "./http.js";
+import { HttpError, MAX_PAGE_BYTES, READABLE_TYPE, type Http, decodeBody } from "./http.js";
 
 /**
  * Fetching a URL a user pasted (add-by-link, SPEC "Failure handling: Bad input"): http(s) on the
@@ -240,12 +240,12 @@ export class SafeHttp implements Http {
         response.cancel();
         throw new UnsafeUrlError("too_large", "That page is too large to read");
       }
-      return readCapped(response);
+      return readCapped(response, type);
     }
   }
 }
 
-async function readCapped(response: RawResponse): Promise<string> {
+async function readCapped(response: RawResponse, contentType: string): Promise<string> {
   const chunks: Uint8Array[] = [];
   let total = 0;
   for await (const chunk of response.body) {
@@ -256,5 +256,5 @@ async function readCapped(response: RawResponse): Promise<string> {
     }
     chunks.push(chunk);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return decodeBody(Buffer.concat(chunks), contentType);
 }

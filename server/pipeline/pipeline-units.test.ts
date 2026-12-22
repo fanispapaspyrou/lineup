@@ -5,11 +5,13 @@ import { parseScoutConfig, type ScoutConfig } from "./config.js";
 import { applyRules } from "./filter.js";
 import {
   canonicalUrl,
+  cleanLink,
   containsPhrase,
   dedupeHash,
   locationTier,
   matchCity,
   normalizeItem,
+  publicUrl,
 } from "./normalize.js";
 import type { SourceItem } from "./types.js";
 
@@ -55,6 +57,26 @@ describe("canonicalUrl", () => {
       "https://example.com/events/x?a=1&b=2",
     );
     expect(canonicalUrl("https://kiroween.devpost.com/")).toBe("https://kiroween.devpost.com/");
+  });
+});
+
+describe("links people open", () => {
+  it("cleans tracking but keeps the host and scheme the page wrote", () => {
+    expect(cleanLink("https://WWW.Example.com/apply/?utm_source=a&b=2&a=1#form")).toBe(
+      "https://www.example.com/apply?a=1&b=2",
+    );
+    expect(cleanLink("http://old.example.gr/apply")).toBe("http://old.example.gr/apply");
+  });
+
+  it("opens the event page with the spelling its registration link shows", () => {
+    const canonical = "https://nldl.org/school";
+    const open = (registerUrl: string | null) =>
+      publicUrl({ canonicalUrl: canonical, registerUrl });
+    expect(open(null)).toBe(canonical);
+    expect(open("https://www.nldl.org/school/")).toBe("https://www.nldl.org/school/");
+    expect(open("https://www.nldl.org/register")).toBe("https://www.nldl.org/school");
+    expect(open("https://forms.example/x")).toBe(canonical);
+    expect(open("not a url")).toBe(canonical);
   });
 });
 

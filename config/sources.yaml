@@ -48,6 +48,14 @@ keywords:
     - computing
     - computer science
     - digital
+    - builders
+    - Grok
+    - Claude
+    - OpenAI
+    - ChatGPT
+    - Cursor
+    - Multi-Agent
+    - Voxxed
     - ELLIS
     - CEID
     - code
@@ -105,9 +113,19 @@ keywords:
     - AGI
     - Stripe Community
     - Vibe & Build
+    - Lovable
+    - XenAi
+    - Docker
+    - GreeceJS
+    - GRCPP
+    - ProductTank
+    - Hackerspace
+    - εnnovation
     - Flutter
     - GDG
     - DevFest
+    - PDTN
+    - ΠΔΤΝ
     - BrowserStack
     - Causal Data Science
   # Spam and off-topic terms. Running clubs come only as whole phrases: tech titles say "running"
@@ -119,6 +137,7 @@ keywords:
     - casino
     - betting
     - MLM
+    - reading group
     - running club
     - run club
     - runners club
@@ -229,6 +248,8 @@ sources:
     url: https://raw.githubusercontent.com/SpeedyApply/2026-SWE-College-Jobs/main/INTERN_INTL.md
     type: internship
     locationPattern: (europe|remote|greece|athens|germany|berlin|munich|uk|united kingdom|london|cambridge|france|paris|netherlands|amsterdam|switzerland|zurich|ireland|dublin|spain|madrid|barcelona|poland|warsaw|sweden|stockholm|denmark|copenhagen|czech|prague|austria|vienna|italy|milan|portugal|lisbon)
+    # Greece and Cyprus always survive the cap below.
+    priorityPattern: (greece|cyprus|athens|thessaloniki|patras|heraklion|chania|αθήνα|θεσσαλονίκη|ελλάδα)
     maxItems: 25
     cadence: weekly
   # International conferences, summer schools, fellowships, internships and Erasmus+ (weekly).
@@ -237,6 +258,8 @@ sources:
     url: https://developers.events/all-events.json
     type: conference
     locationPattern: \b(online|virtual|greece|europe|germany|uk|united kingdom|scotland|wales|france|netherlands|switzerland|ireland|spain|poland|sweden|denmark|norway|finland|czech|czechia|austria|italy|portugal|belgium|romania|bulgaria|croatia|hungary|estonia|latvia|lithuania|slovakia|slovenia|luxembourg|cyprus|malta|serbia|iceland)\b
+    # Greece and Cyprus always survive the cap below.
+    priorityPattern: (greece|cyprus|athens|thessaloniki|patras|heraklion|chania|αθήνα|θεσσαλονίκη|ελλάδα)
     maxItems: 40
     cadence: weekly
   - kind: awesome-mlss
@@ -249,6 +272,8 @@ sources:
     name: European Tech Internships
     url: https://raw.githubusercontent.com/cavlero/Tech-Internships-Europe/main/README.md
     type: internship
+    # Greece and Cyprus always survive the cap below.
+    priorityPattern: (greece|cyprus|athens|thessaloniki|patras|heraklion|chania|αθήνα|θεσσαλονίκη|ελλάδα)
     maxItems: 25
     cadence: weekly
   - kind: page
@@ -270,7 +295,22 @@ sources:
     linkPattern: ^https://careers\.cern/jobs/[^/?#]+/?$
     type: internship
     cadence: weekly
+  # Week-long courses run by student groups across Europe (Athens and Thessaloniki included).
+  - kind: page
+    name: BEST Courses (Europe)
+    url: https://www.best.eu.org/courses/list.jsp
+    linkPattern: ^https://www\.best\.eu\.org/event/details\.jsp\?activity=
+    type: summer_school
+    topicFilter: true
+    cadence: weekly
   # Athens universities (weekly) and community calendars (daily).
+  - kind: page
+    name: Archimedes AI Events (Athens)
+    url: https://archimedesai.gr/en/events
+    linkPattern: ^https://archimedesai\.gr/en/events/\d+-
+    type: workshop
+    city: athens
+    cadence: weekly
   - kind: rss
     name: NTUA Career Office — Seminars & Schools (Athens)
     url: https://career-net.ntua.gr/category/seminars/feed/
@@ -324,6 +364,84 @@ sources:
     type: meetup
     city: athens
     cadence: daily
+  # Athens builder communities: their Luma calendars also list events the nearby search leaves out.
+  - kind: luma
+    name: Vibe & Build (Athens)
+    url: https://api.lu.ma/ics/get?entity=calendar&id=cal-MfK6OCn0WCTMtKX
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: luma
+    name: Lovable Greece
+    url: https://api.lu.ma/ics/get?entity=calendar&id=cal-UIP8ZFCgRWFdd62
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: luma
+    name: XenAi Athens
+    url: https://api.lu.ma/ics/get?entity=calendar&id=cal-91s9xRxg4SFaWLf
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: Hackerspace.gr (Athens)
+    url: https://events.hackerspace.gr/feed/ics/
+    type: workshop
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: GreeceJS
+    url: https://www.meetup.com/greecejs/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: Developers of Athens
+    url: https://www.meetup.com/developers-of-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: Docker Athens
+    url: https://www.meetup.com/docker-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: Greek C++ Meetup (Athens)
+    url: https://www.meetup.com/grcpp-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  - kind: ics
+    name: ProductTank Athens
+    url: https://www.meetup.com/producttank-athens/events/ical/
+    type: meetup
+    city: athens
+    cadence: daily
+  # University student chapters. Their event API is closed to crawlers (robots.txt); the page isn't.
+  - kind: page
+    name: GDG on Campus — University of Athens
+    url: https://gdg.community.dev/gdg-on-campus-national-and-kapodistrian-university-of-athens-athens-greece/
+    linkPattern: ^https://gdg\.community\.dev/events/details/[^/?#]+-presents-(?<title>[^/?#]+)/?$
+    type: workshop
+    city: athens
+    cadence: weekly
+  - kind: page
+    name: GDG on Campus — University of West Attica (Athens)
+    url: https://gdg.community.dev/gdg-on-campus-university-of-west-attica-athens-greece/
+    linkPattern: ^https://gdg\.community\.dev/events/details/[^/?#]+-presents-(?<title>[^/?#]+)/?$
+    type: workshop
+    city: athens
+    cadence: weekly
+  # AUEB's incubator: AI Hackathon Greece and the ennovation student competition.
+  - kind: page
+    name: ACE AUEB Open Calls (Athens)
+    url: https://ace.aueb.gr/
+    linkPattern: ^https://(?:www\.hackathongreece\.ai|ace\.aueb\.gr/ennovation)/?$
+    type: competition
+    city: athens
+    cadence: weekly
   # TechMinistry communities (meetups.techministry.eu): each group's own Meetup calendar, never the
   # directory page. Left out: groups whose Meetup page couldn't be found, groups not on Meetup (CityJS), and Open Coffee (titles like "Open Coffee Athens #131" never pass the filter).
   - kind: ics
@@ -406,6 +524,19 @@ sources:
     type: conference
     city: thessaloniki
     topicFilter: true
+    cadence: weekly
+  - kind: luma
+    name: Grok Bot Community Thessaloniki
+    url: https://api.lu.ma/ics/get?entity=calendar&id=cal-VIcYHQtlSkkNPVY
+    type: meetup
+    city: thessaloniki
+    cadence: weekly
+  - kind: page
+    name: GDG on Campus — Aristotle University (Thessaloniki)
+    url: https://gdg.community.dev/gdg-on-campus-aristotle-university-of-thessaloniki-thessaloniki-greece/
+    linkPattern: ^https://gdg\.community\.dev/events/details/[^/?#]+-presents-(?<title>[^/?#]+)/?$
+    type: workshop
+    city: thessaloniki
     cadence: weekly
   - kind: ics
     name: Thessaloniki DevOps Meetup

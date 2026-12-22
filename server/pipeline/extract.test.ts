@@ -899,6 +899,28 @@ describe("tech check, summary and tags", () => {
     expect(unquoted.update.unverifiedFields).not.toContain("perks");
   });
 
+  it("drops a small sign-up count so far as the event's size, but keeps capacities and big counts", () => {
+    const page = readPage(
+      "https://example.org/night",
+      `<body><p>7 Going</p><p>Participants registered: 34</p><p>Up to 30 participants</p>
+        <p>1,200 participants registered</p><p>A course for 20 participants</p>
+        <p>26 participants</p></body>`,
+    );
+    const size = (value: number, evidence: string, source = "devpost") =>
+      validateExtraction(
+        extraction({ expected_size: { value, evidence, confidence: "high" } }),
+        { ...event, source },
+        page,
+      ).update.expectedSize;
+    expect(size(7, "7 Going")).toBeNull();
+    expect(size(34, "Participants registered: 34")).toBeNull();
+    expect(size(26, "26 participants")).toBeNull();
+    expect(size(26, "26 participants", "page")).toBe(26);
+    expect(size(20, "A course for 20 participants")).toBe(20);
+    expect(size(30, "Up to 30 participants")).toBe(30);
+    expect(size(1200, "1,200 participants registered")).toBe(1200);
+  });
+
   it("raises payoff to at least 2 for $3k+ verified cash prizes, never for other currencies", () => {
     expect(prizeCash("$120,000 in cash; 1st place $15,000")).toBe(120_000);
     expect(prizeCash("$ 7,800 in prizes")).toBe(7800);

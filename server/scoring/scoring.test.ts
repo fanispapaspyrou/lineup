@@ -191,6 +191,22 @@ describe("parseEligibility and free pre-filtering", () => {
     expect(isCandidate(futureDated, profile, "local", undefined, now)).toBe(true);
   });
 
+  it("reads age and stage from the eligibility text, not from what an older parser stored", () => {
+    const college = event({
+      id: 11,
+      eligibility: "College students only; above legal age of majority in country of residence",
+      minAge: null,
+      maxAge: null,
+      audience: ["undergrad"],
+    });
+    const person = (age: number, stage: Profile["stage"]) =>
+      isCandidate(college, { ...profile, age, stage }, "online", undefined, now);
+    expect(person(23, "grad")).toBe(true);
+    expect(person(19, "undergrad")).toBe(true);
+    expect(person(16, "undergrad")).toBe(false);
+    expect(person(23, "early_career")).toBe(false);
+  });
+
   it("filters out unchecked opportunity types, age mismatches, and stage mismatches for free", () => {
     const scholarship = event({
       id: 10,

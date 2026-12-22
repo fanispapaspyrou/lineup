@@ -23,6 +23,8 @@ describe("parseScoutConfig", () => {
       "page",
       "page",
       "page",
+      "page", // BEST courses
+      "page", // Archimedes AI
       "rss",
       "rss",
       "page",
@@ -30,14 +32,19 @@ describe("parseScoutConfig", () => {
       "ics",
       "ics",
       "ics",
-      // Athens Tech Circle (Luma) and the TechMinistry groups in Athens.
-      "luma",
+      "luma", // Athens Tech Circle
+      ...Array<string>(3).fill("luma"), // Vibe & Build, Lovable, XenAi
+      ...Array<string>(6).fill("ics"), // Hackerspace.gr and Athens developer groups
+      ...Array<string>(3).fill("page"), // GDG on Campus (2), ACE AUEB
+      // The TechMinistry groups in Athens.
       "ics",
       "ics",
       "ics",
       "ics",
       ...Array<string>(8).fill("ics"), // Athens ecosystem roundup
       "rss",
+      "luma", // Grok Bot community
+      "page", // GDG on Campus
       "ics",
       // TechMinistry groups in Thessaloniki.
       "ics",
@@ -68,7 +75,7 @@ describe("parseScoutConfig", () => {
     // The broad all-field feeds read only posts that name a tech topic.
     expect(
       config.sources.filter((s) => "topicFilter" in s && s.topicFilter).map((s) => s.kind),
-    ).toEqual(["rss", "page", "rss", "rss", "rss", "rss", "rss"]);
+    ).toEqual(["rss", "page", "page", "rss", "rss", "rss", "rss", "rss"]);
     expect(config.keywords.topics).toContain("software");
     expect(config.keywords.topics).not.toContain("fellowship");
   });
@@ -164,10 +171,10 @@ describe("buildSources", () => {
     // With no active cities, Athens always runs while other Greek city sources are skipped.
     const built = buildSources(config, http, () => new Date(), [], null);
     const calendars = built.filter((s) => /^(?:ics|luma):/.test(s.name));
-    expect(calendars).toHaveLength(17);
+    expect(calendars).toHaveLength(26);
     expect(calendars.every((s) => (s.cadence ?? "daily") === "daily")).toBe(true);
     const broad = built.filter((source) => source.topicFilter === true);
-    expect(broad.map((source) => source.cadence)).toEqual(["weekly", "weekly", "weekly", "weekly"]);
+    expect(broad.map((source) => source.cadence)).toEqual(Array<string>(5).fill("weekly"));
     expect(built.find((source) => source.name === "devpost")?.topicFilter).toBeUndefined();
     expect(built.some((source) => source.name.includes("Thessaloniki"))).toBe(false);
 

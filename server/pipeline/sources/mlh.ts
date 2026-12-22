@@ -79,6 +79,22 @@ function locationText(event: MlhEvent): string {
   return base === "" ? country : `${base}, ${country}`;
 }
 
+/**
+ * MLH's own facts as plain text: read, as weaker evidence, when the event's site blocks us or stays
+ * unreachable, and compared between runs to notice moved dates.
+ */
+export function listingText(event: MlhEvent, url: string): string {
+  const location = locationText(event);
+  const organiser = event.organizationName?.trim();
+  return [
+    `Hackathon: ${cleanText(event.name)}`,
+    ...(organiser ? [`Organiser: ${organiser}`] : []),
+    `Dates: ${event.startsAt.slice(0, 10)} to ${event.endsAt.slice(0, 10)}`,
+    ...(location === "" ? [] : [`Location: ${location}`]),
+    `Event site: ${url}`,
+  ].join("\n");
+}
+
 export function toSourceItem(event: MlhEvent): SourceItem | null {
   let fallbackUrl: string | null = null;
   if (event.websiteUrl === null || event.websiteUrl === undefined) {
@@ -114,6 +130,7 @@ export function toSourceItem(event: MlhEvent): SourceItem | null {
     prizes: null,
     tags: [],
     unverifiedFields: unverified,
+    listingText: listingText(event, url),
   };
 }
 

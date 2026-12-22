@@ -179,7 +179,7 @@ export function isClosingSoon(
 /**
  * Free hard pre-filters: what this user never sees or pays Haiku to score.
  * Checks dismissed/hidden, deadline-first window, format/travel, opportunity types, and verified
- * age/stage limits (falling back to parsing `eligibility` on older rows).
+ * age/stage limits, read from `eligibility`.
  */
 export function isCandidate(
   event: PublicEvent,
@@ -205,11 +205,11 @@ export function isCandidate(
   ) {
     return false;
   }
-  const hasStoredEligibility =
-    event.minAge !== null || event.maxAge !== null || event.audience.length > 0;
-  const parsed = hasStoredEligibility
-    ? { minAge: event.minAge, maxAge: event.maxAge, audience: event.audience }
-    : parseEligibility(event.eligibility);
+  // Parsed from the text each time (it's free), so a parser fix reaches events already stored.
+  const parsed =
+    event.eligibility === null
+      ? { minAge: event.minAge, maxAge: event.maxAge, audience: event.audience }
+      : parseEligibility(event.eligibility);
   if (profile.age !== undefined && profile.age !== null) {
     if (parsed.minAge !== null && profile.age < parsed.minAge) return false;
     if (parsed.maxAge !== null && profile.age > parsed.maxAge) return false;

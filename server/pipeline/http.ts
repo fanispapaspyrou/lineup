@@ -87,7 +87,30 @@ async function readCapped(response: Response, url: string): Promise<string> {
     }
     chunks.push(value);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return decodeBody(Buffer.concat(chunks), response.headers.get("content-type"));
+}
+
+/** A <meta charset> or an XML declaration sits at the very start of a page. */
+const CHARSET_SCAN_BYTES = 2048;
+
+/**
+ * The body as text, in the charset its Content-Type, `<meta>` or XML declaration names. Older Greek
+ * sites still serve windows-1253 or ISO-8859-7, which read as UTF-8 lose every Greek letter.
+ */
+export function decodeBody(body: Uint8Array, contentType: string | null | undefined): string {
+  const head = new TextDecoder("latin1").decode(body.subarray(0, CHARSET_SCAN_BYTES));
+  const label =
+    /charset\s*=\s*["']?([\w-]+)/i.exec(contentType ?? "")?.[1] ??
+    /<meta\b[^>]*\bcharset\s*=\s*["']?\s*([\w-]+)/i.exec(head)?.[1] ??
+    /^\s*<\?xml\b[^>]*\bencoding\s*=\s*["']([\w-]+)/i.exec(head)?.[1] ??
+    "utf-8";
+  try {
+    // Text that names its own charset in ASCII isn't UTF-16, whatever it says: browsers read UTF-8.
+    return new TextDecoder(/^utf-?16/i.test(label) ? "utf-8" : label).decode(body);
+  } catch {
+    // An unknown charset name: UTF-8 is the web's default.
+    return new TextDecoder().decode(body);
+  }
 }
 
 const manifestSchema = z.record(z.string(), z.string());

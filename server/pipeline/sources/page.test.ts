@@ -53,6 +53,19 @@ describe("PageSource", () => {
     expect(conference?.type).toBe("conference");
   });
 
+  it("titles a link that wraps a whole card by the card's own name", () => {
+    const html = `
+      <a class="event-card" href="/e/1"><p class="event-card-name">Engineering Smart Cities</p>
+        <p class="event-card-place">Athens, Greece</p><p>18 - 26 April 2027</p></a>
+      <a href="/e/2"><h3>Robotics for everyone</h3><p>Read more</p></a>
+      <a href="/e/3"><span class="name">Short</span> The rest of a long plain title</a>`;
+    expect(matchingLinks(html, AUEB, /\/e\//).map((link) => link.title)).toEqual([
+      "Engineering Smart Cities",
+      "Robotics for everyone",
+      "Short The rest of a long plain title",
+    ]);
+  });
+
   it("ignores short menu links, other sites and the page itself", () => {
     const html = `
       <a href="/e/news">News</a>
@@ -114,5 +127,32 @@ describe("PageSource", () => {
     await expect(new PageSource(new PageHttp({}), rendered, null).fetch()).rejects.toThrow(
       /needs FIRECRAWL_API_KEY/,
     );
+  });
+
+  it("reads unquoted links, and titles named by the URL when the link only says View details", () => {
+    const minified =
+      "<h3><a href=/ennovation/>εnnovation Competition</a></h3><a href=https://www.hackathongreece.ai target=_blank>Looking forward to AI Hackathon Greece 2027!</a>";
+    expect(
+      matchingLinks(
+        minified,
+        "https://ace.aueb.gr/",
+        /^https:\/\/(?:www\.hackathongreece\.ai|ace\.aueb\.gr\/ennovation)\/?$/,
+      ),
+    ).toEqual([
+      { url: "https://ace.aueb.gr/ennovation/", title: "εnnovation Competition" },
+      {
+        url: "https://www.hackathongreece.ai/",
+        title: "Looking forward to AI Hackathon Greece 2027!",
+      },
+    ]);
+    const card =
+      '<strong>BIOHackathon</strong><a href="https://gdg.community.dev/events/details/google-gdg-athens-presents-ai-amp-biohackathon-2027/">View details</a>';
+    expect(
+      matchingLinks(
+        card,
+        "https://gdg.community.dev/gdg-athens/",
+        /\/events\/details\/[^/?#]+-presents-(?<title>[^/?#]+)\/?$/,
+      ).map((link) => link.title),
+    ).toEqual(["ai & biohackathon 2027"]);
   });
 });

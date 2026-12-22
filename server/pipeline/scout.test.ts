@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { PageHttp } from "./sources/page-http.js";
 import type { ScoutConfig } from "./config.js";
-import { EXTRACTION_TIME_BUDGET_MS, enrichPending } from "./enrich.js";
-import { HttpError } from "./http.js";
-import { LlmError } from "./llm.js";
 import {
+  EXTRACTION_TIME_BUDGET_MS,
+  enrichPending,
+  UNREACHABLE_DROP_AFTER_MS,
+  UNREACHABLE_LISTING_AFTER_MS,
+} from "./enrich.js";
+import { HttpError, type Http } from "./http.js";
+import { LlmError, type LlmClient } from "./llm.js";
+import { canonicalUrl, normalizeItem, publicUrl } from "./normalize.js";
+import {
+  closeGoneEvents,
+  GONE_CHECK_RUNS,
   createReplayDeps,
   monthlyBudgetFromEnv,
   pickForReextraction,
@@ -175,6 +183,176 @@ describe("runPipeline (replay)", () => {
       `revalidated 0 of ${String(ready.length)} ready events (0 no longer ready)`,
     );
     expect(await deps.store.eventsByStatus("ready", 10)).toEqual(ready);
+  });
+
+  /** The basic replay, with event pages answering as `page` says. */
+  async function withPages(page: (url: string) => Promise<string> | null) {
+    const deps = await createReplayDeps("fixtures/replay-basic");
+    const requested: string[] = [];
+    const http: Http = {
+      getJson: deps.http.getJson.bind(deps.http),
+      getText: (url) => {
+        requested.push(url);
+        return page(url) ?? deps.http.getText(url);
+      },
+    };
+    return { deps, http, requested };
+  }
+
+  it("never lets a listing replace facts read from the page on re-extraction", async () => {
+    const { deps, http } = await withPages(() =>
+      Promise.reject(new HttpError("GET page failed: HTTP 403", 403)),
+    );
+    await runPipeline(deps);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    const calls = deps.store.llmCalls.length;
+    const run = await runPipeline({ ...deps, http }, { reextract: 5 });
+    expect(await deps.store.eventsByStatus("ready", 10)).toEqual(ready);
+    expect(deps.store.llmCalls).toHaveLength(calls);
+    expect(run.errors.filter((error) => error.includes("left unchanged"))).toHaveLength(3);
+  });
+
+  it("with listingOnly, re-reads only events whose latest answer came from a listing", async () => {
+    const { deps } = await withPages(() => null);
+    await runPipeline(deps);
+    const [first, second] = await deps.store.eventsByStatus("ready", 10);
+    if (first === undefined || second === undefined) throw new Error("no ready events");
+    const pick = () => pickForReextraction(deps.store, deps.now(), 10, { listingOnly: true });
+    expect(await pick()).toEqual([]);
+    const answer = await deps.store.getExtraction(first.canonicalUrl);
+    if (answer === null) throw new Error("no answer");
+    const later = new Date(deps.now().getTime() + 60_000);
+    await deps.store.saveExtraction({ ...answer, url: `${first.canonicalUrl}#listing` }, later);
+    expect(await pick()).toEqual([first.id]);
+    // Read from its page again since: nothing left to repair.
+    await deps.store.saveExtraction(answer, new Date(later.getTime() + 60_000));
+    expect(await pick()).toEqual([]);
+  });
+
+  it("tries www when the bare host is unreachable, and links to the spelling that works", async () => {
+    const { deps, http, requested } = await withPages((url) =>
+      url.startsWith("https://www.") ? null : Promise.reject(new TypeError("fetch failed")),
+    );
+    // Recorded pages are keyed by their bare URL: serve them on www only.
+    const wwwOnly: Http = {
+      ...http,
+      getText: (url) =>
+        url.startsWith("https://www.") ? deps.http.getText(canonicalUrl(url)) : http.getText(url),
+    };
+    const run = await runPipeline({ ...deps, http: wwwOnly });
+    expect(requested.every((url) => !url.startsWith("https://www."))).toBe(true);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    expect(ready).toHaveLength(3);
+    expect(run.errors).toEqual([]);
+    for (const event of ready) expect(publicUrl(event)).toMatch(/^https:\/\/www\./);
+  });
+
+  it("gives up on a page that stays unreachable, and reads the listing instead when there is one", async () => {
+    const { deps, http } = await withPages(() => Promise.reject(new TypeError("fetch failed")));
+    const run = { ...deps, http };
+    await runPipeline(run);
+    const pending = await deps.store.eventsByStatus("pending_extraction", 10);
+    expect(pending).toHaveLength(3);
+    const after = (ms: number) => () => new Date(deps.now().getTime() + ms);
+    const asked: string[] = [];
+    const llm: LlmClient = {
+      complete: (request) => {
+        asked.push(request.url);
+        return Promise.reject(new LlmError("stop here", "systemic"));
+      },
+    };
+    const statuses = async () =>
+      (await Promise.all(pending.map(({ id }) => deps.store.getEvent(id)))).map((e) => e?.status);
+
+    // Many failures in a short time are one outage.
+    for (let attempt = 0; attempt < 12; attempt++) await runPipeline({ ...run, llm });
+    expect(await statuses()).toEqual(pending.map(() => "pending_extraction"));
+    expect(asked).toEqual([]);
+
+    // Devpost's listing text stands in for its page; an event with none is dropped later.
+    await runPipeline({ ...run, llm, now: after(UNREACHABLE_LISTING_AFTER_MS) });
+    expect(asked).toEqual([expect.stringMatching(/#listing$/)]);
+    const bare = await deps.store.insertIfNew(
+      normalizeItem({
+        source: "page",
+        sourceId: "bare",
+        url: "https://bare.example.test/event",
+        title: "AI workshop with no listing text",
+        organiser: null,
+        type: "workshop",
+        startDate: null,
+        endDate: null,
+        locationText: "",
+        isOnline: false,
+        accessType: null,
+        registerUrl: null,
+        prizes: null,
+        tags: [],
+        unverifiedFields: ["dates"],
+      }),
+      deps.now(),
+    );
+    if (bare === null) throw new Error("not inserted");
+    const enrich = (now: () => Date) =>
+      enrichPending(
+        { ...run, llm, now },
+        0,
+        [],
+        { llmCalls: 0, costUsd: 0, extracted: 0 },
+        {
+          onlyIds: [bare],
+        },
+      );
+    await enrich(deps.now);
+    await enrich(after(UNREACHABLE_LISTING_AFTER_MS));
+    expect((await deps.store.getEvent(bare))?.status).toBe("pending_extraction");
+    await enrich(after(UNREACHABLE_DROP_AFTER_MS));
+    expect((await deps.store.getEvent(bare))?.status).toBe("extraction_failed");
+  });
+
+  it("starts the unreachable clock again once a page has answered", async () => {
+    const { deps, http } = await withPages(() => Promise.reject(new TypeError("fetch failed")));
+    await runPipeline({ ...deps, http });
+    // The page answers, but the budget is spent: still waiting, no longer failing.
+    await runPipeline({ ...deps, monthlyBudgetUsd: 0 });
+    const [first] = await deps.store.eventsByStatus("pending_extraction", 10);
+    if (first === undefined) throw new Error("nothing pending");
+    const late = () => new Date(deps.now().getTime() + UNREACHABLE_DROP_AFTER_MS);
+    await enrichPending(
+      { ...deps, http, now: late },
+      0,
+      [],
+      { llmCalls: 0, costUsd: 0, extracted: 0 },
+      {
+        onlyIds: [first.id],
+      },
+    );
+    expect((await deps.store.getEvent(first.id))?.status).toBe("pending_extraction");
+  });
+
+  it("closes events whose page is gone, but not ones that time out or refuse us", async () => {
+    const { deps } = await withPages(() => null);
+    await runPipeline(deps);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    const answering = (error: () => Error): Http => ({
+      getJson: () => Promise.reject(error()),
+      getText: () => Promise.reject(error()),
+    });
+    const wholeCycle = async (http: Http) => {
+      const closed = [];
+      for (let run = 0; run < GONE_CHECK_RUNS; run++) {
+        const at = new Date(deps.now().getTime() + run * 12 * 3_600_000);
+        closed.push(...(await closeGoneEvents(deps.store, http, at)));
+      }
+      return closed;
+    };
+    expect(await wholeCycle(answering(() => new TypeError("fetch failed")))).toEqual([]);
+    expect(await wholeCycle(answering(() => new HttpError("blocked", 403)))).toEqual([]);
+    expect(await wholeCycle(answering(() => new HttpError("down", 503)))).toEqual([]);
+    expect(await wholeCycle(answering(() => new HttpError("gone", 410)))).toHaveLength(
+      ready.length,
+    );
+    expect(await deps.store.eventsByStatus("ready", 10)).toEqual([]);
   });
 
   it("re-extraction shares the run's call cap with the normal pass", async () => {

@@ -81,6 +81,20 @@ describe("findDuplicates", () => {
     expect(findDuplicates(events)).toEqual([]);
   });
 
+  it("pairs one hackathon two sources list a day apart, only in the same named city", () => {
+    const devpost = stored({ source: "devpost", title: "DeFy'27", city: "Chennai" });
+    const mlh = {
+      title: "DeFy'27",
+      startsAt: "2027-01-16T18:30:00.000Z",
+      timezone: "Asia/Kolkata",
+    };
+    expect(findDuplicates([devpost, stored({ ...mlh, city: "Chennai" })])).toHaveLength(1);
+    expect(findDuplicates([devpost, stored({ ...mlh, city: null })])).toEqual([]);
+    expect(findDuplicates([devpost, stored({ ...mlh, city: "Chennai", type: "meetup" })])).toEqual(
+      [],
+    );
+  });
+
   it("keeps listings in different cities apart, but a missing city never conflicts", () => {
     const london = stored({ title: "Acme — Engineer", city: "London", country: "United Kingdom" });
     const zurich = stored({ title: "Acme — Engineer", city: "Zurich", country: "Switzerland" });
