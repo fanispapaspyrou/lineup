@@ -161,6 +161,7 @@ async function reextractReady(
       );
       break;
     }
+    const removedIds: number[] = [];
     const chunk = await deps.store.requeueForExtraction(
       ids.slice(index, index + REEXTRACT_CHUNK),
       deps.now(),
@@ -180,11 +181,16 @@ async function reextractReady(
       await enrichPending({ ...deps, config }, runId, errors, stats, {
         reextractIds: chunk,
         pageOnly: pick.listingOnly,
+        removedIds,
         deadlineAt,
       });
     } finally {
       // Whatever happened, events this chunk didn't finish go back to ready with their old fields.
       await deps.store.restoreReady(chunk, deps.now());
+      if (removedIds.length > 0) {
+        await deps.store.closeEvents(removedIds, deps.now());
+        errors.push(`closed ${String(removedIds.length)} removed events: ${removedIds.join(", ")}`);
+      }
       totals.llmCalls += stats.llmCalls;
       totals.costUsd += stats.costUsd;
       totals.extracted += stats.extracted;

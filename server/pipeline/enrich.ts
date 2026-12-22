@@ -194,6 +194,8 @@ export interface EnrichOptions {
   reextractIds?: readonly number[];
   /** With `reextractIds`: leave an event alone unless its own page can be read (no listing text). */
   pageOnly?: boolean;
+  /** With `reextractIds`: collects the events whose page the site says was removed (410). */
+  removedIds?: number[];
   /**
    * Revalidation: work only these (requeued) events, re-checking their stored answer against the
    * page as it is now with the current validation rules. Never calls the LLM: an event with no
@@ -382,6 +384,7 @@ export async function enrichPending(
       }
       const blocked = error instanceof HttpError && BLOCKED_STATUSES.has(error.status);
       const gone = error instanceof HttpError && GONE_STATUSES.has(error.status);
+      if (error instanceof HttpError && error.status === 410) options.removedIds?.push(event.id);
       if (
         reextract !== undefined &&
         !gone &&

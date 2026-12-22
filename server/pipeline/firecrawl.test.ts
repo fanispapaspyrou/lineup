@@ -90,6 +90,13 @@ describe("FirecrawlFallbackHttp", () => {
     expect(scraper.requested).toEqual([]);
   });
 
+  it("reports a page as removed when the site tells Firecrawl so", async () => {
+    const { http, scraper } = setup(10, 5, { "https://removed.example/": 403 });
+    scraper.scrapeHtml = () =>
+      Promise.reject(new HttpError("Firecrawl: the site answered HTTP 410", 410));
+    await expect(http.getText("https://removed.example/")).rejects.toMatchObject({ status: 410 });
+  });
+
   it("keeps the original status when Firecrawl fails too", async () => {
     const { http, budget } = setup(10, 5, { "https://nowhere.example/": 403 });
     const error: unknown = await http.getText("https://nowhere.example/").catch((e: unknown) => e);

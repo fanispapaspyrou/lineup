@@ -199,6 +199,18 @@ describe("runPipeline (replay)", () => {
     return { deps, http, requested };
   }
 
+  it("closes an event whose page turns out to be removed when it is read again", async () => {
+    const { deps, http } = await withPages(() =>
+      Promise.reject(new HttpError("GET page failed: HTTP 403; the site answered HTTP 410", 410)),
+    );
+    await runPipeline(deps);
+    const ready = await deps.store.eventsByStatus("ready", 10);
+    const run = await runPipeline({ ...deps, http }, { reextract: 1 });
+    expect(run.errors.some((error) => error.startsWith("closed 1 removed events"))).toBe(true);
+    expect(await deps.store.eventsByStatus("closed", 10)).toHaveLength(1);
+    expect(await deps.store.eventsByStatus("ready", 10)).toHaveLength(ready.length - 1);
+  });
+
   it("names an event listed only by its URL after its own page", async () => {
     const seen = await withPages(() => null);
     await runPipeline(seen.deps);
