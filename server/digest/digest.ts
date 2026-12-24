@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { formatDay, formatEventDates, formatPlace } from "../../src/lib/format.js";
+import { eventCover } from "../../src/lib/cover.js";
 import { homeById } from "../../src/shared/cities.js";
 import { finishReason } from "../../src/shared/reason.js";
 import type { Profile } from "../../src/shared/profile.js";
@@ -257,12 +258,9 @@ export function renderDigest(
         : `${String(count)} opportunities that fit you`;
   const feedUrl = `${appUrl}/app`;
   const settingsUrl = `${appUrl}/onboarding`;
-  const ink = "#10261c";
-  const paper = "#f4f6f2";
+  const ink = "#111114";
   const card = "#ffffff";
-  const muted = "#52635a";
-  const rule = "#ced7cd";
-  const accent = "#0c6b46";
+  const muted = "#60606a";
   const font = "'Helvetica Neue',Helvetica,Arial,sans-serif";
 
   const rows = picks
@@ -272,17 +270,15 @@ export function renderDigest(
         pick.reason === null
           ? ""
           : `<p style="margin:8px 0 0;font:15px/1.45 ${font};color:${ink}">${escapeHtml(finishReason(pick.reason))}</p>`;
-      // The app's score line: a tenth of the width per point, the number at its tip.
-      const line = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:10px 0 0"><tr>
-<td width="${String(pick.score * 9)}%" valign="middle"><div style="height:7px;font-size:0;line-height:0;background:${accent}">&nbsp;</div></td>
-<td width="1%" style="padding:0 10px;font:700 24px/1 ${font};color:${accent}">${String(pick.score)}</td>
-<td valign="middle"><div style="height:1px;font-size:0;line-height:0;background:${rule}">&nbsp;</div></td>
-</tr></table>`;
-      return `<tr><td style="padding:0 4px 22px">
-<a href="${escapeHtml(link)}" style="font:700 18px/1.25 ${font};color:${ink};text-decoration:none">${escapeHtml(pick.event.title)}</a>
-<p style="margin:4px 0 0;font:14px/1.4 ${font};color:${muted}">${escapeHtml(metaLine(pick.event))}</p>${reason}
-${line}
-</td></tr>`;
+      // The event's cover colours with the score on its white tile, as in the app.
+      const { back, light } = eventCover(pick.event.type, pick.event.id);
+      const tile = `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="72" height="72" align="center" valign="middle" bgcolor="${light[2]}" style="border-radius:14px;background:${light[2]};background-image:linear-gradient(135deg,${back[0]},${light[1]} 45%,${light[2]})">
+<div style="width:38px;border-radius:10px;background:${card};font:700 22px/38px ${font};color:${ink}">${String(pick.score)}</div></td></tr></table>`;
+      return `<tr><td style="padding:0 4px 26px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+<td width="72" valign="top" style="padding:0 18px 0 0">${tile}</td>
+<td valign="top"><a href="${escapeHtml(link)}" style="font:700 18px/1.25 ${font};color:${ink};text-decoration:none">${escapeHtml(pick.event.title)}</a>
+<p style="margin:4px 0 0;font:14px/1.4 ${font};color:${muted}">${escapeHtml(metaLine(pick.event))}</p>${reason}</td>
+</tr></table></td></tr>`;
     })
     .join("\n");
 
@@ -315,8 +311,8 @@ ${line}
 
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escapeHtml(subject)}</title></head>
-<body style="margin:0;padding:0;background:${paper}">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${paper}"><tr><td align="center" style="padding:0 12px 32px">
+<body style="margin:0;padding:0;background:${card}">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${card}"><tr><td align="center" style="padding:0 12px 32px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px">
 <tr><td style="padding:28px 4px 0;font:700 18px/1 ${font};color:${ink}">Lineup</td></tr>
 <tr><td style="padding:28px 4px 16px">
@@ -325,7 +321,7 @@ ${line}
 </td></tr>
 ${rows}
 ${deadlineRows}
-<tr><td style="padding:8px 4px 0"><a href="${escapeHtml(feedUrl)}" style="display:inline-block;background:${ink};color:${card};font:600 15px/1 ${font};padding:14px 22px;border-radius:8px;text-decoration:none">Open your lineup</a></td></tr>
+<tr><td style="padding:8px 4px 0"><a href="${escapeHtml(feedUrl)}" style="display:inline-block;background:${ink};color:${card};font:600 15px/1 ${font};padding:14px 22px;border-radius:12px;text-decoration:none">Open your lineup</a></td></tr>
 <tr><td style="padding:28px 4px 0;font:12px/1.5 ${font};color:${muted}">You get this because your Lineup digest is on. <a href="${escapeHtml(settingsUrl)}" style="color:${muted}">Change how often</a> or <a href="${escapeHtml(unsubscribeUrl)}" style="color:${muted}">unsubscribe</a>.</td></tr>
 </table></td></tr></table></body></html>`;
 
