@@ -142,7 +142,7 @@ export function Landing() {
         <Link
           reloadDocument
           to={signedIn ? "/app" : "/signup"}
-          className={`${buttonBase} ${inkLook} ml-1 whitespace-nowrap max-sm:mr-2 max-[22rem]:px-3.5`}
+          className={`${buttonBase} ${inkLook} ml-1 whitespace-nowrap max-[22rem]:px-3.5`}
         >
           {signedIn ? "Open app" : "Get started"}
         </Link>

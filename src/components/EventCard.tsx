@@ -181,7 +181,7 @@ function Reason({ event, className = "" }: { event: FeedEvent; className?: strin
     return <p className={`text-dim ${className}`}>AI score pending</p>;
   if (event.reason === null) return null;
   return (
-    <p className={`text-fg-soft ${className}`} data-testid="reason">
+    <p className={`text-pretty text-fg-soft ${className}`} data-testid="reason">
       <span className="sr-only">Why it fits you: </span>
       {finishReason(event.reason)}
     </p>
@@ -270,7 +270,7 @@ export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
             className="flex flex-wrap items-center justify-between gap-x-6 lg:flex-nowrap lg:justify-end"
             data-fly-part
           >
-            <p className="flex flex-wrap items-center gap-x-3 lg:flex-col lg:items-end">
+            <p className="flex flex-col sm:max-lg:flex-row sm:max-lg:gap-x-3 lg:items-end">
               <span className="flex items-center gap-3">
                 <GoingCount event={event} />
                 <KeyDate event={event} />

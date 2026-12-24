@@ -2,26 +2,21 @@
 
 Full spec: docs/SPEC.md. This file records the visual direction (frontend-workflow, fast mode).
 
-## Direction: sunrise (v5, Dec 2026; replaces amber and paper, which never shipped)
+## Direction: score lines (v6, Dec 2026; replaces sunrise and amber, which never shipped)
 
-Lineup belongs beside the user's own sites, meetowly.com and Toldyou (steal-this-launch.vercel.app),
-and follows their recipe: a centred serif headline at a calm size with one highlighted phrase, a soft
-atmospheric field behind it, the real app in a window under it, then white pages ruled with
-hairlines and cells of equal size. Follow those two sites before any generic design rule.
+As clean and calm as the user's own sites (meetowly.com, Toldyou), but not a sibling of them: no
+serif headline with a highlighted phrase, no sky or glow, no floating pill bar, no app window.
 
-- Idea: Lineup scouts every morning, so the light is a sunrise. It rises behind the landing hero and
-  the sign-in card, leaves a trace at the top of app pages, and sets in the landing's closing sheet.
-- Colour: white page, ink `#1a1a1e`, hairlines `#e6e6ea`. One accent, ember (`#f0531c` for bars and
-  marks, `#c0390b` for text): scores of 8+, links, the second half of a heading. One highlighter
-  yellow, `#ffd07f`, used once: "your weekend."
-- Type: **Noto Serif Display** (condensed, 450) for headlines and scores; **Manrope** for everything
-  else, event titles included. Both carry Greek. Self-hosted in `public/fonts` (OFL).
-- Shape: pills for buttons and the nav, 16px cards, 10px controls. Shadows only on the nav, the app
-  window and dialogs; cards at rest have a hairline.
-- App: title and Add event, one segmented control for the views, filters as plain words, three equal
-  cards, one ruled list. No item is bigger than its neighbours: the score says which is best.
-- Never: oversized type, flat colour fields behind the app, lopsided cards, words in a pill with a
-  coloured dot.
-- Motion: the sun comes up once, sections rise in, samples re-sort, scores roll up one step. Reduced
-  motion leaves every final state in place.
+- Idea: the name. Every event is a line, and the better it fits you, the further it runs to ten. A
+  sorted list of lines is the product, the hero, the logo and the email.
+- Colour: leaf-pale page `#f4f6f2`, green ink `#10261c`. The line has one colour per question, always
+  in this order: topic fit `#0c6b46`, payoff `#35a873`, hands-on `#8ed3ae`, getting there `#ff8fa8`.
+  Deadlines closing soon are `#b01e52`. No other colours.
+- Type: **Manrope** alone (it carries Greek), 600 and tight for headings. Self-hosted, OFL.
+- Shape: straight lines with square ends, 8px buttons, no shadows on the page, no cards in the feed.
+- Layout: left-aligned on one 70rem grid; space separates sections, not boxes.
+- App: one list. Every event has the same shape; the outline of the lines shows the ranking.
+- Never: oversized type, cards of different sizes, gradients, pills, words in a chip with a dot.
+- Motion: lines draw to their score, stretch or shrink when interests change, and forty shuffled
+  lines sort themselves once. Reduced motion shows the final state.
 - Tokens live in `src/index.css` `@theme`; `.on-ink` re-points them inside a dark panel.

@@ -44,7 +44,7 @@ export function Masthead({
       <div className={`${pageClass} flex min-h-17 items-center justify-between gap-2 sm:gap-6`}>
         <Wordmark to={to} compact={compact} />
         {children !== undefined && (
-          <nav className="flex items-center gap-0.5 max-sm:-mr-2 sm:gap-1">{children}</nav>
+          <nav className="flex items-center gap-0.5 sm:gap-1">{children}</nav>
         )}
       </div>
     </header>
@@ -53,7 +53,7 @@ export function Masthead({
 
 /** A link or button in the masthead. */
 export const mastLinkClass =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 max-[23.5rem]:px-1.5 font-medium text-fg-soft transition-colors duration-150 hover:bg-fg/5 hover:text-fg sm:px-3.5";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 max-[23.5rem]:px-1.5 font-medium text-fg-soft transition-colors duration-150 hover:bg-fg/5 hover:text-fg last:-mr-2 sm:px-3.5 sm:last:-mr-3.5";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost";

@@ -412,7 +412,10 @@ function DetailsBody({
             {type}
             {where}
           </p>
-          <h2 id="details-title" className="type-display break-words text-display-lg">
+          <h2
+            id="details-title"
+            className="type-display break-words text-display-md sm:text-display-lg"
+          >
             {event.title}
           </h2>
           <p className="text-dim">

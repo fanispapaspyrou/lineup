@@ -41,7 +41,7 @@ function FilterChip({
 
 /** Wrapped inside the phone's filter panel; one line each on wider screens. */
 const rowClass =
-  "flex flex-wrap gap-x-4 sm:max-lg:flex-nowrap sm:max-lg:overflow-x-auto sm:max-lg:[scrollbar-width:none]";
+  "-ml-1 flex flex-wrap gap-x-4 sm:max-lg:flex-nowrap sm:max-lg:overflow-x-auto sm:max-lg:[scrollbar-width:none]";
 
 export function FeedFilters({
   query,
@@ -114,7 +114,7 @@ export function FeedFilters({
             onClick={() => {
               setOpen((value) => !value);
             }}
-            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control px-3 max-[23.5rem]:px-1.5 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
+            className={`inline-flex min-h-11 min-w-11 -mr-3 shrink-0 items-center justify-center gap-1.5 rounded-control px-3 max-[23.5rem]:px-1.5 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
           >
             <FilterIcon />
             {active > 0 && <span className="tabular-nums">{active}</span>}

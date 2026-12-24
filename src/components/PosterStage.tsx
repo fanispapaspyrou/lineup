@@ -87,8 +87,6 @@ interface PosterStageProps {
 export function PosterStage({ titles, since, count, place, final, onDone }: PosterStageProps) {
   const root = useRef<HTMLDivElement>(null);
   const [still] = useState(reducedMotion);
-  // Set once: the progress line resumes where it was after a view switch, then runs on its own.
-  const [resumeAt] = useState(() => Math.floor((Date.now() - since) / 1000));
   const [order, setOrder] = useState<number[]>(() =>
     titles.slice(0, BILLED).map((title) => title.id),
   );
@@ -98,10 +96,8 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
   const [ranked, setRanked] = useState<Map<number, FeedEvent> | null>(null);
   const [reading, setReading] = useState<number | null>(null);
   const before = useRef<Map<string, Landing> | null>(null);
-  const bar = useRef<HTMLDivElement>(null);
-  // The poster's height and the progress line's fill just before the lineup re-bills, so the
-  // poster eases to its new size and the line finishes from where it was.
-  const settleFrom = useRef<{ height: number; fill: number } | null>(null);
+  // The panel's height just before the lineup takes the list, so it eases to its new size.
+  const settleFrom = useRef<number | null>(null);
   const finished = useRef(false);
   const orderRef = useRef(order);
   useLayoutEffect(() => {
@@ -175,23 +171,16 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
     if (ranking && settle !== null) {
       settleFrom.current = null;
       const poster = root.current;
-      if (poster !== null && settle.height > 0) {
+      if (poster !== null && settle > 0) {
         gsap.fromTo(
           poster,
-          { height: settle.height },
+          { height: settle },
           {
             height: poster.offsetHeight,
             duration: 0.85,
             ease: "power3.inOut",
             clearProps: "height",
           },
-        );
-      }
-      if (bar.current !== null) {
-        gsap.fromTo(
-          bar.current,
-          { scaleX: settle.fill },
-          { scaleX: 1, duration: 0.8, ease: "power2.out" },
         );
       }
     }
@@ -222,11 +211,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
       // A re-bill mid-print would freeze the unprinted acts: finish the print first.
       print.current?.progress(1);
       before.current = measure(items());
-      const line = bar.current;
-      settleFrom.current = {
-        height: root.current?.offsetHeight ?? 0,
-        fill: line === null ? 0 : new DOMMatrix(getComputedStyle(line).transform).a,
-      };
+      settleFrom.current = root.current?.offsetHeight ?? 0;
       setReading(null);
       setNames((current) => {
         const next = new Map(current);
@@ -279,14 +264,6 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
       </ol>
 
       <div className="poster-print mt-auto flex flex-col gap-3">
-        <div className="h-1 overflow-hidden bg-rule">
-          <div
-            ref={bar}
-            className={`h-full origin-left bg-accent ${ranked === null ? "animate-progress" : ""}`}
-            // Resume where the bar was after a view switch.
-            style={{ animationDelay: `-${String(resumeAt)}s` }}
-          />
-        </div>
         <div className="flex min-h-11 items-center justify-between gap-4 text-dim">
           <p className="min-w-0 truncate" aria-hidden="true">
             {ranked !== null && headliner !== null ? (
