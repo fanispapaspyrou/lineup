@@ -445,7 +445,7 @@ describe("active users", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       expect((await call(ctx, "GET", "/me", { token })).status).toBe(200);
-      expect(errors).toHaveBeenCalledWith("record activity:", expect.any(Error));
+      expect(errors.mock.calls).toEqual([["Activity write failed"]]);
       expect(await store.activitySince("0000-01-01")).toEqual([]);
       expect((await call(ctx, "GET", "/me", { token })).status).toBe(200);
       expect(await store.activitySince("0000-01-01")).toHaveLength(1);

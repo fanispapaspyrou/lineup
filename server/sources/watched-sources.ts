@@ -362,7 +362,7 @@ async function verifyHtmlSourceWithLlm(
       else throw error;
     } else {
       timedOut = error.timedOut;
-      console.error("source-check llm:", error.message);
+      console.error("source-check llm:", error.failure);
     }
   }
 
@@ -374,11 +374,8 @@ async function verifyHtmlSourceWithLlm(
       { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
       cost,
     )
-    .catch((error: unknown) => {
-      console.error(
-        "source-check cost log failed:",
-        error instanceof Error ? error.message : error,
-      );
+    .catch(() => {
+      console.error("source-check cost log failed");
     });
 
   if (parsed === null) return { ok: false, error: "llm_failed" };
@@ -465,7 +462,7 @@ async function addWatchedSourceUnbounded(
     if (error instanceof HttpError && (error.status === 404 || error.status === 410)) {
       return fail("not_found");
     }
-    console.error("watched-source fetch:", error instanceof Error ? error.message : error);
+    console.error("watched-source fetch failed");
     return fail("fetch_failed");
   }
 

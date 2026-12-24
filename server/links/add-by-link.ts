@@ -229,7 +229,7 @@ async function extract(
     outcome = "error";
     if (!(error instanceof LlmError)) throw error;
     timedOut = error.timedOut;
-    console.error("add-by-link extraction:", error.message);
+    console.error("add-by-link extraction:", error.failure);
   }
   // A timed-out call may still be billed: count its worst case against the monthly cap.
   const cost = timedOut ? worst : costUsd(HAIKU, usage);
@@ -240,11 +240,8 @@ async function extract(
       { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
       cost,
     )
-    .catch((error: unknown) => {
-      console.error(
-        "add-by-link: cost log failed:",
-        error instanceof Error ? error.message : error,
-      );
+    .catch(() => {
+      console.error("add-by-link: cost log failed");
     });
   if (outcome === "error") return { kind: "error", error: "llm_failed" };
   if (extraction === null || rawJson === null) return { kind: "error", error: "unreadable" };
@@ -329,7 +326,7 @@ async function addByLinkUnbounded(
     if (error instanceof UnsafeUrlError) return fail(error.reason);
     if (error instanceof HttpError && (error.status === 404 || error.status === 410))
       return fail("not_found");
-    console.error("add-by-link fetch:", error instanceof Error ? error.message : error);
+    console.error("add-by-link fetch failed");
     return fail("fetch_failed");
   }
 

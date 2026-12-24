@@ -67,7 +67,7 @@ describe("vercel.json", () => {
     expect(global?.headers).toContainEqual({ key: "X-Frame-Options", value: "DENY" });
     expect(global?.headers).toContainEqual({
       key: "Referrer-Policy",
-      value: "strict-origin-when-cross-origin",
+      value: "strict-origin",
     });
 
     const spa = config.headers.find((entry) => entry.source === "/((?!api/).*)");
@@ -75,6 +75,8 @@ describe("vercel.json", () => {
     expect(csp).toContain("script-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'none'");
+    expect(csp).toContain("script-src-attr 'none'");
 
     const unsub = config.headers.find((entry) => entry.source === "/api/unsubscribe");
     expect(unsub?.headers).toContainEqual({ key: "Referrer-Policy", value: "no-referrer" });

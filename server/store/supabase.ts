@@ -1207,7 +1207,7 @@ export class SupabaseStore implements Store {
         .from("profiles")
         .update({ last_digest_at: now.toISOString() })
         .eq("id", userId);
-      if (error !== null) console.error(`last digest time: ${error.message}`);
+      if (error !== null) console.error("Last digest time lookup failed");
     }
   }
 

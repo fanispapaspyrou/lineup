@@ -50,10 +50,8 @@ export class ResendMailer implements Mailer {
     });
     const body = (await response.json().catch(() => null)) as unknown;
     if (!response.ok) {
-      // The error's name and message only: never the recipient or the body.
-      const parsed = z.object({ name: z.string(), message: z.string() }).safeParse(body);
-      const detail = parsed.success ? `${parsed.data.name}: ${parsed.data.message}` : "";
-      throw new Error(`resend ${String(response.status)} ${detail}`.trim());
+      // Provider messages may echo recipients or submitted content.
+      throw new Error(`resend ${String(response.status)}`);
     }
     // Accepted is accepted: a missing id must not turn a delivered mail into a "failed" retry.
     const parsed = z.object({ id: z.string() }).safeParse(body);

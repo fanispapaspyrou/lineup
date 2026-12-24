@@ -54,6 +54,13 @@ async function writeStepSummary(markdown: string): Promise<void> {
   if (path !== undefined && path !== "") await appendFile(path, markdown);
 }
 
+// Actions logs and step summaries are public. Diagnostics can include private
+// source URLs, provider responses and arbitrary page content.
+function publicSummary<T extends { errors: string[] }>(summary: T): T {
+  if (process.env.GITHUB_ACTIONS !== "true" || summary.errors.length === 0) return summary;
+  return { ...summary, errors: [`${String(summary.errors.length)} diagnostic entries`] };
+}
+
 function summaryMarkdown(summary: RunSummary): string {
   const lines = [
     `### Scout run (${summary.mode})`,
@@ -80,7 +87,7 @@ try {
     values.replay === undefined
       ? await createLiveDeps(values.config, process.env)
       : await createReplayDeps(values.replay);
-  const summary = await runPipeline(
+  const run = await runPipeline(
     deps,
     reextract !== undefined
       ? {
@@ -90,6 +97,7 @@ try {
         }
       : { revalidate: values.revalidate },
   );
+  const summary = publicSummary(run);
   if (values.revalidate) {
     console.log(JSON.stringify(summary));
     await writeStepSummary(summaryMarkdown(summary));
@@ -127,7 +135,8 @@ try {
         now: deps.now,
       };
     }
-    const digests = typeof digestDeps === "string" ? digestDeps : await sendDueDigests(digestDeps);
+    const digests =
+      typeof digestDeps === "string" ? digestDeps : publicSummary(await sendDueDigests(digestDeps));
     // stdout stays a single JSON summary line.
     console.log(JSON.stringify({ ...summary, scoring, scoringMs, digests }));
     await writeStepSummary(
@@ -136,8 +145,7 @@ try {
   }
   if (summary.failed) process.exitCode = 1;
 } catch (error) {
-  // Message only, no stack: Actions logs are public.
-  const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  const text = process.env.GITHUB_ACTIONS === "true" ? "Pipeline failure" : String(error);
   console.error(`scout failed: ${text}`);
   await writeStepSummary(`### Scout run failed\n\n${text}\n`);
   process.exitCode = 1;

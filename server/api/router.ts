@@ -1,3 +1,4 @@
+import { modeFromEnv, type Mode } from "./mode.js";
 import {
   deleteSource,
   getFeed,
@@ -35,7 +36,7 @@ export { json };
  * Vercel runs it from api/[...route].ts; dev and E2E mount it as Vite middleware (vite-plugin.ts).
  */
 
-export type Mode = "live" | "replay";
+export { modeFromEnv, type Mode };
 
 export interface ApiContext {
   /** replay = offline fakes for every external service (E2E, offline dev). */
@@ -149,10 +150,6 @@ route(
   replayOnly(async (_request, ctx) => replayOutbox(await ctx.services())),
 );
 
-export function modeFromEnv(env: Record<string, string | undefined>): Mode {
-  return env.LINEUP_MODE === "replay" ? "replay" : "live";
-}
-
 const cachedServices = new Map<Mode, () => Promise<Services>>();
 
 /** The context for this process: one set of services per mode, built on first use. */
@@ -185,7 +182,7 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
     } catch (error) {
       const handled = httpErrorResponse(error);
       if (handled !== null) return handled;
-      console.error(`api ${request.method} ${url.pathname}:`, error);
+      console.error(`api ${candidate.method} /${candidate.segments.join("/")}: internal failure`);
       return json({ error: "internal" }, 500);
     }
   }

@@ -421,7 +421,7 @@ async function scoreCandidates(
       // A timed-out call may still be billed: count its worst case against the cap.
       if (error instanceof LlmError && error.timedOut) cost = worst;
       note(error instanceof LlmError ? `LLM unavailable (${error.failure})` : "LLM call failed");
-      console.error("scoring:", error instanceof Error ? error.message : String(error));
+      console.error("scoring:", outcome);
     }
     try {
       await store.settleLlmCall(
@@ -430,8 +430,8 @@ async function scoreCandidates(
         { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
         cost ?? costUsd(HAIKU, usage),
       );
-    } catch (error) {
-      console.error("scoring: cost log failed:", error instanceof Error ? error.message : error);
+    } catch {
+      console.error("scoring: cost log failed");
     }
     return valid;
   };
@@ -502,7 +502,7 @@ async function scoreCandidates(
     }),
   );
   const capped = notes.includes("daily scoring cap reached");
-  if (notes.length > 0) console.warn(`scoring ${userId}: ${notes.join("; ")}`);
+  if (notes.length > 0) console.warn(`scoring: ${notes.join("; ")}`);
   return {
     status: "scored",
     llmScored: scored.size,
@@ -541,10 +541,10 @@ export async function scoreAllUsers(
     let result: ScoreResult;
     try {
       result = await scoreUser(deps, userId, CRON_CANDIDATES, { runId });
-    } catch (error) {
+    } catch {
       // One user's bad row or a transient error must not stop everyone else's scoring.
       totals.failed++;
-      console.error(`scoring ${userId} failed:`, error instanceof Error ? error.message : error);
+      console.error("Scoring failed for one account");
       continue;
     }
     totals.users++;
