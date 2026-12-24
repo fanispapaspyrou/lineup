@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import type { FeedResponse } from "../src/shared/api.js";
 import { onboardAlex, openFilters } from "./helpers.js";
 
 // SPEC "End-to-end acceptance test" steps 4, 5 and 8: filters, .ics export, Save / Going / Dismiss.
@@ -320,6 +321,32 @@ test("a failed profile load keeps the lineup that arrived beside it", async ({ p
   await page.reload();
   await expect(cards(page)).toHaveCount(3);
   await expect(page.getByRole("heading", { name: "Couldn't load your lineup" })).toHaveCount(0);
+});
+
+test("focus stays on an event that changes between card and row", async ({ page }) => {
+  await scoredFeed(page, "remount");
+  await page.route("**/api/feed*", async (route) => {
+    const response = await route.fetch();
+    const feed = (await response.json()) as FeedResponse;
+    const [first] = feed.events;
+    if (first === undefined) throw new Error("the replay feed is empty");
+    const events = [1, 2, 3, 4, 5].map((n) => ({
+      ...first,
+      id: 9000 + n,
+      title: `Event ${String(n)}`,
+      score: 9,
+    }));
+    await route.fulfill({ response, json: { ...feed, events } });
+  });
+  await page.reload();
+  await expect(cards(page)).toHaveCount(5);
+  await page.route("**/api/events/*/status", (route) => route.abort());
+  await card(page, "Event 3").getByRole("button", { name: "Dismiss" }).focus();
+  await page.keyboard.press("Enter");
+  // The write fails, so Event 3 comes back and Event 4 turns from a card into a row again.
+  await expect(page.getByText("Couldn't save that.")).toBeVisible();
+  await expect(cards(page)).toHaveCount(5);
+  await expect(card(page, "Event 4").getByRole("button", { name: "Event 4" })).toBeFocused();
 });
 
 test("a dismissed row keeps Restore and Remove inside its edges", async ({ page }) => {

@@ -303,7 +303,7 @@ export function Landing() {
             </Tile>
             <Tile
               title="The best ones, by email"
-              body="Daily, weekly or never. Only events that scored 8 or more."
+              body="Daily, weekly or never: what scored 8 or more, and saved deadlines about to close."
             >
               <div className={`${panel} flex flex-col gap-4 p-4`}>
                 <p className="font-semibold">2 opportunities that fit you</p>
@@ -323,7 +323,7 @@ export function Landing() {
               <li key={kind.to} data-reveal>
                 <Link reloadDocument to={kind.to} className="group flex flex-col rounded-card">
                   <span className="aspect-[4/3] overflow-hidden rounded-card">
-                    <span className="block size-full transition-transform duration-500 ease-out group-hover:scale-105">
+                    <span className="block size-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-105">
                       <EventCover type={kind.cover.type} id={kind.cover.id} />
                     </span>
                   </span>

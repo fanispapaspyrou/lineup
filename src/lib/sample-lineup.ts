@@ -65,7 +65,7 @@ const ACTS: readonly SampleAct[] = [
       place: "Online",
       startsAt: "2027-11-01T09:00:00Z",
       endsAt: null,
-      applyDeadline: "2027-10-10T21:59:00Z",
+      applyDeadline: "2027-10-10T20:59:00Z",
     },
     otherwise: { score: 2, why: "Funded and remote, but it's for people starting a company." },
     fit: {

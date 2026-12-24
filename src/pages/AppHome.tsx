@@ -195,6 +195,8 @@ export function AppHome() {
   // Where focus goes after the focused card leaves the list.
   const focusAfter = useRef<number | "heading" | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The control last focused in the list: an event changing between card and row is rebuilt.
+  const lastFocused = useRef<{ element: Element; eventId: string } | null>(null);
   // Whether this user's Going counts in "N going" (their Who's Going setting).
   const showGoing = useRef(false);
   // The event just added by link: pinned to the top for this session, then scrolled to.
@@ -246,7 +248,16 @@ export function AppHome() {
 
   useEffect(() => {
     const target = focusAfter.current;
-    if (target === null) return;
+    const last = lastFocused.current;
+    if (target === null) {
+      if (last === null || last.element.isConnected) return;
+      lastFocused.current = null;
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      document
+        .querySelector<HTMLElement>(`[data-event-id="${last.eventId}"] .event-open`)
+        ?.focus({ preventScroll: true });
+      return;
+    }
     // The wall is inert under the open details panel; its close hands focus on instead.
     if (document.querySelector("dialog[open]") !== null) return;
     focusAfter.current = null;
@@ -1012,6 +1023,10 @@ export function AppHome() {
             <>
               <div
                 ref={listRef}
+                onFocus={({ target }) => {
+                  const eventId = target.closest<HTMLElement>("[data-event-id]")?.dataset.eventId;
+                  lastFocused.current = eventId === undefined ? null : { element: target, eventId };
+                }}
                 className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-12 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
               >
                 {topPicks.length > 0 && (

@@ -189,7 +189,11 @@ function Reason({ event, className = "" }: { event: FeedEvent; className?: strin
 }
 
 /** Opens the details; stretched over the whole row. */
-function OpenTitle({ event, onOpen }: Pick<EventRowProps, "event" | "onOpen">) {
+function OpenTitle({
+  event,
+  onOpen,
+  className = "",
+}: Pick<EventRowProps, "event" | "onOpen"> & { className?: string }) {
   return (
     <button
       type="button"
@@ -199,7 +203,8 @@ function OpenTitle({ event, onOpen }: Pick<EventRowProps, "event" | "onOpen">) {
       aria-haspopup="dialog"
       className="event-open text-left after:absolute after:inset-0"
     >
-      {event.title}
+      {/* A clamp only counts lines inside the button, not around it. */}
+      <span className={className}>{event.title}</span>
     </button>
   );
 }
@@ -241,7 +246,7 @@ function CoverTile({ event, small = false }: { event: FeedEvent; small?: boolean
       data-cover
       className={`relative shrink-0 overflow-hidden ${small ? "size-18 rounded-control sm:h-24 sm:w-32" : "aspect-[2/1] rounded-card"}`}
     >
-      <div className="size-full transition-transform duration-500 ease-out group-hover/event:scale-105">
+      <div className="size-full transition-transform duration-500 ease-out motion-safe:group-hover/event:scale-105">
         <EventCover type={event.type} id={event.id} />
       </div>
       <span className={`absolute ${small ? "left-1.5 top-1.5" : "left-3 top-3"}`}>
@@ -289,10 +294,10 @@ export function EventCard({ event, onStatus, onOpen }: EventRowProps) {
           </p>
           <h2
             id={`event-${String(event.id)}`}
-            className="line-clamp-2 text-pretty break-words text-xl font-semibold leading-snug tracking-tight"
+            className="text-pretty break-words text-xl font-semibold leading-snug tracking-tight"
             data-fly-part
           >
-            <OpenTitle event={event} onOpen={onOpen} />
+            <OpenTitle event={event} onOpen={onOpen} className="line-clamp-3" />
           </h2>
           <Notices event={event} closing={closing} />
           <div data-fly-part>

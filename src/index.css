@@ -115,7 +115,7 @@
 /* The deck: covers standing in a shallow arc, the one in front facing you. --o is a card's place
    from the front (-2 … 2), --d its distance. */
 .deck {
-  --deck-w: clamp(11.5rem, 19vw, 15.5rem);
+  --deck-w: var(--deck-size, clamp(11.5rem, 19vw, 15.5rem));
   position: relative;
   height: calc(var(--deck-w) * 1.08);
   perspective: 1400px;

@@ -41,8 +41,10 @@ export default defineConfig(({ mode }) => {
             },
           ],
         },
+        // The share image and Home Screen icons are large, and nothing offline needs them.
+        includeManifestIcons: false,
         workbox: {
-          globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+          globPatterns: ["**/*.{js,css,html,svg,woff2}"],
           // prerender.ts supplies the final revisions after generating both HTML documents.
           additionalManifestEntries: [{ url: "app-shell.html", revision: "0".repeat(32) }],
           navigateFallback: "/app-shell.html",

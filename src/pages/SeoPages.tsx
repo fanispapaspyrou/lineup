@@ -252,7 +252,7 @@ export function SeoIndexPage() {
                 className="group flex h-full flex-col gap-2 rounded-card"
               >
                 <span className="mb-1.5 aspect-[2/1] overflow-hidden rounded-card">
-                  <span className="block size-full transition-transform duration-500 ease-out group-hover:scale-105">
+                  <span className="block size-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-105">
                     <GuideCover path={page.path} />
                   </span>
                 </span>

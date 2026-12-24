@@ -10,7 +10,7 @@ export interface DeckItem {
   badge?: ReactNode;
 }
 
-/** How many covers show on each side of the front one. */
+/** How many covers show on each side of the front one, at most. */
 const SIDE = 2;
 
 /** Places an item left or right of the front one, the short way round. */
@@ -40,6 +40,8 @@ export function CoverDeck({
   const lead = items[at];
   if (lead === undefined) return null;
   const { light } = eventCover(lead.type, lead.id);
+  // As many on the left as on the right; only a pair has no other way to show its second cover.
+  const side = items.length === 2 ? 1 : Math.min(SIDE, Math.floor((items.length - 1) / 2));
   // A stable order in the document, so a cover changing rank moves instead of being rebuilt.
   const placed = items
     .map((item, index) => ({ item, offset: place(index, at, items.length) }))
@@ -54,7 +56,7 @@ export function CoverDeck({
       />
       {placed.map(({ item, offset }) => {
         const distance = Math.abs(offset);
-        const shown = distance <= SIDE;
+        const shown = distance <= side;
         const face = (
           <>
             <EventCover type={item.type} id={item.id} />
@@ -62,7 +64,7 @@ export function CoverDeck({
               <span className="absolute left-3.5 top-3.5">{item.badge}</span>
             )}
             <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-ink/80 to-transparent p-4 pt-14 text-left text-pretty font-semibold leading-snug tracking-tight text-paper">
-              {item.title}
+              <span className="line-clamp-3">{item.title}</span>
             </span>
           </>
         );

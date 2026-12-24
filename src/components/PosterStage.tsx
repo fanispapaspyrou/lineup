@@ -125,7 +125,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
     <div
       ref={root}
       data-testid="scoring-stage"
-      className="-mx-4 flex flex-col gap-8 overflow-x-clip px-4 pb-8 pt-4 sm:-mx-6 sm:px-6"
+      className="-mx-4 [--deck-size:clamp(11.5rem,17vw,13.5rem)] flex flex-col gap-8 overflow-x-clip px-4 pb-8 pt-4 sm:-mx-6 sm:px-6"
     >
       <StepAnnouncer since={since} count={count} />
       <div className="flex items-baseline justify-between gap-x-4 text-dim">
