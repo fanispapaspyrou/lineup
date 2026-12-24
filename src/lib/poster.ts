@@ -10,16 +10,8 @@ export interface Landing {
 const REDUCED = "(prefers-reduced-motion: reduce)";
 export const reducedMotion = () => window.matchMedia(REDUCED).matches;
 
-/** How many acts the reveal bills: a headliner, two co-headliners and six support acts. */
+/** How many events the scoring panel lists. */
 export const BILLED = 9;
-
-/** Poster billing tier by position: headliner, co-headliners, support acts, small print. */
-export function tierOf(index: number): 0 | 1 | 2 | 3 {
-  if (index === 0) return 0;
-  if (index < 3) return 1;
-  if (index < BILLED) return 2;
-  return 3;
-}
 
 /** A title short enough to bill: no emoji, the part before a subtitle, at most 34 characters. */
 export function posterTitle(title: string): string {

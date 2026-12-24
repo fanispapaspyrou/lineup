@@ -2,7 +2,7 @@ import { InstallApp } from "../components/InstallApp.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { AddByLink } from "../components/AddByLink.tsx";
-import { EventCard, EventCardSkeleton, EventRow } from "../components/EventCard.tsx";
+import { EventRow, EventRowSkeleton } from "../components/EventCard.tsx";
 import { EventDetails } from "../components/EventDetails.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
 import { PosterStage } from "../components/PosterStage.tsx";
@@ -62,14 +62,7 @@ function posterPlace(profile: AskAiProfile | null): string {
 const STRONG_MIN_SCORE = 6;
 const FEATURED_PAGE = 25;
 const LOWER_PAGE = 20;
-/** How many of the best matches show as cards; the rest are rows. */
-const TOP_PICKS = 3;
-/** The cards share one row and one size, however many there are. */
-const topPicksClass = (picks: number) =>
-  `grid grid-cols-1 gap-3 lg:gap-4 ${picks >= 3 ? "lg:grid-cols-3" : picks === 2 ? "lg:grid-cols-2" : ""}`;
-/** Not clipped: titles fly into the rows from the scoring panel. */
-const rowsClass =
-  "divide-y divide-rule rounded-card bg-surface shadow-control ring-1 ring-fg/10 *:first:rounded-t-card *:last:rounded-b-card";
+const rowsClass = "flex flex-col";
 
 /** Whether an event still belongs in the list after its status changes. */
 function belongs(view: FeedView, status: UserEventStatus | null): boolean {
@@ -690,10 +683,6 @@ export function AppHome() {
     }
   };
 
-  // Cards are for the picks in For you; the other views are lists you come back to.
-  const topPicks = query.view === "all" ? visibleFeatured.slice(0, TOP_PICKS) : [];
-  const rows = visibleFeatured.slice(topPicks.length);
-
   const viewLabel = VIEWS.find((view) => view.value === query.view)?.label ?? "";
   const waitingForScores =
     load.state === "ready" &&
@@ -787,8 +776,8 @@ export function AppHome() {
   );
 
   return (
-    <div className="first-light min-h-dvh">
-      <Masthead to="/app">
+    <div className="min-h-dvh">
+      <Masthead to="/app" compact>
         <InstallApp className={`${mastLinkClass} max-[22rem]:hidden`} />
         <Link to="/sources" className={mastLinkClass}>
           Sources
@@ -802,7 +791,7 @@ export function AppHome() {
       </Masthead>
 
       <main className={`${pageClass} pb-28`}>
-        <div className="grid grid-cols-[1fr_auto] items-center gap-x-5 pt-6 sm:grid-cols-[auto_1fr_auto] sm:pt-9">
+        <div className="grid grid-cols-[1fr_auto] items-center gap-x-5 pt-4 sm:grid-cols-[auto_1fr_auto] sm:pt-7">
           <h1 ref={headingRef} tabIndex={-1} className="type-display text-display-xl outline-none">
             Your lineup
           </h1>
@@ -898,7 +887,7 @@ export function AppHome() {
                       type="button"
                       disabled={clearing}
                       onClick={() => void clearAllDismissed()}
-                      className="inline-flex min-h-11 items-center justify-center rounded-pill bg-danger px-5 font-semibold text-ground transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center justify-center rounded-control bg-danger px-5 font-semibold text-ground transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
                     >
                       {clearing ? "Removing…" : `Remove all ${String(shown.length)}`}
                     </button>
@@ -939,17 +928,17 @@ export function AppHome() {
             />
           )}
           {(load.state === "loading" || (waitingForScores && !posterShown)) && (
-            <ol className={topPicksClass(3)} aria-label="Loading your lineup" aria-busy="true">
-              <EventCardSkeleton />
-              <EventCardSkeleton />
-              <EventCardSkeleton />
+            <ol className={rowsClass} aria-label="Loading your lineup" aria-busy="true">
+              {["88%", "80%", "72%", "64%", "56%"].map((width) => (
+                <EventRowSkeleton key={width} width={width} />
+              ))}
             </ol>
           )}
 
           {load.state === "error" && (
             <div
               role="alert"
-              className="flex flex-col items-center gap-5 rounded-card bg-surface px-6 py-14 text-center ring-1 ring-fg/10"
+              className="flex flex-col items-center gap-5 rounded-card bg-surface px-6 py-14 text-center"
             >
               <div className="flex flex-col gap-1">
                 <h2 className="type-display text-display-md">Couldn't load your lineup</h2>
@@ -962,7 +951,7 @@ export function AppHome() {
           )}
 
           {load.state === "ready" && !waitingForScores && load.events.length === 0 && (
-            <div className="flex flex-col items-center gap-5 rounded-card bg-surface px-6 py-14 text-center ring-1 ring-fg/10">
+            <div className="flex flex-col items-center gap-5 rounded-card bg-surface px-6 py-14 text-center">
               {hasRefinements(query) ? (
                 <>
                   <div className="flex flex-col gap-1">
@@ -1018,31 +1007,13 @@ export function AppHome() {
                 ref={listRef}
                 className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-4 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
               >
-                {topPicks.length > 0 && (
-                  <ol
-                    className={topPicksClass(topPicks.length)}
-                    aria-label="Top picks, best match first"
-                    aria-busy={load.refreshing}
-                  >
-                    {topPicks.map((event) => (
-                      <EventCard
-                        key={event.id}
-                        event={event}
-                        onStatus={handleCardStatus}
-                        onOpen={openDetails}
-                      />
-                    ))}
-                  </ol>
-                )}
-                {rows.length > 0 && (
+                {visibleFeatured.length > 0 && (
                   <ol
                     className={rowsClass}
-                    aria-label={
-                      query.view === "all" ? "More events, best match first" : `${viewLabel} events`
-                    }
+                    aria-label={query.view === "all" ? "Best match first" : `${viewLabel} events`}
                     aria-busy={load.refreshing}
                   >
-                    {rows.map((event) => (
+                    {visibleFeatured.map((event) => (
                       <EventRow
                         key={event.id}
                         event={event}
@@ -1092,7 +1063,7 @@ export function AppHome() {
                   )}
                   {activeUi.showLower && (
                     <>
-                      <ol className={`mt-4 ${rowsClass}`} aria-label="Lower-scored events">
+                      <ol className={rowsClass} aria-label="Lower-scored events">
                         {visibleLower.map((event) => (
                           <EventRow
                             key={event.id}

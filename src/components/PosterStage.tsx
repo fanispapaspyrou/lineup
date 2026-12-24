@@ -9,15 +9,13 @@ import {
   rebill,
   reducedMotion,
   season,
-  tierOf,
   type Landing,
 } from "../lib/poster.ts";
 import type { FeedEvent, PosterTitle } from "../shared/api.ts";
+import { ScoreLine } from "./ScoreLine.tsx";
 
 gsap.registerPlugin(useGSAP);
 
-/** Titles billed while waiting: nine billed acts and nine in small print. */
-const WAITING_TITLES = 18;
 const SHUFFLE_MS = 2400;
 const READ_MS = 700;
 
@@ -65,13 +63,6 @@ function StepAnnouncer({ since, count }: { since: number; count: number }) {
   );
 }
 
-const TIER_CLASS: Record<number, string> = {
-  0: "poster-t0",
-  1: "poster-t1",
-  2: "poster-t2",
-  3: "poster-t3",
-};
-
 interface PosterStageProps {
   /** The candidates being checked, best guess first. */
   titles: PosterTitle[];
@@ -88,10 +79,10 @@ interface PosterStageProps {
 }
 
 /**
- * The first AI scoring as a list that sorts itself: the candidates being checked keep
- * changing places while a highlighter reads them one by one. When the scores land the
- * real lineup takes the billing in score order, the headliner is stamped, and every title flies
- * into its card in the feed (AppHome runs that last step with `flyIntoCards`).
+ * The first AI scoring as a list that sorts itself: the candidates being checked keep changing
+ * places while a line runs out under each one as it is read. When the scores land the real lineup
+ * takes the list in score order, every line runs to its score, and each title flies into its row
+ * in the feed (AppHome runs that last step with `flyIntoCards`).
  */
 export function PosterStage({ titles, since, count, place, final, onDone }: PosterStageProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -99,12 +90,12 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
   // Set once: the progress line resumes where it was after a view switch, then runs on its own.
   const [resumeAt] = useState(() => Math.floor((Date.now() - since) / 1000));
   const [order, setOrder] = useState<number[]>(() =>
-    titles.slice(0, WAITING_TITLES).map((title) => title.id),
+    titles.slice(0, BILLED).map((title) => title.id),
   );
   const [names, setNames] = useState(
     () => new Map(titles.map((title) => [title.id, posterTitle(title.title)])),
   );
-  const [ranked, setRanked] = useState<Map<number, number> | null>(null);
+  const [ranked, setRanked] = useState<Map<number, FeedEvent> | null>(null);
   const [reading, setReading] = useState<number | null>(null);
   const before = useRef<Map<string, Landing> | null>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -204,13 +195,6 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
         );
       }
     }
-    if (ranking) {
-      gsap.fromTo(
-        root.current?.querySelectorAll(".poster-stamp") ?? [],
-        { opacity: 0, scale: 1.8 },
-        { opacity: 1, scale: 1, duration: 0.4, delay: 0.75, stagger: 0.05, ease: "back.out(2)" },
-      );
-    }
   }, [order, ranked]);
 
   // The scores landed: the rest leave, the real lineup takes the billing, then hand off.
@@ -249,7 +233,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
         for (const event of lineup) next.set(event.id, posterTitle(event.title));
         return next;
       });
-      setRanked(new Map(lineup.map((event) => [event.id, event.score])));
+      setRanked(new Map(lineup.map((event) => [event.id, event])));
       setOrder(lineup.map((event) => event.id));
     });
     const handOff = gsap.delayedCall(0.35 + 0.85 + 0.3 + 0.75, finish);
@@ -259,18 +243,16 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
     };
   }, [landed, still]);
 
-  const tiers: number[][] = [[], [], [], []];
-  order.forEach((id, index) => tiers[tierOf(index)]?.push(id));
   const headliner = ranked === null ? null : (order[0] ?? null);
 
   return (
     <div
       ref={root}
       data-testid="scoring-stage"
-      className="poster relative flex flex-col gap-5 overflow-hidden rounded-card bg-surface px-5 pb-4 pt-5 shadow-control ring-1 ring-fg/10 sm:gap-7 sm:px-8 sm:pt-6"
+      className="relative flex flex-col gap-4 overflow-hidden pt-2"
     >
       <StepAnnouncer since={since} count={count} />
-      <div className="poster-print flex items-baseline justify-between gap-x-4 border-b border-rule pb-4 text-dim">
+      <div className="poster-print flex items-baseline justify-between gap-x-4 text-dim">
         <span>
           <span className="font-semibold text-fg">Scoring your lineup</span> · {place}
           <span className="max-sm:hidden"> · {season(new Date(since))}</span>
@@ -278,40 +260,29 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
         <Clock since={since} />
       </div>
 
-      <div aria-hidden="true" className="flex flex-col items-center gap-3 text-center">
-        {tiers.map((ids, tier) =>
-          ids.length === 0 ? null : (
-            <p
-              key={tier}
-              className={`flex flex-wrap items-baseline justify-center ${tier < 2 ? "gap-x-5 gap-y-1" : "gap-x-4 gap-y-1"}`}
+      <ol aria-hidden="true" className="flex flex-col">
+        {order.map((id) => {
+          const scored = ranked?.get(id);
+          return (
+            <li
+              key={id}
+              data-poster-id={id}
+              className={`poster-print text-lg ${reading === id ? "is-reading" : ""}`}
             >
-              {ids.map((id) => {
-                const score = ranked?.get(id);
-                return (
-                  <span
-                    key={id}
-                    data-poster-id={id}
-                    className={`poster-print poster-act ${TIER_CLASS[tier] ?? ""} ${
-                      reading === id ? "is-reading" : ""
-                    } `}
-                  >
-                    {score !== undefined && tier < 3 && (
-                      <span className="poster-stamp">{score}</span>
-                    )}
-                    <span className="poster-name">{names.get(id)}</span>
-                  </span>
-                );
-              })}
-            </p>
-          ),
-        )}
-      </div>
+              <span className="poster-name inline-block font-semibold tracking-tight">
+                {names.get(id)}
+              </span>
+              {scored === undefined ? <div className="wait-line" /> : <ScoreLine event={scored} />}
+            </li>
+          );
+        })}
+      </ol>
 
       <div className="poster-print mt-auto flex flex-col gap-3">
-        <div className="h-1 overflow-hidden rounded-pill bg-rule">
+        <div className="h-1 overflow-hidden bg-rule">
           <div
             ref={bar}
-            className={`h-full origin-left rounded-pill bg-accent ${ranked === null ? "animate-progress" : ""}`}
+            className={`h-full origin-left bg-accent ${ranked === null ? "animate-progress" : ""}`}
             // Resume where the bar was after a view switch.
             style={{ animationDelay: `-${String(resumeAt)}s` }}
           />

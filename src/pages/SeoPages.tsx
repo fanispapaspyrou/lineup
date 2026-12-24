@@ -57,7 +57,7 @@ function RelatedLinks({ page }: { page: SeoPageContent }) {
 
 export function SeoPage({ page }: { page: SeoPageContent }) {
   return (
-    <div className="first-light min-h-dvh">
+    <div className="min-h-dvh">
       <Masthead>
         <Link reloadDocument to="/guides" className={mastLinkClass}>
           Guides
@@ -159,9 +159,9 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
         <RelatedLinks page={page} />
 
-        <section className="flex flex-col items-center gap-5 rounded-card dusk px-6 py-12 text-center sm:px-10 sm:py-16">
+        <section className="on-ink flex flex-col items-start gap-5 rounded-card px-6 py-10 sm:px-10 sm:py-14">
           <h2 className="type-display text-display-xl">Get your personal lineup</h2>
-          <p className="max-w-xl leading-relaxed text-white/85">
+          <p className="max-w-xl leading-relaxed text-fg-soft">
             Set your city, formats, interests and goals once. Lineup scouts every morning and shows
             the opportunities most worth your time, with the reason behind each score.
           </p>
@@ -202,7 +202,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
 export function SeoIndexPage() {
   return (
-    <div className="first-light min-h-dvh">
+    <div className="min-h-dvh">
       <Masthead>
         <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook}`}>
           Get started
@@ -225,7 +225,7 @@ export function SeoIndexPage() {
               <Link
                 reloadDocument
                 to={page.path}
-                className="flex h-full flex-col gap-3 rounded-card bg-surface p-6 shadow-control ring-1 ring-fg/10 transition-[box-shadow] duration-200 hover:shadow-float"
+                className="flex h-full flex-col gap-3 rounded-card bg-surface p-6 transition-colors duration-200 hover:bg-surface-2"
               >
                 <span className="type-display text-display-md">{page.heading}</span>
                 <span className="leading-relaxed text-dim">{page.description}</span>
@@ -233,9 +233,9 @@ export function SeoIndexPage() {
             </li>
           ))}
         </ul>
-        <section className="flex flex-col items-center gap-5 rounded-card dusk px-6 py-12 text-center sm:px-10 sm:py-16">
+        <section className="on-ink flex flex-col items-start gap-5 rounded-card px-6 py-10 sm:px-10 sm:py-14">
           <h2 className="type-display text-display-xl">Find your next opportunity</h2>
-          <p className="max-w-xl leading-relaxed text-white/85">
+          <p className="max-w-xl leading-relaxed text-fg-soft">
             The guides explain the strategy. Lineup does the daily scouting, checking and scoring
             for your own city, interests, goals and constraints.
           </p>

@@ -16,8 +16,8 @@ import { isPartTimeRole } from "../shared/part-time.ts";
 import { hasTravelFunding } from "../shared/travel.ts";
 import { finishReason } from "../shared/reason.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
-import { ScoreNumeral } from "./EventCard.tsx";
 import { ScoreBars } from "./ScoreBars.tsx";
+import { ScoreNumeral } from "./ScoreLine.tsx";
 import { ACCESS_LABEL, billing, closingBadgeLabel, typeAndPlace } from "../lib/ticket.ts";
 import {
   BookmarkIcon,
@@ -117,7 +117,7 @@ function WhosGoing({
         onClick={() => {
           setOpen((value) => !value);
         }}
-        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-pill border border-fg/25 bg-surface px-3 font-medium transition-[border-color,scale] duration-150 ease-out hover:border-fg active:scale-97"
+        className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-control border border-fg/25 bg-surface px-3 font-medium transition-[border-color,scale] duration-150 ease-out hover:border-fg active:scale-97"
       >
         <PeopleIcon className="size-4 text-dim" />
         <span>{count} going</span>
@@ -439,7 +439,7 @@ function DetailsBody({
               <span className="text-danger">Not eligible</span>
             )}
             {event.addedByMe && <span>Added by you</span>}
-            {closingLabel !== null && <span className="text-accent-text">{closingLabel}</span>}
+            {closingLabel !== null && <span className="text-hot">{closingLabel}</span>}
           </p>
         )}
 
@@ -527,7 +527,7 @@ function DetailsBody({
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-fg px-6 font-semibold text-ground transition-[background-color,scale] duration-150 ease-out hover:bg-fg-soft active:scale-97"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-fg px-6 font-semibold text-ground transition-[background-color,scale] duration-150 ease-out hover:bg-fg-soft active:scale-97"
           >
             <span>Open event page</span>
             <ExternalIcon />

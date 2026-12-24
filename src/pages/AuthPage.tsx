@@ -2,6 +2,7 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Button, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
+import { ManyLines } from "../components/ManyLines.tsx";
 import { trackOnSuccess } from "../lib/analytics.ts";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
 import { useSession } from "../lib/session-context.ts";
@@ -43,21 +44,23 @@ export function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    <div className="relative isolate flex min-h-dvh flex-col">
-      <div aria-hidden="true" className="sunrise">
-        <div className="sunrise-sun" />
+    <div className="grid min-h-dvh lg:grid-cols-2">
+      <div className="flex flex-col">
+        <Masthead />
+        <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10 pt-4 sm:px-0">
+          <div className="my-auto flex flex-col gap-7">
+            <header className="flex flex-col gap-2">
+              <h1 className="type-display text-display-2xl">{title}</h1>
+              <p className="text-dim">{lede}</p>
+            </header>
+            {children}
+          </div>
+          {footer}
+        </main>
       </div>
-      <Masthead />
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col px-4 pb-10 sm:px-6">
-        <div className="my-auto flex flex-col gap-7 rounded-card bg-surface p-5 shadow-window sm:p-9">
-          <header className="flex flex-col gap-2 text-center">
-            <h1 className="type-display text-display-2xl">{title}</h1>
-            <p className="text-dim">{lede}</p>
-          </header>
-          {children}
-        </div>
-        {footer}
-      </main>
+      <div className="on-ink flex items-center overflow-hidden pl-16 max-lg:hidden">
+        <ManyLines className="w-full gap-2.5! [&>span]:h-2" />
+      </div>
     </div>
   );
 }

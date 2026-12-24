@@ -1,13 +1,12 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 
-/** The mark: the morning sun half over the horizon. */
+/** The mark: a lineup, three lines with the best on top. */
 function Mark() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className="size-7 shrink-0">
-      <circle cx="16" cy="16" r="16" fill="var(--color-ink)" />
-      <path d="M8.5 18.5a7.5 7.5 0 0 1 15 0z" fill="var(--color-accent)" />
-      <path d="M7 22h18" stroke="var(--color-paper)" strokeWidth="2" strokeLinecap="round" />
+    <svg aria-hidden="true" viewBox="0 0 28 24" className="h-6 w-7 shrink-0">
+      <path d="M0 3.5h28M0 12h19" stroke="currentColor" strokeWidth="5" />
+      <path d="M0 20.5h10" stroke="var(--color-part-there)" strokeWidth="5" />
     </svg>
   );
 }
@@ -18,7 +17,7 @@ export function Wordmark({ to = "/", compact = false }: { to?: string; compact?:
       reloadDocument={to === "/"}
       to={to}
       aria-label="lineup, home"
-      className="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight text-fg"
+      className="inline-flex min-h-11 items-center gap-2.5 text-xl font-bold tracking-tight text-fg"
     >
       <Mark />
       <span className={compact ? "max-sm:hidden" : "max-[21rem]:hidden"}>Lineup</span>
@@ -29,41 +28,24 @@ export function Wordmark({ to = "/", compact = false }: { to?: string; compact?:
 /** The page grid every surface shares, so edges line up from masthead to footer. */
 export const pageClass = "mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8";
 
-/** The bar at the top of every page: wordmark left, navigation right; just the wordmark without. */
+/** The bar at the top of every page: wordmark left, navigation right. */
 export function Masthead({
   to = "/",
-  floating = false,
-  middle,
+  compact = false,
   children,
 }: {
   to?: string;
-  /** Stays on screen while the page scrolls under it. */
-  floating?: boolean;
-  /** Links centred in the bar (the landing's sections); wide screens only. */
-  middle?: ReactNode;
+  /** The app's bar holds four links: phones show the mark alone. */
+  compact?: boolean;
   children?: ReactNode;
 }) {
-  if (children === undefined)
-    return (
-      <header className="flex justify-center pt-[max(1.25rem,env(safe-area-inset-top))]">
-        <Wordmark to={to} />
-      </header>
-    );
   return (
-    <header
-      className={`z-30 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 ${floating ? "fixed inset-x-0 top-0" : "relative lg:px-8"}`}
-    >
-      <div
-        className={`mx-auto flex min-h-14 w-full items-center justify-between gap-2 rounded-pill bg-surface/90 pl-3.5 pr-1.5 shadow-float backdrop-blur-md sm:gap-4 ${floating ? "max-w-4xl" : "max-w-[66rem]"}`}
-      >
-        {/* The app's bar holds four links: phones show the mark alone. */}
-        <Wordmark to={to} compact={!floating} />
-        {middle !== undefined && (
-          <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
-            {middle}
-          </nav>
+    <header className="pt-[env(safe-area-inset-top)]">
+      <div className={`${pageClass} flex min-h-17 items-center justify-between gap-2 sm:gap-6`}>
+        <Wordmark to={to} compact={compact} />
+        {children !== undefined && (
+          <nav className="flex items-center gap-0.5 max-sm:-mr-2 sm:gap-1">{children}</nav>
         )}
-        <nav className="flex items-center gap-0.5">{children}</nav>
       </div>
     </header>
   );
@@ -71,20 +53,19 @@ export function Masthead({
 
 /** A link or button in the masthead. */
 export const mastLinkClass =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-pill px-2 max-[23.5rem]:px-1.5 font-medium text-fg-soft transition-colors duration-150 hover:bg-fg/5 hover:text-fg sm:px-3.5";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 max-[23.5rem]:px-1.5 font-medium text-fg-soft transition-colors duration-150 hover:bg-fg/5 hover:text-fg sm:px-3.5";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost";
 };
 
-export const inkLook = "bg-ink text-paper shadow-control hover:bg-ink/85";
-export const ghostLook =
-  "bg-surface text-fg shadow-control ring-1 ring-inset ring-fg/14 hover:ring-fg/40";
+export const inkLook = "bg-ink text-paper hover:bg-ink/85";
+export const ghostLook = "bg-surface text-fg ring-1 ring-inset ring-fg/14 hover:ring-fg/40";
 
 const BUTTON_LOOK = { primary: inkLook, ghost: ghostLook } as const;
 
 export const buttonBase =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-pill px-5 font-semibold transition-[background-color,box-shadow,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-5 font-semibold transition-[background-color,box-shadow,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 
 export function Button({ variant = "primary", className = "", ...props }: ButtonProps) {
   return <button className={`${buttonBase} ${BUTTON_LOOK[variant]} ${className}`} {...props} />;
@@ -138,7 +119,7 @@ export function Chip({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onToggle}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-pill border px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
+      className={`inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
         pressed
           ? "border-fg bg-fg text-ground"
           : "border-fg/20 bg-surface text-fg hover:border-fg/60"

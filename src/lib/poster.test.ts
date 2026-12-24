@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BILLED, posterTitle, rebill, season, tierOf } from "./poster.ts";
+import { BILLED, posterTitle, rebill, season } from "./poster.ts";
 
 describe("poster", () => {
   it("bills a title short: no emoji, no subtitle, at most 34 characters", () => {
@@ -30,8 +30,7 @@ describe("poster", () => {
     expect(season(new Date(2027, 9, 1))).toBe("Autumn 27");
   });
 
-  it("bills by position and re-bills without losing or duplicating an act", () => {
-    expect([0, 1, 2, 3, 8, 9].map(tierOf)).toEqual([0, 1, 1, 2, 2, 3]);
+  it("re-bills without losing or duplicating an act", () => {
     const order = Array.from({ length: 18 }, (_, index) => index + 1);
     for (let run = 0; run < 50; run++) {
       const next = rebill(order);

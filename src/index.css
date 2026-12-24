@@ -1,8 +1,7 @@
 @import "tailwindcss";
 
 /* Self-hosted fonts (OFL, from Google Fonts): the demo and the installed PWA need no CDN.
-   Noto Serif Display (condensed) sets headlines and scores, Manrope everything else. Both carry
-   Greek, because event titles do. */
+   One family, Manrope, which carries Greek because event titles do. */
 @font-face {
   font-family: "Manrope";
   font-style: normal;
@@ -32,70 +31,35 @@
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-@font-face {
-  font-family: "Noto Serif Display";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/fonts/serif-greek.woff2") format("woff2");
-  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
-}
-@font-face {
-  font-family: "Noto Serif Display";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/fonts/serif-latin-ext.woff2") format("woff2");
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
-    U+A720-A7FF;
-}
-@font-face {
-  font-family: "Noto Serif Display";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/fonts/serif-latin.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Noto Serif Display";
-  font-style: italic;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/fonts/serif-italic-latin.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
 
-/* Art direction (PRODUCT.md): a white page, near-black ink, hairlines, and the sunrise the scout
-   works by. Ember is the one accent: strong scores, links, the second half of a heading. */
+/* Art direction (PRODUCT.md): every event is a line, and the better it fits, the further it runs.
+   A leaf-pale page, deep green ink, and one colour for each of the four questions behind a score. */
 @theme {
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --font-head: "Noto Serif Display", "Iowan Old Style", Georgia, ui-serif, serif;
+  --font-head: var(--font-sans);
 
-  --color-ground: #ffffff;
+  --color-ground: #f4f6f2;
   --color-surface: #ffffff;
-  --color-surface-2: #f6f6f8;
-  --color-fg: #1a1a1e;
-  --color-fg-soft: #3c3c43;
-  /* Secondary text: 6.3:1 on white, 5.8:1 on surface-2. */
-  --color-dim: #5d5d66;
-  --color-rule: #e6e6ea;
-  /* Ember for fills and marks; text uses the darker one (5.4:1 on white). */
-  --color-accent: #f0531c;
-  --color-accent-text: #c0390b;
-  --color-accent-soft: rgb(240 83 28 / 0.22);
-  /* The highlighter behind one phrase, always under ink. */
-  --color-marker: #ffd07f;
+  --color-surface-2: #e8ede6;
+  --color-fg: #10261c;
+  --color-fg-soft: #2b4035;
+  /* Secondary text: 5.9:1 on the ground. */
+  --color-dim: #52635a;
+  --color-rule: #ced7cd;
+  --color-accent: #0c6b46;
+  --color-accent-text: #0c6b46;
+  --color-accent-soft: rgb(12 107 70 / 0.2);
+  /* What can't wait: a deadline closing soon. */
+  --color-hot: #b01e52;
   --color-danger: #b3261e;
+  /* The four parts of a line, always in this order. */
+  --color-part-fit: #0c6b46;
+  --color-part-payoff: #35a873;
+  --color-part-hands: #8ed3ae;
+  --color-part-there: #ff8fa8;
   /* Constants that do not flip inside .on-ink. */
   --color-paper: #ffffff;
-  --color-ink: #1a1a1e;
+  --color-ink: #10261c;
 
   --text-title: 1.0625rem;
   --text-title--line-height: 1.35;
@@ -114,15 +78,11 @@
   /* The one page grid: masthead, landing and app share these edges. */
   --container-page: 70rem;
 
-  --shadow-toast: 0 16px 40px -12px rgb(26 26 30 / 0.35);
+  --shadow-toast: 0 16px 40px -12px rgb(16 38 28 / 0.4);
   --shadow-focus: 0 0 0 3px var(--color-accent-soft);
-  --shadow-control: 0 1px 2px rgb(26 26 30 / 0.06), 0 1px 1px rgb(26 26 30 / 0.04);
-  /* Things that float over the page: the nav, the app window. */
-  --shadow-float: 0 0 0 1px rgb(26 26 30 / 0.07), 0 10px 30px -14px rgb(90 34 10 / 0.35);
-  --shadow-window: 0 0 0 1px rgb(26 26 30 / 0.08), 0 40px 80px -32px rgb(110 40 10 / 0.45);
 
-  --radius-control: 10px;
-  --radius-card: 16px;
+  --radius-control: 8px;
+  --radius-card: 12px;
   --radius-pill: 999px;
 
   /* A strong ease-out: UI responds at once, then settles (Tailwind's ease-out uses it too). */
@@ -139,121 +99,84 @@
 
 /* A dark panel: everything inside reads the same tokens. */
 .on-ink {
-  --color-ground: #1a1a1e;
-  --color-surface: #26262b;
-  --color-surface-2: #323238;
+  --color-ground: #0d3626;
+  --color-surface: #164634;
+  --color-surface-2: #1d5340;
   --color-fg: #ffffff;
-  --color-fg-soft: #e6e6ea;
-  --color-dim: #bdbdc6;
-  --color-rule: #3f3f46;
-  --color-accent-text: #ffb27d;
-  --color-danger: #ff8a7c;
+  --color-fg-soft: #e3efe7;
+  --color-dim: #b3cdbf;
+  --color-rule: #2c6450;
+  --color-accent-text: #8fe0b4;
+  --color-part-fit: #ffffff;
+  --color-part-payoff: #8fe0b4;
+  --color-part-hands: #4aa57c;
+  --color-danger: #ffa79c;
   background: var(--color-ground);
   color: var(--color-fg);
 }
 
-/* Display type: a light condensed serif, set tight. */
 @utility type-display {
   font-family: var(--font-head);
-  font-weight: 450;
-  letter-spacing: -0.022em;
+  font-weight: 600;
+  letter-spacing: -0.04em;
 }
 
-/* The second half of a heading, in italic ember. */
-@utility type-turn {
-  font-style: italic;
-  color: var(--color-accent-text);
+/* The score as a line: it runs a tenth of the way for each point, the number sits at its tip, and
+   a hairline carries on to ten. */
+.score-line {
+  display: flex;
+  align-items: center;
+  height: 2rem;
 }
-
-/* The highlighter: one phrase per page. */
-@utility marker {
-  display: inline-block;
-  padding: 0 0.14em 0.08em;
-  margin-inline: -0.04em;
-  border-radius: 0.14em;
-  background: var(--color-marker);
-  font-style: italic;
+.score-fill {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  flex: none;
+  width: calc((100% - 2.75rem) * var(--score) / 10);
+  animation: draw 700ms var(--ease-out);
+  transition: width 500ms var(--ease-out);
 }
-
-/* The sunrise: layered glows under a fine grain, fading back into the white page. */
-.sunrise {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: linear-gradient(
-    #fff 0%,
-    #fff6f1 26%,
-    #ffe3d3 52%,
-    #ffc9a4 74%,
-    #ffe9dc 90%,
-    #fff 100%
-  );
+.score-fill > span {
+  transition: transform 200ms var(--ease-out);
 }
-.sunrise-sun {
-  position: absolute;
-  left: 50%;
-  bottom: 4%;
-  width: max(70rem, 92%);
-  aspect-ratio: 2.1;
-  translate: -50% 0;
-  background: radial-gradient(
-    closest-side,
-    #ff7a35 0%,
-    rgb(255 138 76 / 0.85) 24%,
-    rgb(255 178 125 / 0.55) 48%,
-    rgb(255 208 190 / 0.25) 72%,
-    transparent 100%
-  );
-}
-.sunrise::after,
-.dusk::after {
+.score-line::after {
   content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .12 0 0 0 0 .04 0 0 0 .9 -.28'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: 0.32;
-  mask: linear-gradient(transparent 8%, #000 60%, transparent 98%);
+  flex: 1;
+  height: 1px;
+  margin-inline-start: 0.625rem;
+  background: var(--color-rule);
 }
-.sunrise::after {
-  z-index: auto;
+.event-item:hover .score-fill > span {
+  transform: scaleY(1.6);
 }
-/* The same light over the app's header, only a trace of it. */
-.first-light {
-  background: linear-gradient(#ffe9dc, #fff8f4 55%, transparent) 0 0 / 100% 15rem no-repeat;
-}
-/* The closing sheet: the evening before. */
-.dusk {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  color: #fff;
-  background:
-    radial-gradient(
-      75% 85% at 50% 118%,
-      #ff7a35 0%,
-      #d9481a 28%,
-      rgb(122 34 24 / 0.75) 58%,
-      transparent 100%
-    ),
-    #1f1418;
-}
-.dusk::after {
-  opacity: 0.5;
-  mask: none;
+@keyframes draw {
+  from {
+    width: 0;
+  }
 }
 
-/* The page frame: two hairlines run the length of the page, sections are ruled across them. */
-.rails {
-  position: relative;
-  margin-inline: auto;
-  width: min(100%, var(--container-page));
+/* The four parts of a score side by side on one line of ten; on phones they step down instead. */
+.part-step {
+  margin-inline-start: calc(var(--at) * 10%);
+  width: calc(var(--share) * 10%);
 }
-@media (min-width: 72rem) {
-  .rails {
-    border-inline: 1px solid var(--color-rule);
+@media (min-width: 48rem) {
+  .part-step {
+    margin-inline-start: 0;
+    width: 100%;
   }
+}
+
+/* The landing's figure and its echoes: many events as lines, longest first. */
+.many-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.many-lines > span {
+  height: 4px;
+  background: var(--color-rule);
 }
 
 /* Figures that line up: dates, deadlines, counts. */
@@ -281,17 +204,13 @@
     text-wrap: balance;
   }
   ::selection {
-    background: var(--color-marker);
+    background: var(--color-part-hands);
     color: var(--color-ink);
   }
   input,
   textarea,
   select {
     caret-color: var(--color-fg);
-  }
-  /* Keyboard focus and section links never land under the fixed bar. */
-  html {
-    scroll-padding-top: 6rem;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent-text);
@@ -349,53 +268,30 @@
   }
 }
 
-/* The scoring board: type sized from its own width, so it reads the same on a 320 px phone and a
-   desktop column. Acts are inline blocks so GSAP can fly them between tiers. */
-.poster {
-  container-type: inline-size;
+/* The scoring panel while it waits: the event being read runs its line out and back. */
+.wait-line {
+  height: 2rem;
+  display: flex;
+  align-items: center;
 }
-.poster-act {
-  display: inline-block;
+.wait-line::before {
+  content: "";
+  height: 7px;
+  width: 6%;
+  background: var(--color-rule);
+  transition:
+    width 600ms var(--ease-out),
+    background-color 200ms ease-out;
 }
-.poster-t0,
-.poster-t1,
-.poster-t2 {
-  font-family: var(--font-head);
-  font-weight: 450;
-  letter-spacing: -0.02em;
+.is-reading .wait-line::before {
+  width: 62%;
+  background: var(--color-part-hands);
 }
-.poster-t0 {
-  font-size: clamp(1.75rem, 5cqi, 3rem);
-  line-height: 1.12;
-}
-.poster-t1 {
-  font-size: clamp(1.375rem, 3.2cqi, 2rem);
-  line-height: 1.2;
-}
-.poster-t2 {
-  font-size: clamp(1.125rem, 2.2cqi, 1.375rem);
-  line-height: 1.3;
-}
-.poster-t3 {
-  font-size: 1rem;
-  color: var(--color-dim);
-}
-.poster-name {
-  border-radius: 0.14em;
-  box-decoration-break: clone;
-  background: linear-gradient(var(--color-marker), var(--color-marker)) 0 50% / 0% 100% no-repeat;
-  transition: background-size 450ms var(--ease-out);
-}
-/* The event the AI is reading right now: highlighted. */
-.is-reading .poster-name {
-  background-size: 100% 100%;
-}
-/* The score that lands beside a title. */
-.poster-stamp {
-  display: inline-block;
-  margin-inline-end: 0.35em;
-  color: var(--color-accent-text);
-  font-variant-numeric: tabular-nums;
+.wait-line::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-rule);
 }
 
 /* Placeholder blocks: a light sweep across the surface instead of a blink. */
@@ -416,16 +312,13 @@
   animation: shimmer 1.6s linear infinite;
 }
 
-/* A card or row whose title opens the details: the whole of it is the target. */
+/* A row whose title opens the details: the whole of it is the target. */
 .event-open:focus-visible {
   outline: none;
 }
 .event-item:has(.event-open:focus-visible) {
   outline: 2px solid var(--color-accent-text);
   outline-offset: 2px;
-}
-.event-row:has(.event-open:focus-visible) {
-  outline-offset: -2px;
 }
 @keyframes deal {
   from {
@@ -456,7 +349,7 @@
   animation: sheet-in 400ms var(--ease-drawer);
 }
 .details-panel::backdrop {
-  background: rgb(22 22 22 / 0.55);
+  background: rgb(13 54 38 / 0.5);
   animation: backdrop-in 240ms var(--ease-out);
 }
 @media (min-width: 48rem) {
@@ -600,7 +493,10 @@
   .skeleton {
     animation: none;
   }
-  .poster-name {
+  .score-fill,
+  .score-fill > span,
+  .wait-line::before {
+    animation: none;
     transition: none;
   }
   @keyframes progress {

@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
 import {
   ACCESS_LABEL,
-  billing,
   closingBadgeLabel,
   keyDate,
-  scoreLabel,
   shortDates,
   typeAndPlace,
 } from "../lib/ticket.ts";
@@ -18,28 +16,9 @@ import {
   RestoreIcon,
   TrashIcon,
 } from "./icons.tsx";
+import { ScoreLine } from "./ScoreLine.tsx";
 
 type StatusHandler = (event: FeedEvent, status: UserEventStatus | null) => void;
-
-/** The score numeral: ember from 8 up, ink below, a dash while the AI score is pending. */
-export function ScoreNumeral({ event, className = "" }: { event: FeedEvent; className?: string }) {
-  const bill = billing(event);
-  const display = bill === "pencilled" ? "–" : event.score;
-  const tone =
-    bill === "headliner" ? "text-accent-text" : bill === "pencilled" ? "text-dim" : "text-fg";
-  return (
-    /* Keyed, so a new score replays the arrival (it rolls up one step, like a blind). */
-    <span className="block overflow-hidden">
-      <span
-        key={`${event.scoreSource}-${String(display)}`}
-        className={`type-display block animate-settle leading-numeral tabular-nums ${tone} ${className}`}
-        data-testid="score"
-      >
-        {display}
-      </span>
-    </span>
-  );
-}
 
 function StatusButton({
   label,
@@ -171,7 +150,7 @@ function Notices({ event, closing }: { event: FeedEvent; closing: string | null 
   return (
     <span className="flex flex-wrap gap-x-4 font-semibold" data-fly-part>
       {closing !== null && (
-        <span className="text-accent-text" data-testid="closing-soon">
+        <span className="text-hot" data-testid="closing-soon">
           {closing}
         </span>
       )}
@@ -209,8 +188,8 @@ function Reason({ event, className = "" }: { event: FeedEvent; className?: strin
   );
 }
 
-/** Opens the details; stretched over the whole card or row. */
-function OpenTitle({ event, onOpen }: Pick<EventCardProps, "event" | "onOpen">) {
+/** Opens the details; stretched over the whole row. */
+function OpenTitle({ event, onOpen }: Pick<EventRowProps, "event" | "onOpen">) {
   return (
     <button
       type="button"
@@ -222,19 +201,6 @@ function OpenTitle({ event, onOpen }: Pick<EventCardProps, "event" | "onOpen">) 
     >
       {event.title}
     </button>
-  );
-}
-
-/** The day that decides what you do next: month over day, like a page of a calendar. */
-export function DateTile({ month, day }: { month: string; day: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex w-12 shrink-0 flex-col overflow-hidden rounded-control bg-surface-2 text-center ring-1 ring-inset ring-rule"
-    >
-      <span className="pt-1.5 text-xs font-semibold leading-none text-dim">{month}</span>
-      <span className="pb-1.5 pt-1 text-lg font-semibold leading-none tabular-nums">{day}</span>
-    </span>
   );
 }
 
@@ -262,14 +228,14 @@ const itemProps = (event: FeedEvent) => ({
   "data-flip-id": event.id,
 });
 
-export interface EventCardProps {
+export interface EventRowProps {
   event: FeedEvent;
   onStatus: StatusHandler;
   onOpen: (event: FeedEvent) => void;
 }
 
-/** One of the top matches. The three share one size: the score says which is best. */
-export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
+/** One event: what it is and why it fits, standing on its score line. Every event is drawn alike. */
+export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
   const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   const dates = shortDates(event);
   const access =
@@ -277,141 +243,72 @@ export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
       ? ACCESS_LABEL[event.accessType]
       : null;
   return (
-    <li
-      className="event-item flex min-w-0 rounded-card bg-surface shadow-control ring-1 ring-fg/10 transition-[box-shadow] duration-200 ease-out hover:shadow-float"
-      {...itemProps(event)}
-    >
+    <li className="event-item min-w-0 rounded-control" {...itemProps(event)}>
       <article
-        className="relative flex w-full flex-col gap-2 p-4 pb-2.5 sm:p-5 sm:pb-3"
+        className="relative flex flex-col pt-4 sm:pt-5"
         aria-labelledby={`event-${String(event.id)}`}
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="flex flex-wrap items-center gap-x-3 text-dim" data-fly-part>
-              <TypeAndPlace event={event} />
-            </p>
-            <h2
-              id={`event-${String(event.id)}`}
-              className="line-clamp-3 text-pretty break-words font-sans text-lg font-semibold leading-snug tracking-tight"
-            >
-              <OpenTitle event={event} onOpen={onOpen} />
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h2
+                id={`event-${String(event.id)}`}
+                className="text-pretty break-words text-lg font-semibold leading-snug tracking-tight"
+              >
+                <OpenTitle event={event} onOpen={onOpen} />
+              </h2>
+              <p className="text-dim" data-fly-part>
+                <TypeAndPlace event={event} />
+              </p>
+            </div>
+            <div className="flex flex-col" data-fly-part>
+              <Notices event={event} closing={closing} />
+              <Reason event={event} className="line-clamp-3 max-w-[72ch] sm:line-clamp-2" />
+            </div>
           </div>
-          <div role="img" aria-label={scoreLabel(event)} className="-mt-1 shrink-0">
-            <ScoreNumeral event={event} className="text-[2.75rem]" />
-          </div>
-        </div>
-        <Notices event={event} closing={closing} />
-        <div data-fly-part>
-          <Reason event={event} className="line-clamp-3" />
-        </div>
-        <div
-          className="mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-1"
-          data-fly-part
-        >
-          <p className="flex flex-col">
-            <span className="flex items-center gap-3">
-              <KeyDate event={event} />
-              <GoingCount event={event} />
-            </span>
-            {event.applyDeadline !== null && dates !== null ? (
-              <span className="type-data text-dim">{dates}</span>
-            ) : access !== null ? (
-              <span className="text-dim">{access}</span>
-            ) : null}
-          </p>
-          <div className="-mr-2">
-            <StatusActions
-              event={event}
-              onStatus={onStatus}
-              onDismiss={() => {
-                onStatus(event, "dismissed");
-              }}
-            />
-          </div>
-        </div>
-      </article>
-    </li>
-  );
-}
-
-/** Everything after the top matches: one line per event, in one ruled list. */
-export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
-  const key = keyDate(event);
-  const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
-  // With a deadline as the key date, the event's own dates go beside its type.
-  const dates = key?.label === "Apply by" ? shortDates(event) : null;
-  return (
-    <li
-      className="event-item event-row flex min-w-0 transition-colors duration-150 hover:bg-surface-2/70"
-      {...itemProps(event)}
-    >
-      <article
-        className="relative grid w-full grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 px-4 py-4 sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-5 lg:grid-cols-[3rem_minmax(0,1fr)_9rem_auto]"
-        aria-labelledby={`event-${String(event.id)}`}
-      >
-        <div role="img" aria-label={scoreLabel(event)} className="text-center">
-          <ScoreNumeral event={event} className="text-[2.25rem]" />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2
-            id={`event-${String(event.id)}`}
-            className="text-pretty break-words font-sans text-title font-semibold tracking-tight"
+          <div
+            className="flex flex-wrap items-center justify-between gap-x-6 lg:flex-nowrap lg:justify-end"
+            data-fly-part
           >
-            <OpenTitle event={event} onOpen={onOpen} />
-          </h2>
-          <p className="flex flex-wrap items-center gap-x-3 text-dim" data-fly-part>
-            <TypeAndPlace event={event} />
-            {dates !== null && <span className="type-data">{dates}</span>}
-            <GoingCount event={event} />
-          </p>
-          <Notices event={event} closing={closing} />
-          <Reason event={event} className="line-clamp-3 max-w-[68ch] sm:line-clamp-2" />
-        </div>
-        <div className="flex items-center justify-end gap-3 max-lg:hidden" data-fly-part>
-          {key === null ? (
-            <span className="text-right text-dim">Dates to be announced</span>
-          ) : (
-            <>
-              <span className="text-dim">{key.label}</span>
-              <span className="sr-only">{key.full}</span>
-              <DateTile month={key.month} day={key.day} />
-            </>
-          )}
-        </div>
-        <div
-          className="flex flex-wrap items-center justify-between gap-x-3 max-sm:col-start-2 max-sm:-mb-2 max-sm:mt-1 sm:flex-col sm:items-end sm:justify-center lg:flex-row lg:items-center"
-          data-fly-part
-        >
-          <span className="lg:hidden">
-            <KeyDate event={event} />
-          </span>
-          <div className="-mr-2">
-            <StatusActions
-              event={event}
-              onStatus={onStatus}
-              onDismiss={() => {
-                onStatus(event, "dismissed");
-              }}
-            />
+            <p className="flex flex-wrap items-center gap-x-3 lg:flex-col lg:items-end">
+              <span className="flex items-center gap-3">
+                <GoingCount event={event} />
+                <KeyDate event={event} />
+              </span>
+              {event.applyDeadline !== null && dates !== null ? (
+                <span className="type-data text-dim">{dates}</span>
+              ) : access !== null ? (
+                <span className="text-dim">{access}</span>
+              ) : null}
+            </p>
+            <div className="max-lg:-mr-2">
+              <StatusActions
+                event={event}
+                onStatus={onStatus}
+                onDismiss={() => {
+                  onStatus(event, "dismissed");
+                }}
+              />
+            </div>
           </div>
+        </div>
+        <div data-fly-part>
+          <ScoreLine event={event} />
         </div>
       </article>
     </li>
   );
 }
 
-/** A placeholder in the shape of a top match. */
-export function EventCardSkeleton() {
+/** A placeholder in the shape of a row. */
+export function EventRowSkeleton({ width }: { width: string }) {
   return (
-    <li
-      aria-hidden="true"
-      className="flex min-h-52 min-w-0 flex-col gap-4 rounded-card bg-surface p-5 ring-1 ring-fg/10"
-    >
-      <div className="skeleton h-4 w-1/3 rounded-pill" />
-      <div className="skeleton h-6 w-4/5 rounded-pill" />
-      <div className="skeleton h-4 w-2/3 rounded-pill" />
-      <div className="skeleton mt-auto h-4 w-1/2 rounded-pill" />
+    <li aria-hidden="true" className="flex flex-col gap-3 pt-5">
+      <div className="skeleton h-5 w-2/5" />
+      <div className="skeleton h-4 w-3/5" />
+      <div className="score-line">
+        <div className="skeleton h-[7px]" style={{ width }} />
+      </div>
     </li>
   );
 }

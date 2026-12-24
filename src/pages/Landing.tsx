@@ -1,30 +1,43 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, type CSSProperties } from "react";
 import { Link } from "react-router";
-import { DateTile } from "../components/EventCard.tsx";
 import { FaqList } from "../components/FaqList.tsx";
-import { BookmarkIcon, CalendarIcon, CheckIcon, GoingIcon } from "../components/icons.tsx";
 import { InstallApp } from "../components/InstallApp.tsx";
+import { ManyLines } from "../components/ManyLines.tsx";
 import { SampleLineup } from "../components/SampleLineup.tsx";
-import { ScoreBars } from "../components/ScoreBars.tsx";
 import {
   buttonBase,
   ghostLook,
   inkLook,
   Masthead,
   mastLinkClass,
+  pageClass,
   Wordmark,
 } from "../components/ui.tsx";
+import { PART_COLOR, SCORE_PARTS } from "../lib/score-parts.ts";
 import { useSession } from "../lib/session-context.ts";
 import { HOME_FAQS } from "../seo/content.ts";
 import { useLandingMotion } from "./landing-motion.ts";
 
-const SOURCES = ["Devpost", "MLH", "Luma", "CTFtime", "developers.events"];
+const QUESTION: Record<(typeof SCORE_PARTS)[number]["key"], string> = {
+  fit: "Is it about something you picked?",
+  payoff: "Is there a prize, money, or people worth meeting?",
+  handsOn: "Do you build something, or only listen?",
+  logistics: "Is it near you, online, or is the trip paid for?",
+};
 
-const QUESTIONS = [
-  { points: 3, label: "Topic fit", body: "Is it about something you picked?" },
-  { points: 3, label: "Payoff", body: "Is there a prize, money, or people worth meeting?" },
-  { points: 2, label: "Hands-on", body: "Do you build something, or only listen?" },
-  { points: 2, label: "Getting there", body: "Is it near you, online, or is the trip paid for?" },
+const STEPS = [
+  {
+    title: "It scouts",
+    body: "Every morning it reads Devpost, MLH, Luma, CTFtime and more, plus any page you add. A date it can't find is marked unverified, never guessed.",
+  },
+  {
+    title: "It scores",
+    body: "Each event gets 0 to 10 for you, with the reason in plain words. If you're not eligible, it scores zero.",
+  },
+  {
+    title: "You go",
+    body: "Save it, mark it Going, or put the deadline in your calendar. Your best new matches can also reach you by email.",
+  },
 ];
 
 const KINDS = [
@@ -76,59 +89,32 @@ const FOOTER = [
   { title: "Legal", links: [{ to: "/privacy", label: "Privacy" }] },
 ];
 
-/** A ruled section: the heading's second half turns italic, then one line of context. */
-function Section({
-  id,
-  title,
-  turn,
-  body,
-  children,
-}: {
-  id: string;
-  title: string;
-  turn: string;
-  body?: string;
-  children: ReactNode;
-}) {
+const sectionTitle = "type-display text-display-xl sm:text-display-2xl lg:text-display-3xl";
+const sectionGap = "pt-24 sm:pt-32 lg:pt-40";
+
+/** One full score line, taken apart: each question in its colour, as long as what it can earn. */
+function LineKey() {
+  const starts = SCORE_PARTS.map((_, index) =>
+    SCORE_PARTS.slice(0, index).reduce((sum, part) => sum + part.max, 0),
+  );
   return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="scroll-mt-24 border-t border-rule px-4 py-16 sm:px-8 sm:py-24"
-    >
-      <div data-reveal className="mx-auto flex max-w-2xl flex-col items-center gap-4 text-center">
-        <h2
-          id={`${id}-title`}
-          className="type-display text-display-xl sm:text-display-2xl lg:text-display-3xl"
-        >
-          {title} <span className="type-turn">{turn}</span>
-        </h2>
-        {body !== undefined && <p className="text-lg text-dim">{body}</p>}
-      </div>
-      <div className="mt-10 sm:mt-14">{children}</div>
-    </section>
+    <dl className="grid gap-x-0.5 gap-y-7 md:grid-cols-[3fr_3fr_2fr_2fr]">
+      {SCORE_PARTS.map((part, index) => (
+        <div key={part.key} className="flex flex-col">
+          <dt className="order-2 mt-4 text-lg font-semibold tracking-tight">{part.label}</dt>
+          <dd
+            aria-hidden="true"
+            data-part
+            className={`part-step order-1 h-4 origin-left md:h-6 ${PART_COLOR[part.key]}`}
+            style={{ "--at": starts[index] ?? 0, "--share": part.max } as CSSProperties}
+          />
+          <dd className="order-3 pr-6 text-dim">{QUESTION[part.key]}</dd>
+          <dd className="order-4 mt-1 font-semibold">Up to {part.max} points</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
-
-/** One step: a piece of the real interface above, what it does below. */
-function StepCard({ title, body, children }: { title: string; body: string; children: ReactNode }) {
-  return (
-    <li
-      data-reveal
-      className="flex flex-col overflow-hidden rounded-card bg-surface shadow-control ring-1 ring-fg/10 md:max-lg:grid md:max-lg:grid-cols-2"
-    >
-      <div className="flex min-h-70 flex-col justify-center border-b border-rule bg-surface-2 p-5 md:max-lg:min-h-0 md:max-lg:border-b-0 md:max-lg:border-r">
-        {children}
-      </div>
-      <div className="flex flex-col gap-1.5 p-5 pb-6 md:max-lg:justify-center md:max-lg:p-8">
-        <h3 className="font-sans text-lg font-semibold tracking-tight">{title}</h3>
-        <p className="text-dim">{body}</p>
-      </div>
-    </li>
-  );
-}
-
-const panel = "rounded-control bg-surface shadow-control ring-1 ring-fg/10";
 
 export function Landing() {
   const session = useSession();
@@ -138,25 +124,16 @@ export function Landing() {
 
   return (
     <div ref={page} className="min-h-dvh overflow-x-clip">
-      <Masthead
-        floating
-        middle={
-          <>
-            <a href="#how" className={mastLinkClass}>
-              How it works
-            </a>
-            <a href="#score" className={mastLinkClass}>
-              Scoring
-            </a>
-            <a href="#kinds" className={mastLinkClass}>
-              What's covered
-            </a>
-            <a href="#faq" className={mastLinkClass}>
-              Questions
-            </a>
-          </>
-        }
-      >
+      <Masthead>
+        <a href="#score" className={`${mastLinkClass} max-md:hidden`}>
+          Scoring
+        </a>
+        <a href="#how" className={`${mastLinkClass} max-md:hidden`}>
+          How it works
+        </a>
+        <a href="#faq" className={`${mastLinkClass} max-md:hidden`}>
+          Questions
+        </a>
         {!signedIn && (
           <Link reloadDocument to="/signin" className={mastLinkClass}>
             Sign in
@@ -165,201 +142,153 @@ export function Landing() {
         <Link
           reloadDocument
           to={signedIn ? "/app" : "/signup"}
-          className={`${buttonBase} ${inkLook} whitespace-nowrap max-[22rem]:px-3.5`}
+          className={`${buttonBase} ${inkLook} ml-1 whitespace-nowrap max-sm:mr-2 max-[22rem]:px-3.5`}
         >
           {signedIn ? "Open app" : "Get started"}
         </Link>
       </Masthead>
 
       <main>
-        <section className="relative isolate px-3 pb-20 pt-30 text-center sm:px-6 sm:pb-28 sm:pt-34">
-          <div aria-hidden="true" className="sunrise">
-            <div data-sun className="sunrise-sun" />
-          </div>
-          <div className="mx-auto flex max-w-4xl flex-col items-center">
+        <section className={`${pageClass} pt-6 sm:pt-9`}>
+          <div className="grid items-end gap-x-14 gap-y-5 lg:grid-cols-[1.35fr_1fr]">
             <h1
               data-hero
-              className="type-display text-[clamp(2.75rem,1.3rem+6vw,5.5rem)] leading-[1.04]"
+              className="type-display text-[clamp(2.375rem,1.2rem+4.6vw,4.25rem)] leading-[1.04]"
             >
-              Tech events worth <br className="max-sm:hidden" />
-              <span className="marker whitespace-nowrap">your weekend.</span>
+              Tech events, <br />
+              lined up for you.
             </h1>
-            <p data-hero className="mt-5 max-w-[34rem] px-2 text-lg text-fg-soft">
-              Lineup scouts hackathons, fellowships and meetups every morning, scores each one 0 to
-              10 for you, and tells you why.
-            </p>
-            <div data-hero className="mt-7 flex flex-wrap justify-center gap-2.5">
-              <Link
-                reloadDocument
-                to={signedIn ? "/app" : "/signup"}
-                className={`${buttonBase} ${inkLook} min-h-12 px-6`}
-              >
-                {signedIn ? "Open your lineup" : "Create your lineup"}
-              </Link>
-              <InstallApp className={`${buttonBase} ${ghostLook} min-h-12 px-6`} />
+            <div data-hero className="flex flex-col items-start gap-5 lg:pb-1.5">
+              <p className="max-w-[34rem] text-lg text-fg-soft">
+                Lineup scouts hackathons, fellowships and meetups every morning. The better one fits
+                you, the further its line runs.
+              </p>
+              <div className="flex flex-wrap gap-2.5">
+                <Link
+                  reloadDocument
+                  to={signedIn ? "/app" : "/signup"}
+                  className={`${buttonBase} ${inkLook} min-h-12 px-6`}
+                >
+                  {signedIn ? "Open your lineup" : "Create your lineup"}
+                </Link>
+                <InstallApp className={`${buttonBase} ${ghostLook} min-h-12 px-6`} />
+              </div>
             </div>
           </div>
-          <div data-hero-window className="mx-auto mt-12 max-w-5xl sm:mt-14">
+          <div data-hero className="mt-7 sm:mt-9">
             <SampleLineup />
           </div>
         </section>
 
-        <div className="rails">
-          <Section
-            id="how"
-            title="From forty open tabs"
-            turn="to one short list."
-            body="You tell Lineup your city, your interests and one goal. It takes it from there."
-          >
-            <ol className="grid gap-4 lg:grid-cols-3">
-              <StepCard
-                title="It scouts"
-                body="Every morning it reads the places tech events get posted, plus any page you add. A date it can't find is marked unverified, never guessed."
-              >
-                <ul className={`${panel} divide-y divide-rule`}>
-                  {SOURCES.map((source) => (
-                    <li key={source} className="flex items-center justify-between px-4 py-2.5">
-                      <span className="font-medium">{source}</span>
-                      <CheckIcon className="size-4 text-accent-text" />
-                    </li>
-                  ))}
-                </ul>
-              </StepCard>
-              <StepCard
-                title="It scores"
-                body="Each event gets a number from 0 to 10 for you, with the reason in plain words. If you're not eligible, it scores zero."
-              >
-                <div className={`${panel} flex flex-col gap-3 p-4`}>
-                  <p className="flex items-center gap-3">
-                    <span className="type-display text-[2.75rem] leading-none text-accent-text">
-                      9
-                    </span>
-                    <span className="font-semibold leading-snug">Autonomous robotics cup</span>
-                  </p>
-                  <ScoreBars
-                    parts={{ fit: 3, payoff: 3, handsOn: 2, logistics: 1, eligible: true }}
-                  />
-                </div>
-              </StepCard>
-              <StepCard
-                title="You go"
-                body="Save it, mark it Going, or put the deadline in your calendar. Your best new matches can also reach you by email."
-              >
-                <div className={`${panel} flex flex-col gap-4 p-4`}>
-                  <p className="flex items-center gap-3">
-                    <DateTile month="Oct" day="31" />
-                    <span className="flex flex-col">
-                      <span className="font-semibold leading-snug">Apply by 31 October</span>
-                      <span className="text-dim">Autonomous robotics cup</span>
-                    </span>
-                  </p>
-                  <div aria-hidden="true" className="grid grid-cols-3 gap-2 text-center">
-                    {[
-                      { label: "Save", icon: <BookmarkIcon /> },
-                      { label: "Going", icon: <GoingIcon filled />, on: true },
-                      { label: "Calendar", icon: <CalendarIcon /> },
-                    ].map((action) => (
-                      <span
-                        key={action.label}
-                        className={`flex flex-col items-center gap-0.5 rounded-control py-2 font-medium ${action.on === true ? "bg-ink text-paper" : "ring-1 ring-inset ring-rule"}`}
-                      >
-                        {action.icon}
-                        {action.label}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </StepCard>
-            </ol>
-          </Section>
+        <section
+          id="score"
+          aria-labelledby="score-title"
+          className={`${pageClass} ${sectionGap} scroll-mt-0`}
+        >
+          <div data-reveal className="mb-10 flex max-w-2xl flex-col gap-4 sm:mb-14">
+            <h2 id="score-title" className={sectionTitle}>
+              How to read a line
+            </h2>
+            <p className="text-lg text-dim">
+              Four questions, ten points. Every score comes apart the same way, so you can disagree
+              with it.
+            </p>
+          </div>
+          <LineKey />
+        </section>
 
-          <Section
-            id="score"
-            title="Ten points."
-            turn="Four questions."
-            body="Every score breaks down the same way, so you can disagree with it."
-          >
-            <dl
-              data-reveal
-              className="grid gap-px overflow-hidden rounded-card bg-rule ring-1 ring-rule sm:grid-cols-2 lg:grid-cols-4"
-            >
-              {QUESTIONS.map((question) => (
-                <div key={question.label} className="flex flex-col bg-surface p-6 lg:p-7">
-                  <dt className="order-2 mt-3 font-semibold">{question.label}</dt>
-                  <dd className="order-1 flex items-baseline gap-2">
-                    <span className="type-display text-[3.5rem] leading-none">
-                      {question.points}
-                    </span>
-                    <span className="text-dim">points</span>
-                  </dd>
-                  <dd className="order-3 mt-1 text-dim">{question.body}</dd>
-                </div>
-              ))}
-            </dl>
-          </Section>
-
-          <Section id="kinds" title="Hackathons to Erasmus," turn="one ranking.">
-            <ul
-              data-reveal
-              className="grid gap-px overflow-hidden rounded-card bg-rule ring-1 ring-rule sm:grid-cols-2 lg:grid-cols-3"
-            >
-              {KINDS.map((kind) => (
-                <li key={kind.to} className="bg-surface">
-                  <Link
-                    reloadDocument
-                    to={kind.to}
-                    className="group flex h-full flex-col gap-1.5 p-6 transition-colors duration-150 hover:bg-surface-2 focus-visible:-outline-offset-2 lg:p-7"
-                  >
-                    <span className="flex items-baseline justify-between gap-4">
-                      <span className="text-lg font-semibold tracking-tight">{kind.name}</span>
-                      <span
-                        aria-hidden="true"
-                        className="text-accent-text transition-transform duration-200 ease-out group-hover:translate-x-1"
-                      >
-                        →
-                      </span>
-                    </span>
-                    <span className="text-dim">{kind.body}</span>
-                  </Link>
+        <section
+          id="how"
+          aria-labelledby="how-title"
+          className={`${pageClass} ${sectionGap} grid gap-x-20 gap-y-12 lg:grid-cols-2`}
+        >
+          <div className="flex flex-col gap-9">
+            <h2 id="how-title" data-reveal className={sectionTitle}>
+              Forty tabs in, one short list out
+            </h2>
+            <ol className="flex flex-col gap-7">
+              {STEPS.map((step) => (
+                <li key={step.title} data-reveal className="max-w-[34rem]">
+                  <h3 className="text-xl font-semibold tracking-tight">{step.title}</h3>
+                  <p className="mt-1 text-lg text-dim">{step.body}</p>
                 </li>
               ))}
-            </ul>
-          </Section>
+            </ol>
+          </div>
+          <figure className="flex flex-col justify-end gap-5">
+            <ManyLines />
+            <figcaption className="text-dim">
+              A morning, sorted: forty sample events, five worth opening.
+            </figcaption>
+          </figure>
+        </section>
 
-          <Section id="faq" title="Fair questions," turn="straight answers.">
-            <div data-reveal className="mx-auto max-w-3xl">
-              <FaqList faqs={HOME_FAQS} />
-            </div>
-          </Section>
-        </div>
+        <section id="kinds" aria-labelledby="kinds-title" className={`${pageClass} ${sectionGap}`}>
+          <h2 id="kinds-title" data-reveal className={sectionTitle}>
+            Hackathons to Erasmus, one ranking
+          </h2>
+          <ul data-reveal className="mt-8 grid gap-x-14 sm:mt-12 md:grid-cols-2">
+            {KINDS.map((kind) => (
+              <li key={kind.to}>
+                <Link
+                  reloadDocument
+                  to={kind.to}
+                  className="group relative flex h-full flex-col gap-0.5 border-b border-rule py-5"
+                >
+                  <span className="text-xl font-semibold tracking-tight">{kind.name}</span>
+                  <span className="text-dim">{kind.body}</span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-1 left-0 h-[7px] w-full origin-left scale-x-0 bg-part-payoff transition-transform duration-400 ease-out group-hover:scale-x-90 group-focus-visible:scale-x-90"
+                  />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        <section className="px-3 pb-3 sm:px-6 sm:pb-6">
-          <div className="dusk mx-auto flex max-w-[88rem] flex-col items-center gap-6 rounded-[1.75rem] px-5 pb-28 pt-24 text-center sm:pb-40 sm:pt-32">
-            <h2
-              data-reveal
-              className="type-display text-[clamp(2.5rem,1.4rem+4.5vw,4.75rem)] leading-[1.05]"
-            >
-              Your next weekend, <br className="max-sm:hidden" />
-              <span className="italic">already sorted.</span>
+        <section
+          id="faq"
+          aria-labelledby="faq-title"
+          className={`${pageClass} ${sectionGap} grid gap-x-14 gap-y-8 lg:grid-cols-[1fr_1.6fr]`}
+        >
+          <h2 id="faq-title" data-reveal className={sectionTitle}>
+            Fair questions
+          </h2>
+          <div data-reveal>
+            <FaqList faqs={HOME_FAQS} />
+          </div>
+        </section>
+      </main>
+
+      <div className="on-ink mt-24 sm:mt-32 lg:mt-40">
+        <section
+          aria-labelledby="start-title"
+          className={`${pageClass} grid items-end gap-x-20 gap-y-12 pt-16 sm:pt-24 lg:grid-cols-2`}
+        >
+          <div className="flex flex-col items-start gap-6">
+            <h2 id="start-title" data-reveal className={sectionTitle}>
+              Your next weekend, already sorted
             </h2>
-            <p data-reveal className="text-lg text-white/85">
+            <p data-reveal className="text-lg text-fg-soft">
               City, interests and one goal. It takes thirty seconds.
             </p>
             <div data-reveal>
               <Link
                 reloadDocument
                 to={signedIn ? "/app" : "/signup"}
-                className={`${buttonBase} min-h-12 bg-paper px-6 text-ink hover:bg-paper/90`}
+                className={`${buttonBase} min-h-12 bg-paper px-6 text-ink hover:bg-paper/85`}
               >
                 {signedIn ? "Go to your lineup" : "Get your lineup"}
               </Link>
             </div>
           </div>
+          <ManyLines count={24} />
         </section>
-      </main>
 
-      <footer className="rails border-x-0! px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-10 sm:px-8 sm:pt-14">
-        <div className="grid gap-10 sm:grid-cols-[1.4fr_2fr]">
+        <footer
+          className={`${pageClass} grid gap-10 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-20 sm:grid-cols-2 sm:gap-20 sm:pt-28`}
+        >
           <div className="flex flex-col items-start gap-2">
             <Wordmark />
             <p className="max-w-[30ch] text-dim">
@@ -386,8 +315,8 @@ export function Landing() {
               </div>
             ))}
           </nav>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }

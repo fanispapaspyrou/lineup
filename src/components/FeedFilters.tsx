@@ -31,7 +31,7 @@ function FilterChip({
       {children}
       <span
         aria-hidden="true"
-        className={`absolute inset-x-1 bottom-2 h-0.5 rounded-pill bg-accent transition-[opacity,scale] duration-200 ease-out ${
+        className={`absolute inset-x-1 bottom-2 h-[3px] bg-part-there origin-left transition-[opacity,scale] duration-200 ease-out ${
           pressed ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
         }`}
       />
@@ -66,30 +66,24 @@ export function FeedFilters({
     enabledTypes === undefined
       ? FILTER_TYPES
       : FILTER_TYPES.filter((type) => enabledTypes.includes(type) || query.types.includes(type));
-  // Phones keep the refinements behind one button, so cards start on the first screen.
+  // Phones keep the refinements behind one button, so events start on the first screen.
   const [open, setOpen] = useState(false);
   const active =
     Number(query.topOnly) +
     Number(query.closingSoon) +
     Number(query.format !== null) +
     query.types.length;
-  const viewIndex = VIEWS.findIndex((view) => view.value === query.view);
   const panel = open ? "" : "max-sm:hidden";
   return (
     <div className="flex flex-col">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+      <div className="flex flex-col border-b border-rule lg:flex-row lg:items-end lg:justify-between lg:gap-6">
         <div className="flex items-center justify-between gap-2">
-          {/* The four views, one of them in front. The thumb slides under the pressed one. */}
+          {/* The four views: the one on show stands on its own line. */}
           <div
             role="group"
             aria-label="Show"
-            className="relative flex rounded-pill bg-fg/6 p-1 max-sm:flex-1 sm:grid sm:shrink-0 sm:grid-cols-4"
+            className="flex gap-x-4 max-[23.5rem]:gap-x-2.5 sm:gap-x-7"
           >
-            <span
-              aria-hidden="true"
-              className="absolute inset-y-1 left-1 max-sm:hidden w-[calc((100%-0.5rem)/4)] rounded-pill bg-surface shadow-control ring-1 ring-fg/8 transition-transform duration-250 ease-out"
-              style={{ transform: `translateX(${String(viewIndex * 100)}%)` }}
-            />
             {VIEWS.map((view) => {
               const current = query.view === view.value;
               return (
@@ -100,13 +94,15 @@ export function FeedFilters({
                   onClick={() => {
                     onChange({ ...query, view: view.value });
                   }}
-                  className={`relative min-h-11 whitespace-nowrap rounded-pill px-1.5 font-semibold transition-colors duration-150 ease-out max-sm:flex-auto max-[23.5rem]:px-1 max-[23.5rem]:text-sm sm:min-h-10 sm:min-w-26 sm:px-4 ${
-                    current
-                      ? "text-fg max-sm:bg-surface max-sm:shadow-control"
-                      : "text-dim hover:text-fg"
+                  className={`relative min-h-12 whitespace-nowrap font-semibold tracking-tight transition-colors duration-150 ease-out sm:text-lg ${
+                    current ? "text-fg" : "text-dim hover:text-fg"
                   }`}
                 >
                   {view.label}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-0 bottom-0 h-[5px] origin-left bg-part-fit transition-transform duration-250 ease-out ${current ? "" : "scale-x-0"}`}
+                  />
                 </button>
               );
             })}
@@ -118,7 +114,7 @@ export function FeedFilters({
             onClick={() => {
               setOpen((value) => !value);
             }}
-            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-pill px-3 max-[23.5rem]:px-1.5 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control px-3 max-[23.5rem]:px-1.5 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
           >
             <FilterIcon />
             {active > 0 && <span className="tabular-nums">{active}</span>}
