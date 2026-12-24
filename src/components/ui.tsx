@@ -32,7 +32,7 @@ export function Masthead({ to = "/", children }: { to?: string; children?: React
       <div className={`${pageClass} flex min-h-14 items-center justify-between gap-2 sm:gap-4`}>
         <Wordmark to={to} />
         {children !== undefined && (
-          <nav className="-mr-2 flex items-center gap-0.5 sm:gap-1">{children}</nav>
+          <nav className="flex items-center gap-0.5 sm:gap-1">{children}</nav>
         )}
       </div>
     </header>
@@ -41,7 +41,7 @@ export function Masthead({ to = "/", children }: { to?: string; children?: React
 
 /** A link or button in the masthead. */
 export const mastLinkClass =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 font-medium text-fg underline-offset-4 decoration-2 hover:underline sm:px-3";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 font-medium text-fg underline-offset-4 decoration-2 hover:underline sm:px-3 last:pr-0";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost" | "accent";
@@ -49,6 +49,8 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 /** Primary is ink; accent (amber) is reserved for the one action a screen is about. */
 export const accentLook = "bg-accent text-ink hover:bg-ink hover:text-accent";
+/** The main action on an amber field, where an amber button would disappear. */
+export const inkLook = "bg-ink text-accent hover:bg-paper hover:text-ink";
 export const ghostLook = "border-2 border-fg bg-transparent text-fg hover:bg-fg hover:text-ground";
 
 const BUTTON_LOOK = {

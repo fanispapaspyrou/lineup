@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { onboardAlex } from "./helpers.js";
+import { onboardAlex, openFilters } from "./helpers.js";
 
 // SPEC "End-to-end acceptance test" steps 4, 5 and 8: filters, .ics export, Save / Going / Dismiss.
 
@@ -24,6 +24,7 @@ async function scoredFeed(page: Page, tag: string): Promise<void> {
 
 test("filters to 8+ only and clears it", async ({ page }) => {
   await scoredFeed(page, "top");
+  await openFilters(page);
   await page.getByRole("button", { name: "8+ only" }).click();
   await expect(page).toHaveURL(/min=8/);
   await expect(cards(page).locator("h2")).toHaveText([ROBOTICS, "Global Online AI Hackathon"]);

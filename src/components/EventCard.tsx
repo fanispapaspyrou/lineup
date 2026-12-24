@@ -336,7 +336,7 @@ export function EventCard({
   return (
     <li className={`ticket-shell flex min-w-0 ${className}`} {...itemProps(event)}>
       <article
-        className={`ticket flex w-full text-ink ${lead ? "ticket-lead" : ""} ${torn ? "ticket-torn" : ""}`}
+        className={`ticket flex w-full text-ink ${lead ? "ticket-lead" : onAmber ? "ticket-poster" : ""} ${torn ? "ticket-torn" : ""}`}
         aria-labelledby={`ticket-${String(event.id)}`}
       >
         <div
@@ -348,34 +348,37 @@ export function EventCard({
           </p>
           <h2
             id={`ticket-${String(event.id)}`}
-            className={`type-display break-words ${lead ? "text-display-lg sm:text-display-xl lg:text-display-2xl" : "text-title sm:text-[2rem]"}`}
+            className={`type-display break-words ${lead ? "text-display-lg sm:text-display-xl lg:text-display-2xl" : onAmber ? "text-display-lg lg:text-display-xl" : "text-title sm:text-[2rem]"}`}
           >
             <OpenTitle event={event} {...(onOpen === undefined ? {} : { onOpen })} />
           </h2>
           <Notices event={event} closing={closing} />
           <div data-fly-part>
-            <Reason event={event} className={lead ? "max-w-[46ch] text-lg lg:text-xl" : ""} />
+            <Reason
+              event={event}
+              className={
+                lead ? "max-w-[46ch] text-lg lg:text-xl" : onAmber ? "text-lg lg:text-xl" : ""
+              }
+            />
           </div>
-          <div className="mt-auto flex flex-col gap-3 pt-1" data-fly-part>
+          {/* The four questions are on the lead (and in every event's details). */}
+          {parts !== null && (lead || onAmber) && (
+            <PunchStrip parts={parts} className="mt-auto max-w-72" />
+          )}
+          <div
+            className={`flex flex-wrap items-center justify-between gap-x-4 ${lead || onAmber ? "" : "mt-auto"}`}
+            data-fly-part
+          >
             <p className="type-data flex flex-wrap gap-x-4 font-bold">
               {key?.label === "Apply by" ? (
                 <span>Apply by {key.full}</span>
-              ) : event.accessType !== null ? (
+              ) : event.accessType !== null && event.accessType !== "open" ? (
                 <span>{ACCESS_LABEL[event.accessType]}</span>
               ) : null}
               <span className="font-normal">{dates ?? "Dates to be announced"}</span>
             </p>
-            {parts !== null && <PunchStrip parts={parts} className="max-w-72" />}
             <StatusActions event={event} onStatus={onStatus} onDismiss={dismiss} />
           </div>
-          {(event.status === "saved" || event.status === "going") && (
-            <span
-              aria-hidden="true"
-              className="ticket-stamp type-display pointer-events-none absolute bottom-5 right-[calc(var(--stub)+1rem)] px-2 py-1 text-display-md leading-none"
-            >
-              {event.status === "saved" ? "Saved" : "Going"}
-            </span>
-          )}
         </div>
         <div
           role="img"
@@ -384,8 +387,22 @@ export function EventCard({
         >
           <ScoreNumeral
             event={event}
-            className={lead ? "text-[7rem] lg:text-[13rem]" : "text-[6rem]"}
+            className={
+              lead
+                ? "text-[7rem] lg:text-[13rem]"
+                : onAmber
+                  ? "text-[6rem] lg:text-[9rem]"
+                  : "text-[6rem]"
+            }
           />
+          {(event.status === "saved" || event.status === "going") && (
+            <span
+              aria-hidden="true"
+              className="ticket-stamp type-display absolute bottom-5 px-1.5 py-1 text-[1.5rem] leading-none"
+            >
+              {event.status === "saved" ? "Saved" : "Going"}
+            </span>
+          )}
         </div>
       </article>
     </li>
@@ -446,7 +463,7 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
           </div>
           <Reason
             event={event}
-            className="max-sm:hidden sm:col-span-2 sm:row-start-2 lg:col-span-1 lg:row-start-1"
+            className="max-sm:hidden sm:col-span-2 sm:row-start-2 lg:col-span-1 lg:col-start-2 lg:row-start-1"
           />
           <div className="max-lg:hidden" data-fly-part>
             <DateSheet event={event} />

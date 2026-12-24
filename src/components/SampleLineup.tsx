@@ -58,7 +58,7 @@ export function SampleLineup() {
       <div
         role="group"
         aria-label="Score the sample events for"
-        className="flex flex-wrap items-center gap-x-5"
+        className="flex flex-wrap items-center gap-x-4 sm:gap-x-5"
       >
         <span className="font-bold">I'm into</span>
         {INTERESTS.map((interest) => {
@@ -71,7 +71,7 @@ export function SampleLineup() {
               onClick={() => {
                 toggle(interest);
               }}
-              className="group relative min-h-11 type-display text-display-md transition-[scale] duration-150 active:scale-95"
+              className="group relative min-h-11 type-display text-[1.5rem] sm:text-display-md transition-[scale] duration-150 active:scale-95"
             >
               {interest}
               <span

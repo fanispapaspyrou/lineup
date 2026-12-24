@@ -306,7 +306,7 @@ export function Sources() {
         </form>
 
         <section className="flex flex-col gap-3" aria-labelledby="watched-heading">
-          <h2 id="watched-heading" className="font-semibold text-fg">
+          <h2 id="watched-heading" className="type-display text-display-md">
             Watching
           </h2>
           {loading ? (
@@ -327,7 +327,7 @@ export function Sources() {
               </button>
             </div>
           ) : watched.length === 0 ? (
-            <div className="rounded-card border border-dashed border-fg/20 px-5 py-6 text-dim">
+            <div className="bg-surface px-5 py-6 text-dim">
               No personal sources yet. Paste a university announcements page (like AUEB), Luma
               calendar, or RSS feed above and Lineup will monitor it for you.
             </div>

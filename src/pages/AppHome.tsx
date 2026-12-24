@@ -797,26 +797,20 @@ export function AppHome() {
       </Masthead>
 
       <main className={`${pageClass} pb-28`}>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-3 sm:pt-5">
-          <div className="flex min-w-0 flex-col sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-5">
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="type-display text-display-xl outline-none"
-            >
-              Your lineup
-            </h1>
-            <p
-              className="flex min-h-6 items-center gap-2 text-dim"
-              role="status"
-              aria-live="polite"
-            >
-              {scoring && (
-                <span aria-hidden="true" className="size-2.5 shrink-0 animate-pulse bg-accent" />
-              )}
-              {statusLine}
-            </p>
-          </div>
+        <div className="grid grid-cols-[1fr_auto] items-center gap-x-5 pt-3 sm:grid-cols-[auto_1fr_auto] sm:pt-5">
+          <h1 ref={headingRef} tabIndex={-1} className="type-display text-display-xl outline-none">
+            Your lineup
+          </h1>
+          <p
+            className="order-last col-span-2 flex min-h-6 items-center gap-2 text-dim sm:order-none sm:col-span-1 sm:pt-3"
+            role="status"
+            aria-live="polite"
+          >
+            {scoring && (
+              <span aria-hidden="true" className="size-2.5 shrink-0 animate-pulse bg-accent" />
+            )}
+            {statusLine}
+          </p>
           <button
             type="button"
             aria-expanded={adding}

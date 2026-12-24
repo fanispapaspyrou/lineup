@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboardAlex } from "./helpers.js";
+import { onboardAlex, openFilters } from "./helpers.js";
 
 // SPEC "End-to-end acceptance test" steps 1–3: landing → sign up → onboarding → scored feed.
 // Replay mode: seeded events a–f, recorded scoring for this exact profile, offline auth.
@@ -30,6 +30,7 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   await expect(page.getByText("Product Design Systems Meetup (Online)")).toHaveCount(0);
 
   // Format filters match the profile: Alex chose local + online, so Travel is hidden.
+  await openFilters(page);
   await expect(page.getByRole("button", { name: "Online", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nearby", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Travel", exact: true })).toHaveCount(0);

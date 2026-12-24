@@ -267,11 +267,11 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
     <div
       ref={root}
       data-testid="scoring-stage"
-      className="poster relative flex flex-col gap-5 overflow-hidden rounded-card border border-rule bg-surface px-5 pb-5 pt-6 text-fg sm:gap-6 sm:px-8 sm:pt-8"
+      className="poster relative flex flex-col gap-5 overflow-hidden on-ink px-5 pb-5 pt-6 sm:gap-6 sm:px-8 sm:pt-8"
     >
       <StepAnnouncer since={since} count={count} />
       <div className="poster-print flex items-baseline justify-between gap-4 text-dim">
-        <span className="font-semibold text-fg">Scoring your line</span>
+        <span className="font-semibold text-fg">Scoring your lineup</span>
         <Clock since={since} />
       </div>
       <div className="poster-print flex flex-col items-center gap-1 border-y-3 border-fg py-4 text-center">

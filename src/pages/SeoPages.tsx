@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import {
   accentLook,
+  inkLook,
   buttonBase,
   Masthead,
   mastLinkClass,
@@ -165,7 +166,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
             Set your city, formats, interests and goals once. Lineup scouts every morning and shows
             the opportunities most worth your time, with the reason behind each score.
           </p>
-          <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook} px-8`}>
+          <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook} px-8`}>
             Get started
           </Link>
         </section>
@@ -221,13 +222,10 @@ export function SeoIndexPage() {
               <Link
                 reloadDocument
                 to={page.path}
-                className="flex h-full flex-col gap-3 rounded-card border border-rule bg-surface p-6 transition-colors duration-150 hover:border-fg/50 hover:bg-surface-2"
+                className="flex h-full flex-col gap-3 bg-surface p-6 transition-colors duration-150 hover:bg-accent hover:text-ink"
               >
-                <span className="text-sm font-semibold text-accent-text">
-                  {page.kind === "article" ? "Article" : "Guide"}
-                </span>
                 <span className="type-display text-display-md">{page.heading}</span>
-                <span className="text-sm leading-relaxed text-dim">{page.description}</span>
+                <span className="leading-relaxed">{page.description}</span>
               </Link>
             </li>
           ))}
@@ -238,7 +236,7 @@ export function SeoIndexPage() {
             The guides explain the strategy. Lineup does the daily scouting, checking and scoring
             for your own city, interests, goals and constraints.
           </p>
-          <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook} px-8`}>
+          <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook} px-8`}>
             Get started
           </Link>
         </section>

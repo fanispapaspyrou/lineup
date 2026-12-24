@@ -216,8 +216,8 @@ function PanelButton({
       ? "border-fg bg-accent text-ink hover:bg-accent/80"
       : "border-fg bg-fg text-ground hover:bg-fg-soft"
     : danger
-      ? "border-danger/30 text-danger hover:bg-danger/10"
-      : "border-fg/20 text-fg hover:border-fg";
+      ? "border-danger/30 bg-surface text-danger hover:bg-danger/10"
+      : "border-fg/20 bg-surface text-fg hover:border-fg";
   return (
     <button
       ref={buttonRef}
@@ -228,7 +228,7 @@ function PanelButton({
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHaspopup}
       aria-label={ariaLabel}
-      className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-control border bg-surface px-1 font-medium [&>svg]:shrink-0 transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 ${tone}`}
+      className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 border-2 px-1 font-medium [&>svg]:shrink-0 transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 ${tone}`}
     >
       {children}
       <span>{label}</span>

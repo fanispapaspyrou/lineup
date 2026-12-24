@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { InstallApp } from "../components/InstallApp.tsx";
 import { SampleLineup } from "../components/SampleLineup.tsx";
-import { buttonBase, ghostLook, Wordmark } from "../components/ui.tsx";
+import { buttonBase, ghostLook, inkLook, Wordmark } from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
 import { HOME_FAQS } from "../seo/content.ts";
 import { useLandingMotion } from "./landing-motion.ts";
@@ -10,7 +10,6 @@ import { useLandingMotion } from "./landing-motion.ts";
 /** The poster runs edge to edge: one pair of margins, no centred column. */
 const bleed = "mx-auto w-full max-w-[112rem] px-4 sm:px-6 lg:px-8";
 const verb = "type-display text-[25vw] leading-[0.8] lg:text-[15vw]";
-const inkLook = "bg-ink text-accent hover:bg-paper hover:text-ink";
 
 const PARTS = [
   { label: "Topic fit", got: 3, max: 3, why: "It's one of the interests you picked." },
@@ -49,9 +48,9 @@ const KINDS = [
 ];
 
 const CALENDAR = [
-  { day: "31", month: "Oct", what: "Apply by", title: "Autonomous robotics cup" },
-  { day: "15", month: "Oct", what: "Starts", title: "48-hour AI build sprint" },
   { day: "10", month: "Oct", what: "Apply by", title: "Founder fellowship, autumn cohort" },
+  { day: "15", month: "Oct", what: "Starts", title: "48-hour AI build sprint" },
+  { day: "31", month: "Oct", what: "Apply by", title: "Autonomous robotics cup" },
 ];
 
 /** A full-bleed panel that opens with one giant verb. */

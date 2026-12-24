@@ -43,7 +43,7 @@ export function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="on-amber flex min-h-dvh flex-col">
       <Masthead />
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10 sm:px-6">
         <div className="flex flex-1 flex-col justify-center gap-8 py-10">

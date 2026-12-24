@@ -7,7 +7,7 @@ test("landing leads to sign-up, and the API runs in replay mode", async ({ page,
   expect(await health.json()).toEqual({ ok: true, mode: "replay" });
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("opportunities that matter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Worth your weekend?");
   await page.getByRole("link", { name: "Get started" }).click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
@@ -26,4 +26,24 @@ test("landing links to the privacy policy", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "fpapaspyrou2008@gmail.com" }).first(),
   ).toHaveAttribute("href", "mailto:fpapaspyrou2008@gmail.com");
+});
+
+test("landing samples re-score by interest, and Dismiss tears the top ticket off", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const top = page.getByTestId("event-card");
+  await expect(top.locator("h2")).toHaveText("Autonomous robotics cup");
+  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Robotics", exact: true }).click();
+  await page.getByRole("button", { name: "AI", exact: true }).click();
+  await expect(top.locator("h2")).toHaveText("Interface design conference");
+  await expect(top.getByTestId("score")).toHaveText("8");
+  // The last interest can't be switched off: there would be nothing to score for.
+  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await expect(top.getByTestId("score")).toHaveText("8");
+
+  await top.getByRole("button", { name: "Dismiss" }).click();
+  await expect(top.locator("h2")).not.toHaveText("Interface design conference");
+  await expect(page.getByText("Interface design conference")).toHaveCount(0);
 });
