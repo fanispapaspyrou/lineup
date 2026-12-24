@@ -2,7 +2,7 @@ import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Button, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
-import { ManyLines } from "../components/ManyLines.tsx";
+import { EventCover } from "../components/EventCover.tsx";
 import { trackOnSuccess } from "../lib/analytics.ts";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
 import { useSession } from "../lib/session-context.ts";
@@ -58,8 +58,10 @@ export function AuthShell({
           {footer}
         </main>
       </div>
-      <div className="on-ink flex items-center overflow-hidden pl-16 max-lg:hidden">
-        <ManyLines className="w-full gap-2.5! [&>span]:h-2!" />
+      <div className="p-4 max-lg:hidden">
+        <div className="sticky top-4 h-[calc(100dvh-2rem)] overflow-hidden rounded-[1.75rem]">
+          <EventCover type="conference" id={34} />
+        </div>
       </div>
     </div>
   );

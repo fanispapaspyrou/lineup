@@ -31,7 +31,7 @@ function FilterChip({
       {children}
       <span
         aria-hidden="true"
-        className={`absolute inset-x-1 bottom-2 h-[3px] bg-part-there origin-left transition-[opacity,scale] duration-200 ease-out ${
+        className={`absolute inset-x-1 bottom-2 h-0.5 origin-left rounded-pill bg-accent transition-[opacity,scale] duration-200 ease-out ${
           pressed ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
         }`}
       />
@@ -101,7 +101,7 @@ export function FeedFilters({
                   {view.label}
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-0 bottom-0 h-[5px] origin-left bg-part-fit transition-transform duration-250 ease-out ${current ? "" : "scale-x-0"}`}
+                    className={`absolute inset-x-0 bottom-0 h-0.5 origin-left bg-fg transition-transform duration-250 ease-out ${current ? "" : "scale-x-0"}`}
                   />
                 </button>
               );

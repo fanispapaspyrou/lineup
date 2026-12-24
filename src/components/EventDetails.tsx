@@ -17,7 +17,7 @@ import { hasTravelFunding } from "../shared/travel.ts";
 import { finishReason } from "../shared/reason.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import { ScoreBars } from "./ScoreBars.tsx";
-import { ScoreNumeral } from "./ScoreLine.tsx";
+import { EventCover, ScoreBadge } from "./EventCover.tsx";
 import { ACCESS_LABEL, billing, closingBadgeLabel, typeAndPlace } from "../lib/ticket.ts";
 import {
   BookmarkIcon,
@@ -398,14 +398,11 @@ function DetailsBody({
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-3 border-b border-fg/10 px-5 pb-4 pt-5 sm:gap-4 sm:px-7 sm:pb-5 sm:pt-7">
-        <div
-          role="img"
-          aria-label={
-            bill === "pencilled" ? "AI score pending" : `Score ${String(event.score)} out of 10`
-          }
-          className="min-w-10 shrink-0 text-center"
-        >
-          <ScoreNumeral event={event} className="text-[3.5rem] sm:text-[4rem]" />
+        <div className="relative size-24 shrink-0 overflow-hidden rounded-control sm:size-28">
+          <EventCover type={event.type} id={event.id} />
+          <span className="absolute left-2 top-2">
+            <ScoreBadge event={event} />
+          </span>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="text-dim">
@@ -442,7 +439,7 @@ function DetailsBody({
               <span className="text-danger">Not eligible</span>
             )}
             {event.addedByMe && <span>Added by you</span>}
-            {closingLabel !== null && <span className="text-hot">{closingLabel}</span>}
+            {closingLabel !== null && <span className="text-accent-text">{closingLabel}</span>}
           </p>
         )}
 

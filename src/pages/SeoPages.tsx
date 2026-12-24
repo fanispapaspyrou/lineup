@@ -7,8 +7,29 @@ import {
   pageClass,
   Wordmark,
 } from "../components/ui.tsx";
+import { EventCover } from "../components/EventCover.tsx";
 import { SEO_DATE_LABEL, type SeoPageContent } from "../seo/content.ts";
 import { ALL_SEO_PAGES } from "../seo/pages.ts";
+
+/** The kind of event a guide is about, by a word in its address: it picks the guide's cover. */
+const GUIDE_TYPES: readonly (readonly [string, string])[] = [
+  ["erasmus", "erasmus"],
+  ["deadline", "summer_school"],
+  ["summer", "summer_school"],
+  ["fellowship", "fellowship"],
+  ["internship", "internship"],
+  ["competition", "competition"],
+  ["scoring", "competition"],
+  ["scene", "conference"],
+  ["hackathon", "hackathon"],
+  ["tech-events", "meetup"],
+  ["students", "scholarship"],
+];
+
+function GuideCover({ path }: { path: string }) {
+  const type = GUIDE_TYPES.find(([word]) => path.includes(word))?.[1] ?? "conference";
+  return <EventCover type={type} id={ALL_SEO_PAGES.findIndex((page) => page.path === path) + 1} />;
+}
 
 function InlineText({ text }: { text: string }) {
   const parts = text.split(/(\[[^\]]+\]\(\/[^)]+\))/g);
@@ -92,6 +113,9 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
             <InlineText text={page.intro} />
           </p>
           <p className="text-dim">Last updated {SEO_DATE_LABEL}</p>
+          <div className="mt-3 aspect-[2/1] overflow-hidden rounded-card sm:aspect-[3/1]">
+            <GuideCover path={page.path} />
+          </div>
         </header>
 
         {page.sections.map((section) => (
@@ -208,7 +232,7 @@ export function SeoIndexPage() {
           Get started
         </Link>
       </Masthead>
-      <main className={`${pageClass} flex max-w-5xl flex-col gap-10 pb-20 pt-8 sm:pt-12`}>
+      <main className={`${pageClass} flex flex-col gap-12 pb-20 pt-8 sm:pt-12`}>
         <header className="flex flex-col gap-5">
           <h1 className="type-display text-display-2xl sm:text-display-3xl">
             Tech opportunity guides
@@ -219,15 +243,22 @@ export function SeoIndexPage() {
           </p>
           <p className="text-dim">Last updated {SEO_DATE_LABEL}</p>
         </header>
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {ALL_SEO_PAGES.map((page) => (
             <li key={page.path}>
               <Link
                 reloadDocument
                 to={page.path}
-                className="flex h-full flex-col gap-3 rounded-card bg-surface p-6 transition-colors duration-200 hover:bg-surface-2"
+                className="group flex h-full flex-col gap-2 rounded-card"
               >
-                <span className="type-display text-display-md">{page.heading}</span>
+                <span className="mb-1.5 aspect-[2/1] overflow-hidden rounded-card">
+                  <span className="block size-full transition-transform duration-500 ease-out group-hover:scale-105">
+                    <GuideCover path={page.path} />
+                  </span>
+                </span>
+                <span className="text-xl font-semibold leading-snug tracking-tight">
+                  {page.heading}
+                </span>
                 <span className="leading-relaxed text-dim">{page.description}</span>
               </Link>
             </li>

@@ -16,7 +16,7 @@ import {
   RestoreIcon,
   TrashIcon,
 } from "./icons.tsx";
-import { ScoreLine } from "./ScoreLine.tsx";
+import { EventCover, ScoreBadge } from "./EventCover.tsx";
 
 type StatusHandler = (event: FeedEvent, status: UserEventStatus | null) => void;
 
@@ -150,7 +150,7 @@ function Notices({ event, closing }: { event: FeedEvent; closing: string | null 
   return (
     <span className="flex flex-wrap gap-x-4 font-semibold" data-fly-part>
       {closing !== null && (
-        <span className="text-hot" data-testid="closing-soon">
+        <span className="text-accent-text" data-testid="closing-soon">
           {closing}
         </span>
       )}
@@ -234,54 +234,76 @@ export interface EventRowProps {
   onOpen: (event: FeedEvent) => void;
 }
 
-/** One event: what it is and why it fits, standing on its score line. Every event is drawn alike. */
-export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
-  const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
+/** The cover with its score in the corner. `data-cover` marks what flies in from the scoring deck. */
+function CoverTile({ event, small = false }: { event: FeedEvent; small?: boolean }) {
+  return (
+    <div
+      data-cover
+      className={`relative shrink-0 overflow-hidden ${small ? "size-18 rounded-control sm:h-24 sm:w-32" : "aspect-[2/1] rounded-card"}`}
+    >
+      <div className="size-full transition-transform duration-500 ease-out group-hover/event:scale-105">
+        <EventCover type={event.type} id={event.id} />
+      </div>
+      <span className={`absolute ${small ? "left-1.5 top-1.5" : "left-3 top-3"}`}>
+        <ScoreBadge event={event} small={small} />
+      </span>
+    </div>
+  );
+}
+
+/** When it is or closes, with who else is going; the second line qualifies the first. */
+function When({ event }: { event: FeedEvent }) {
   const dates = shortDates(event);
   const access =
     event.accessType !== null && event.accessType !== "open" && event.applyDeadline === null
       ? ACCESS_LABEL[event.accessType]
       : null;
   return (
-    <li className="event-item min-w-0 rounded-control" {...itemProps(event)}>
+    <p className="flex flex-col">
+      <span className="flex items-center gap-3">
+        <KeyDate event={event} />
+        <GoingCount event={event} />
+      </span>
+      {event.applyDeadline !== null && dates !== null ? (
+        <span className="type-data text-dim">{dates}</span>
+      ) : access !== null ? (
+        <span className="text-dim">{access}</span>
+      ) : null}
+    </p>
+  );
+}
+
+/** One of the top matches. The three share one size: the score says which is best. */
+export function EventCard({ event, onStatus, onOpen }: EventRowProps) {
+  const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
+  return (
+    <li className="event-item group/event flex min-w-0 rounded-card" {...itemProps(event)}>
       <article
-        className="relative flex flex-col pt-4 sm:pt-5"
+        className="relative flex w-full flex-col"
         aria-labelledby={`event-${String(event.id)}`}
       >
-        <div className="grid gap-x-10 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <h2
-                id={`event-${String(event.id)}`}
-                className="text-pretty break-words text-lg font-semibold leading-snug tracking-tight"
-              >
-                <OpenTitle event={event} onOpen={onOpen} />
-              </h2>
-              <p className="text-dim" data-fly-part>
-                <TypeAndPlace event={event} />
-              </p>
-            </div>
-            <div className="flex flex-col" data-fly-part>
-              <Notices event={event} closing={closing} />
-              <Reason event={event} className="line-clamp-3 max-w-[72ch] sm:line-clamp-2" />
-            </div>
-          </div>
-          <div
-            className="flex flex-wrap items-center justify-between gap-x-6 max-lg:pt-1 lg:flex-nowrap lg:justify-end"
+        <CoverTile event={event} />
+        <div className="flex flex-1 flex-col gap-1 pt-3.5">
+          <p className="text-dim" data-fly-part>
+            <TypeAndPlace event={event} />
+          </p>
+          <h2
+            id={`event-${String(event.id)}`}
+            className="line-clamp-2 text-pretty break-words text-xl font-semibold leading-snug tracking-tight"
             data-fly-part
           >
-            <p className="flex flex-col sm:max-lg:flex-row sm:max-lg:gap-x-3 lg:items-end">
-              <span className="flex items-center gap-3">
-                <GoingCount event={event} />
-                <KeyDate event={event} />
-              </span>
-              {event.applyDeadline !== null && dates !== null ? (
-                <span className="type-data text-dim">{dates}</span>
-              ) : access !== null ? (
-                <span className="text-dim">{access}</span>
-              ) : null}
-            </p>
-            <div className="max-lg:-mr-2">
+            <OpenTitle event={event} onOpen={onOpen} />
+          </h2>
+          <Notices event={event} closing={closing} />
+          <div data-fly-part>
+            <Reason event={event} className="line-clamp-3" />
+          </div>
+          <div
+            className="mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-2"
+            data-fly-part
+          >
+            <When event={event} />
+            <div className="-mr-2 ml-auto">
               <StatusActions
                 event={event}
                 onStatus={onStatus}
@@ -292,22 +314,67 @@ export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
             </div>
           </div>
         </div>
-        {/* Not a fly part: the line draws itself while the title is on its way. */}
-        <ScoreLine event={event} />
       </article>
     </li>
   );
 }
 
-/** A placeholder in the shape of a row. */
-export function EventRowSkeleton({ width }: { width: string }) {
+/** Everything after the top matches: the same parts beside a small cover. */
+export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
+  const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   return (
-    <li aria-hidden="true" className="flex flex-col gap-3 pt-5">
-      <div className="skeleton h-5 w-2/5" />
-      <div className="skeleton h-4 w-3/5" />
-      <div className="score-line">
-        <div className="skeleton h-[7px]" style={{ width }} />
-      </div>
+    <li className="event-item group/event min-w-0 rounded-card" {...itemProps(event)}>
+      <article
+        className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:gap-x-6 lg:grid-cols-[auto_minmax(0,1fr)_auto]"
+        aria-labelledby={`event-${String(event.id)}`}
+      >
+        <CoverTile event={event} small />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-dim" data-fly-part>
+            <TypeAndPlace event={event} />
+          </p>
+          <h2
+            id={`event-${String(event.id)}`}
+            className="text-pretty break-words text-lg font-semibold leading-snug tracking-tight"
+            data-fly-part
+          >
+            <OpenTitle event={event} onOpen={onOpen} />
+          </h2>
+          <Notices event={event} closing={closing} />
+          <div data-fly-part>
+            <Reason event={event} className="line-clamp-3 max-w-[68ch] sm:line-clamp-2" />
+          </div>
+        </div>
+        <div
+          className="flex flex-wrap items-center justify-between gap-x-6 max-lg:pt-1 max-sm:col-span-2 sm:max-lg:col-start-2 lg:flex-nowrap lg:pl-4"
+          data-fly-part
+        >
+          <div className="lg:w-40">
+            <When event={event} />
+          </div>
+          <div className="-mr-2 ml-auto">
+            <StatusActions
+              event={event}
+              onStatus={onStatus}
+              onDismiss={() => {
+                onStatus(event, "dismissed");
+              }}
+            />
+          </div>
+        </div>
+      </article>
+    </li>
+  );
+}
+
+/** A placeholder in the shape of a top match. */
+export function EventCardSkeleton() {
+  return (
+    <li aria-hidden="true" className="flex flex-col gap-3">
+      <div className="skeleton aspect-[2/1] rounded-card" />
+      <div className="skeleton h-4 w-1/3 rounded-pill" />
+      <div className="skeleton h-6 w-4/5 rounded-pill" />
+      <div className="skeleton h-4 w-2/3 rounded-pill" />
     </li>
   );
 }

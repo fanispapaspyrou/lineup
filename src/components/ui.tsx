@@ -1,13 +1,14 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
+import { BRAND_COVER } from "../lib/cover.ts";
+import { EventCover } from "./EventCover.tsx";
 
-/** The mark: a lineup, three lines with the best on top. */
+/** The mark: Lineup's own cover. */
 function Mark() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 28 24" className="h-6 w-7 shrink-0">
-      <path d="M0 3.5h28M0 12h19" stroke="currentColor" strokeWidth="5" />
-      <path d="M0 20.5h10" stroke="var(--color-part-there)" strokeWidth="5" />
-    </svg>
+    <span aria-hidden="true" className="size-8 shrink-0 overflow-hidden rounded-[9px]">
+      <EventCover type="hackathon" id={BRAND_COVER} />
+    </span>
   );
 }
 

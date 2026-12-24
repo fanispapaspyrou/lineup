@@ -32,34 +32,28 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Art direction (PRODUCT.md): every event is a line, and the better it fits, the further it runs.
-   A leaf-pale page, deep green ink, and one colour for each of the four questions behind a score. */
+/* Art direction (PRODUCT.md): a white, quiet interface, and a cover for every event that brings the
+   colour (src/lib/cover.ts). */
 @theme {
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-head: var(--font-sans);
 
-  --color-ground: #f4f6f2;
+  --color-ground: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-2: #e8ede6;
-  --color-fg: #10261c;
-  --color-fg-soft: #2b4035;
-  /* Secondary text: 5.9:1 on the ground. */
-  --color-dim: #52635a;
-  --color-rule: #ced7cd;
-  --color-accent: #0c6b46;
-  --color-accent-text: #0c6b46;
-  --color-accent-soft: rgb(12 107 70 / 0.2);
-  /* What can't wait: a deadline closing soon. */
-  --color-hot: #b01e52;
+  --color-surface-2: #f5f5f7;
+  --color-fg: #111114;
+  --color-fg-soft: #35353c;
+  /* Secondary text: 6:1 on white, 5.5:1 on surface-2. */
+  --color-dim: #60606a;
+  --color-rule: #e5e5ea;
+  /* The logo's rose: links, focus, a deadline closing soon. */
+  --color-accent: #e8306a;
+  --color-accent-text: #c0144f;
+  --color-accent-soft: rgb(232 48 106 / 0.2);
   --color-danger: #b3261e;
-  /* The four parts of a line, always in this order. */
-  --color-part-fit: #0c6b46;
-  --color-part-payoff: #35a873;
-  --color-part-hands: #8ed3ae;
-  --color-part-there: #ff8fa8;
   /* Constants that do not flip inside .on-ink. */
   --color-paper: #ffffff;
-  --color-ink: #10261c;
+  --color-ink: #111114;
 
   --text-display-md: 1.375rem;
   --text-display-md--line-height: 1.25;
@@ -76,11 +70,15 @@
   /* The one page grid: masthead, landing and app share these edges. */
   --container-page: 70rem;
 
-  --shadow-toast: 0 16px 40px -12px rgb(16 38 28 / 0.4);
+  --shadow-toast: 0 16px 40px -12px rgb(17 17 20 / 0.4);
+  /* A cover standing on the page, and a piece of the app laid on a tile. */
+  --shadow-cover: 0 1px 2px rgb(17 17 20 / 0.12), 0 24px 48px -20px rgb(17 17 20 / 0.45);
+  --shadow-badge: 0 0 0 1px rgb(17 17 20 / 0.06), 0 2px 8px rgb(17 17 20 / 0.18);
+  --shadow-tile: 0 1px 2px rgb(17 17 20 / 0.06), 0 16px 32px -20px rgb(17 17 20 / 0.25);
   --shadow-focus: 0 0 0 3px var(--color-accent-soft);
 
-  --radius-control: 8px;
-  --radius-card: 12px;
+  --radius-control: 12px;
+  --radius-card: 20px;
   --radius-pill: 999px;
 
   /* A strong ease-out: UI responds at once, then settles (Tailwind's ease-out uses it too). */
@@ -95,17 +93,14 @@
 
 /* A dark panel: everything inside reads the same tokens. */
 .on-ink {
-  --color-ground: #0d3626;
-  --color-surface: #164634;
-  --color-surface-2: #1d5340;
+  --color-ground: #111114;
+  --color-surface: #1e1e23;
+  --color-surface-2: #2a2a30;
   --color-fg: #ffffff;
-  --color-fg-soft: #e3efe7;
-  --color-dim: #b3cdbf;
-  --color-rule: #2c6450;
-  --color-accent-text: #8fe0b4;
-  --color-part-fit: #ffffff;
-  --color-part-payoff: #8fe0b4;
-  --color-part-hands: #4aa57c;
+  --color-fg-soft: #e5e5ea;
+  --color-dim: #b4b4be;
+  --color-rule: #3a3a42;
+  --color-accent-text: #ff9dbb;
   --color-danger: #ffa79c;
   background: var(--color-ground);
   color: var(--color-fg);
@@ -117,61 +112,46 @@
   letter-spacing: -0.04em;
 }
 
-/* The score as a line: it runs a tenth of the way for each point, the number sits at its tip, and
-   a hairline carries on to ten. */
-.score-line {
-  display: flex;
-  align-items: center;
-  height: 2rem;
+/* The deck: covers standing in a shallow arc, the one in front facing you. --o is a card's place
+   from the front (-2 … 2), --d its distance. */
+.deck {
+  --deck-w: clamp(11.5rem, 19vw, 15.5rem);
+  position: relative;
+  height: calc(var(--deck-w) * 1.08);
+  perspective: 1400px;
 }
-.score-fill {
-  display: flex;
-  gap: 2px;
-  height: 7px;
-  flex: none;
-  width: calc((100% - 3.25rem) * var(--score) / 10);
-  animation: draw 700ms var(--ease-out);
-  transition: width 500ms var(--ease-out);
+.deck-card {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--deck-w);
+  height: 100%;
+  margin-inline-start: calc(var(--deck-w) / -2);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-cover);
+  z-index: calc(10 - var(--d));
+  opacity: var(--shown);
+  transform: translateX(calc(var(--o) * (104% + var(--d) * 6%))) translateZ(calc(var(--d) * -110px))
+    rotateY(calc(var(--o) * -13deg));
+  transition:
+    transform 650ms var(--ease-out),
+    opacity 300ms ease-out;
 }
-.score-fill > span {
-  transition: transform 200ms var(--ease-out);
+/* The light the front cover throws on the page behind it. */
+.deck-glow {
+  position: absolute;
+  inset: 6% 12% -10%;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.4;
+  animation: glow 900ms ease-out;
 }
-.score-line::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  margin-inline-start: 0.625rem;
-  background: var(--color-rule);
-}
-.event-item:hover .score-fill > span {
-  transform: scaleY(1.6);
-}
-@keyframes draw {
+@keyframes glow {
   from {
-    width: 0;
+    opacity: 0;
   }
-}
-
-/* The four parts of a score side by side on one line of ten; on phones they step down instead. */
-.part-step {
-  margin-inline-start: calc(var(--at) * 10%);
-  width: calc(var(--share) * 10%);
-}
-@media (min-width: 48rem) {
-  .part-step {
-    margin-inline-start: 0;
-    width: 100%;
-  }
-}
-
-/* The landing's figure and its echoes: many events as lines, longest first. */
-.many-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.many-lines > span {
-  height: 4px;
 }
 
 /* Figures that line up: dates, deadlines, counts. */
@@ -199,7 +179,7 @@
     text-wrap: balance;
   }
   ::selection {
-    background: var(--color-part-hands);
+    background: #ffd0e4;
     color: var(--color-ink);
   }
   input,
@@ -254,32 +234,6 @@
   }
 }
 
-/* The scoring panel while it waits: the event being read runs its line out and back. */
-.wait-line {
-  height: 2rem;
-  display: flex;
-  align-items: center;
-}
-.wait-line::before {
-  content: "";
-  height: 7px;
-  width: 6%;
-  background: var(--color-rule);
-  transition:
-    width 600ms var(--ease-out),
-    background-color 200ms ease-out;
-}
-.is-reading .wait-line::before {
-  width: 62%;
-  background: var(--color-part-hands);
-}
-.wait-line::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--color-rule);
-}
-
 /* Placeholder blocks: a light sweep across the surface instead of a blink. */
 @keyframes shimmer {
   from {
@@ -298,7 +252,7 @@
   animation: shimmer 1.6s linear infinite;
 }
 
-/* A row whose title opens the details: the whole of it is the target. */
+/* A card or row whose title opens the details: the whole of it is the target. */
 .event-open:focus-visible {
   outline: none;
 }
@@ -335,7 +289,7 @@
   animation: sheet-in 400ms var(--ease-drawer);
 }
 .details-panel::backdrop {
-  background: rgb(13 54 38 / 0.5);
+  background: rgb(17 17 20 / 0.45);
   animation: backdrop-in 240ms var(--ease-out);
 }
 @media (min-width: 48rem) {
@@ -479,11 +433,8 @@
   .skeleton {
     animation: none;
   }
-  .score-fill,
-  .score-fill > span,
-  .wait-line::before {
-    animation: none;
-    transition: none;
+  .deck-card {
+    transition: opacity 200ms ease-out;
   }
   @keyframes sheet-in {
     from {

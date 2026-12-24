@@ -116,9 +116,10 @@ export interface FeedResponse {
   preview: PosterTitle[];
 }
 
-/** An event title billed on the scoring poster. */
+/** A candidate shown on the scoring deck; its type and id draw its cover. */
 export interface PosterTitle {
   id: number;
+  type: string;
   title: string;
 }
 

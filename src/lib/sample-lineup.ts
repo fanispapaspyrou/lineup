@@ -14,7 +14,7 @@ interface SampleAct {
   fit: Partial<Record<Interest, { score: number; why: string }>>;
 }
 
-// Synthetic, labelled as samples on the page.
+// Synthetic, labelled as samples on the page. The ids pick the covers: five different colours.
 const ACTS: readonly SampleAct[] = [
   {
     event: {
@@ -38,7 +38,7 @@ const ACTS: readonly SampleAct[] = [
   },
   {
     event: {
-      id: -2,
+      id: -7,
       title: "48-hour AI build sprint",
       type: "hackathon",
       isOnline: true,
@@ -58,7 +58,7 @@ const ACTS: readonly SampleAct[] = [
   },
   {
     event: {
-      id: -3,
+      id: -6,
       title: "Founder fellowship, autumn cohort",
       type: "fellowship",
       isOnline: true,

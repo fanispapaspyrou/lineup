@@ -1,64 +1,100 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { INTERESTS, sampleLineup, type Interest } from "../lib/sample-lineup.ts";
-import { keyDate, shortDates, typeAndPlace } from "../lib/ticket.ts";
-import { useFlip } from "../lib/use-flip.ts";
-import type { UserEventStatus } from "../shared/api.ts";
-import { StatusActions } from "./EventCard.tsx";
-import { ScoreBars } from "./ScoreBars.tsx";
-import { ScoreLine } from "./ScoreLine.tsx";
-import { buttonBase, inkLook } from "./ui.tsx";
+import { keyDate, typeAndPlace } from "../lib/ticket.ts";
+import { CoverDeck } from "./CoverDeck.tsx";
+import { ScoreBadge } from "./EventCover.tsx";
+import { ArrowIcon } from "./icons.tsx";
+import { ghostLook } from "./ui.tsx";
+
+const arrowClass = `flex size-11 shrink-0 items-center justify-center rounded-full transition-[box-shadow,scale] duration-150 ease-out active:scale-95 ${ghostLook}`;
 
 /**
- * The landing's live lineup, drawn as the app draws it: press an interest and the same five
- * events are scored again, their lines run out or shrink, and they change places. Press an event
- * to read why its line is that long.
+ * The landing's live lineup: press an interest and the same five events are scored again, the best
+ * one walking to the front; turn the deck to read why each got its score.
  */
 export function SampleLineup() {
   const [picks, setPicks] = useState<Interest[]>(["Robotics", "AI"]);
-  const [open, setOpen] = useState<number | null>(null);
-  const [statuses, setStatuses] = useState<ReadonlyMap<number, UserEventStatus | null>>(new Map());
-  const events = sampleLineup(picks)
-    .map((event) => ({ ...event, status: statuses.get(event.id) ?? null }))
-    .filter((event) => event.status !== "dismissed");
-  // Opening a row moves the ones below it, so it is part of what the list slides on.
-  const list = useFlip<HTMLOListElement>(
-    `${String(open)}:${events.map((event) => event.id).join(",")}`,
+  const [chosen, setChosen] = useState<number | null>(null);
+  const events = sampleLineup(picks);
+  const at = Math.max(
+    0,
+    events.findIndex((event) => event.id === chosen),
   );
-
-  // Dismiss opens the event that takes its place: keep keyboard focus there (or on the way back).
-  const root = useRef<HTMLDivElement>(null);
-  const moveFocus = useRef(false);
-  useEffect(() => {
-    if (!moveFocus.current) return;
-    moveFocus.current = false;
-    root.current?.querySelector<HTMLElement>('[aria-label="Dismiss"], [data-restore]')?.focus();
-  }, [statuses]);
+  const front = events[at];
 
   const toggle = (interest: Interest) => {
+    setChosen(null);
     setPicks((current) => {
       if (!current.includes(interest)) return [...current, interest];
       // Something has to be picked, or there is nothing to score for.
       return current.length === 1 ? current : current.filter((pick) => pick !== interest);
     });
   };
-
-  const dismiss = (id: number) => {
-    const index = events.findIndex((event) => event.id === id);
-    const next = events[index + 1] ?? events[index - 1];
-    moveFocus.current = true;
-    setOpen(next?.id ?? null);
-    setStatuses((current) => new Map(current).set(id, "dismissed"));
+  const turn = (by: number) => {
+    setChosen(events[(at + by + events.length) % events.length]?.id ?? null);
   };
 
+  if (front === undefined) return null;
+  const { type, where } = typeAndPlace(front);
+  const key = keyDate(front);
   return (
-    <div ref={root} data-testid="sample-lineup">
-      <div className="flex flex-wrap items-center justify-between gap-x-8 border-t border-rule pt-1.5">
+    <div data-testid="sample-lineup">
+      <CoverDeck
+        items={events.map((event) => ({
+          id: event.id,
+          type: event.type,
+          title: event.title,
+          badge: <ScoreBadge event={event} />,
+        }))}
+        front={front.id}
+        onPick={setChosen}
+      />
+      <div className="mx-auto mt-7 flex max-w-3xl items-center justify-between gap-3 px-4 sm:gap-6">
+        <button
+          type="button"
+          aria-label="Previous event"
+          className={arrowClass}
+          onClick={() => {
+            turn(-1);
+          }}
+        >
+          <ArrowIcon className="size-5 rotate-180" />
+        </button>
+        <div
+          aria-live="polite"
+          data-testid="sample-details"
+          className="flex min-h-32 min-w-0 flex-1 flex-col justify-center text-center sm:min-h-24"
+        >
+          <div key={front.id} className="animate-rise">
+            <h2 className="sr-only">
+              {front.title}, {front.score} out of 10
+            </h2>
+            <p className="text-balance text-dim">
+              {type}
+              {where}
+              {key !== null && `. ${key.label} ${key.day} ${key.month}`}
+            </p>
+            <p className="mt-1 text-balance text-lg font-medium">{front.reason}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-label="Next event"
+          className={arrowClass}
+          onClick={() => {
+            turn(1);
+          }}
+        >
+          <ArrowIcon className="size-5" />
+        </button>
+      </div>
+      <div className="mt-6 flex flex-col items-center gap-2.5 px-4">
+        <p className="text-dim">Sample events. Change what you're into:</p>
         <div
           role="group"
           aria-label="Score the sample events for"
-          className="flex items-center gap-x-5 max-[23.5rem]:gap-x-3.5 sm:gap-x-6"
+          className="flex gap-1 rounded-control bg-surface-2 p-1"
         >
-          <span className="text-dim max-sm:hidden">I'm into</span>
           {INTERESTS.map((interest) => {
             const on = picks.includes(interest);
             return (
@@ -69,109 +105,16 @@ export function SampleLineup() {
                 onClick={() => {
                   toggle(interest);
                 }}
-                className={`relative min-h-11 transition-colors duration-150 ${
-                  on ? "font-semibold text-fg" : "text-dim hover:text-fg"
+                className={`min-h-11 rounded-[9px] px-3.5 font-semibold transition-[background-color,color,box-shadow] duration-150 max-[22rem]:px-2.5 sm:px-6 ${
+                  on ? "bg-surface text-fg shadow-tile" : "text-dim hover:text-fg"
                 }`}
               >
                 {interest}
-                <span
-                  aria-hidden="true"
-                  className={`absolute inset-x-0 bottom-1.5 h-1 origin-left bg-part-there transition-transform duration-250 ease-out ${on ? "" : "scale-x-0"}`}
-                />
               </button>
             );
           })}
         </div>
-        <p className="text-dim max-sm:pb-1">Sample events. Press one to see why.</p>
       </div>
-      {events.length === 0 ? (
-        <div className="flex min-h-72 flex-col items-start justify-center gap-4">
-          <p className="type-display text-display-lg">That's all five dismissed.</p>
-          <button
-            type="button"
-            data-restore
-            onClick={() => {
-              moveFocus.current = true;
-              const first = sampleLineup(picks)[0];
-              setOpen(first?.id ?? null);
-              setStatuses(new Map());
-            }}
-            className={`${buttonBase} ${inkLook}`}
-          >
-            Bring them back
-          </button>
-        </div>
-      ) : (
-        <ol ref={list}>
-          {events.map((event) => {
-            const { type, where } = typeAndPlace(event);
-            const key = keyDate(event);
-            const isOpen = event.id === open;
-            const panelId = `sample${String(event.id)}`;
-            return (
-              <li key={event.id} data-flip-id={event.id} className="event-item bg-ground">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  aria-controls={panelId}
-                  onClick={() => {
-                    setOpen(isOpen ? null : event.id);
-                  }}
-                  className="block w-full pt-2.5 text-left"
-                >
-                  <span className="flex items-baseline gap-x-3">
-                    <span
-                      className={`text-lg font-semibold tracking-tight ${isOpen ? "" : "truncate"}`}
-                    >
-                      {event.title}
-                    </span>
-                    <span className="shrink-0 text-dim max-sm:hidden">
-                      {type}
-                      {where}
-                    </span>
-                    <span className="type-data ml-auto shrink-0 text-dim">{shortDates(event)}</span>
-                  </span>
-                  <ScoreLine event={event} />
-                </button>
-                <div id={panelId} hidden={!isOpen}>
-                  {isOpen && (
-                    <div
-                      data-testid="sample-details"
-                      className="grid animate-rise gap-x-14 gap-y-4 pb-5 pt-2 md:grid-cols-2"
-                    >
-                      <div className="flex flex-col items-start gap-2">
-                        <p className="text-dim sm:hidden">
-                          {type}
-                          {where}
-                        </p>
-                        <p className="text-lg text-fg-soft">{event.reason}</p>
-                        {key !== null && (
-                          <p className="font-semibold">
-                            {key.label} {key.day} {key.month}
-                          </p>
-                        )}
-                        <div className="-ml-3">
-                          <StatusActions
-                            event={event}
-                            showLabels
-                            onStatus={(target, status) => {
-                              setStatuses((current) => new Map(current).set(target.id, status));
-                            }}
-                            onDismiss={() => {
-                              dismiss(event.id);
-                            }}
-                          />
-                        </div>
-                      </div>
-                      {event.scoreParts !== null && <ScoreBars parts={event.scoreParts} />}
-                    </div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
     </div>
   );
 }

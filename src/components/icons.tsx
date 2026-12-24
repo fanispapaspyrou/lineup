@@ -71,6 +71,14 @@ export function CheckIcon({ className = "size-5" }: IconProps) {
   );
 }
 
+export function ArrowIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
 export function CloseIcon({ className = "size-5" }: IconProps) {
   return (
     <svg {...base} className={className}>
