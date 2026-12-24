@@ -8,7 +8,7 @@ test("landing leads to sign-up, and the API runs in replay mode", async ({ page,
 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Tech events, lined up for you.",
+    "The tech events worth showing up for.",
   );
   await page.getByRole("link", { name: "Get started" }).click();
   await expect(page).toHaveURL(/\/signup$/);
@@ -30,33 +30,26 @@ test("landing links to the privacy policy", async ({ page }) => {
   ).toHaveAttribute("href", "mailto:fpapaspyrou2008@gmail.com");
 });
 
-test("landing samples re-score by interest, open on press, and move on after Dismiss", async ({
-  page,
-}) => {
+test("landing samples re-score by interest, and the arrows turn the deck", async ({ page }) => {
   await page.goto("/");
   const samples = page.getByTestId("sample-lineup");
   const details = page.getByTestId("sample-details");
-  const first = samples.getByRole("listitem").first();
-  await expect(first).toContainText("Autonomous robotics cup");
+  await expect(details).toContainText("Autonomous robotics cup, 9 out of 10");
   await page.getByRole("button", { name: "Design", exact: true }).click();
   await page.getByRole("button", { name: "Robotics", exact: true }).click();
   await page.getByRole("button", { name: "AI", exact: true }).click();
-  await expect(first).toContainText("Interface design conference");
-  await expect(first.getByTestId("score")).toHaveText("8");
+  await expect(details).toContainText("Interface design conference, 8 out of 10");
+  await expect(details).toContainText("Design is your focus");
   // The last interest can't be switched off: there would be nothing to score for.
   await page.getByRole("button", { name: "Design", exact: true }).click();
-  await expect(first.getByTestId("score")).toHaveText("8");
+  await expect(details).toContainText("Interface design conference, 8 out of 10");
 
-  await expect(details).toHaveCount(0);
-  const top = first.getByRole("button", { name: /Interface design conference/ });
-  await top.click();
-  await expect(top).toHaveAttribute("aria-expanded", "true");
-  await expect(details).toContainText("Design is your focus");
-
-  await details.getByRole("button", { name: "Dismiss" }).click();
-  await expect(samples.getByText("Interface design conference")).toHaveCount(0);
-  await expect(first).toContainText("Founder fellowship");
+  await page.getByRole("button", { name: "Next event" }).click();
+  await expect(details).toContainText("Founder fellowship");
   await expect(details).toContainText("They take designers");
-  // Focus stays in the list, on the event that took its place.
-  await expect(details.getByRole("button", { name: "Dismiss" })).toBeFocused();
+  await page.getByRole("button", { name: "Previous event" }).click();
+  await expect(details).toContainText("Interface design conference");
+  // Pressing a cover beside the front one brings it forward.
+  await samples.getByRole("button", { name: /Founder fellowship/ }).click();
+  await expect(details).toContainText("They take designers");
 });
