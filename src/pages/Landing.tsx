@@ -9,7 +9,7 @@ import { useLandingMotion } from "./landing-motion.ts";
 
 /** The poster runs edge to edge: one pair of margins, no centred column. */
 const bleed = "mx-auto w-full max-w-[112rem] px-4 sm:px-6 lg:px-8";
-const verb = "type-display text-[25vw] leading-[0.8] lg:text-[15vw]";
+const verb = "type-display text-[25vw] leading-[0.8] md:text-[12.5vw] lg:text-[15vw]";
 
 const PARTS = [
   { label: "Topic fit", got: 3, max: 3, why: "It's one of the interests you picked." },
@@ -67,8 +67,8 @@ function VerbPanel({
 }) {
   return (
     <section className={className}>
-      <div className={`${bleed} grid gap-8 py-16 lg:grid-cols-2 lg:gap-12 lg:py-28`}>
-        <div className="flex flex-col gap-6 lg:justify-between">
+      <div className={`${bleed} grid gap-8 py-16 md:grid-cols-2 md:gap-12 lg:py-28`}>
+        <div className="flex flex-col gap-6 md:justify-between">
           <h2 data-section-title className={verb}>
             {title}
           </h2>
@@ -138,7 +138,7 @@ export function Landing() {
           title="We scout."
           body="Every morning, across the places tech events get posted. Each event page is read once for everyone, and a date we can't find on it is marked unverified, never guessed."
         >
-          <ul className="type-display text-[13vw] leading-[0.86] lg:text-[6.4vw]">
+          <ul className="type-display text-[13vw] leading-[0.86] md:text-[6.4vw]">
             {["Devpost", "MLH", "Luma", "CTFtime", "developers.events", "+ pages you add"].map(
               (source, index) => (
                 <li key={source} data-slide className={index === 5 ? "text-accent" : ""}>
@@ -194,7 +194,7 @@ export function Landing() {
                 </span>
                 <span className="flex min-w-0 flex-col justify-center gap-1 px-4 sm:px-6">
                   <span className="font-bold">{entry.what}</span>
-                  <span className="type-display text-display-md sm:text-display-lg">
+                  <span className="type-display text-display-md lg:text-display-lg">
                     {entry.title}
                   </span>
                 </span>
@@ -220,9 +220,9 @@ export function Landing() {
                   className="kind-row block focus-visible:-outline-offset-4"
                 >
                   <span
-                    className={`${bleed} grid items-center gap-x-12 gap-y-1 py-2 lg:grid-cols-2 lg:py-3`}
+                    className={`${bleed} grid items-center gap-x-12 gap-y-1 py-2 md:grid-cols-2 lg:py-3`}
                   >
-                    <span className="type-display text-[17vw] leading-[0.86] lg:text-[8vw]">
+                    <span className="type-display text-[17vw] leading-[0.86] md:text-[9vw] lg:text-[8vw]">
                       {kind.name}
                     </span>
                     <span className="text-lg lg:text-2xl">{kind.body}</span>
@@ -245,7 +245,7 @@ export function Landing() {
             <div key={faq.question} className={index % 2 === 0 ? "bg-surface-2" : "bg-paper"}>
               <div
                 data-reveal
-                className={`${bleed} grid gap-3 py-8 lg:grid-cols-2 lg:gap-12 lg:py-12`}
+                className={`${bleed} grid gap-3 py-8 md:grid-cols-2 md:gap-12 lg:py-12`}
               >
                 <h3 className="type-display text-display-lg lg:text-display-xl">{faq.question}</h3>
                 <p className="max-w-[62ch] text-lg">{faq.answer}</p>

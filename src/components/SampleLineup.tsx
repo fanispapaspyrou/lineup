@@ -37,10 +37,14 @@ export function TicketHand() {
   const [first, second, third] = sampleLineup(["Startups", "AI", "Robotics"]);
   if (first === undefined || second === undefined || third === undefined) return null;
   return (
-    <ul data-ui aria-hidden="true" className="ticket-hand on-ink flex max-w-xl flex-col">
-      <PileTicket event={first} className="rotate-3" />
-      <PileTicket event={second} className="-mt-3 -rotate-2" />
-      <PileTicket event={third} className="-mt-3 rotate-1" />
+    <ul
+      data-ui
+      aria-hidden="true"
+      className="ticket-hand on-ink flex max-w-xl flex-col gap-4 lg:max-w-none"
+    >
+      <PileTicket event={first} className="rotate-2" />
+      <PileTicket event={second} className="-rotate-1" />
+      <PileTicket event={third} className="rotate-1" />
     </ul>
   );
 }
