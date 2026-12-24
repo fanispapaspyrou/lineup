@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { FilterIcon } from "./icons.tsx";
 import {
   FILTER_TYPES,
   FORMATS,
@@ -40,7 +41,7 @@ function FilterChip({
 
 /** Wrapped inside the phone's filter panel; one line each on wider screens. */
 const rowClass =
-  "flex flex-wrap gap-x-5 sm:flex-nowrap sm:overflow-x-auto sm:[scrollbar-width:none]";
+  "flex flex-wrap gap-x-4 sm:max-lg:flex-nowrap sm:max-lg:overflow-x-auto sm:max-lg:[scrollbar-width:none]";
 
 export function FeedFilters({
   query,
@@ -82,11 +83,11 @@ export function FeedFilters({
           <div
             role="group"
             aria-label="Show"
-            className="relative grid shrink-0 grid-cols-4 rounded-pill bg-fg/6 p-1 max-sm:flex-1"
+            className="relative flex rounded-pill bg-fg/6 p-1 max-sm:flex-1 sm:grid sm:shrink-0 sm:grid-cols-4"
           >
             <span
               aria-hidden="true"
-              className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-pill bg-surface shadow-control ring-1 ring-fg/8 transition-transform duration-250 ease-out"
+              className="absolute inset-y-1 left-1 max-sm:hidden w-[calc((100%-0.5rem)/4)] rounded-pill bg-surface shadow-control ring-1 ring-fg/8 transition-transform duration-250 ease-out"
               style={{ transform: `translateX(${String(viewIndex * 100)}%)` }}
             />
             {VIEWS.map((view) => {
@@ -99,8 +100,10 @@ export function FeedFilters({
                   onClick={() => {
                     onChange({ ...query, view: view.value });
                   }}
-                  className={`relative min-h-11 whitespace-nowrap rounded-pill px-1.5 font-semibold transition-colors duration-150 ease-out sm:min-h-10 sm:min-w-26 sm:px-4 ${
-                    current ? "text-fg" : "text-dim hover:text-fg"
+                  className={`relative min-h-11 whitespace-nowrap rounded-pill px-1.5 font-semibold transition-colors duration-150 ease-out max-sm:flex-auto max-[23.5rem]:text-sm sm:min-h-10 sm:min-w-26 sm:px-4 ${
+                    current
+                      ? "text-fg max-sm:bg-surface max-sm:shadow-control"
+                      : "text-dim hover:text-fg"
                   }`}
                 >
                   {view.label}
@@ -111,12 +114,14 @@ export function FeedFilters({
           <button
             type="button"
             aria-expanded={open}
+            aria-label={active > 0 ? `Filters (${String(active)})` : "Filters"}
             onClick={() => {
               setOpen((value) => !value);
             }}
-            className={`min-h-11 shrink-0 rounded-pill px-3 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-pill px-3 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
           >
-            {active > 0 ? `Filters (${String(active)})` : "Filters"}
+            <FilterIcon />
+            {active > 0 && <span className="tabular-nums">{active}</span>}
           </button>
         </div>
 

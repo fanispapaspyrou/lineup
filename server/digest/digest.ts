@@ -257,12 +257,14 @@ export function renderDigest(
         : `${String(count)} opportunities that fit you`;
   const feedUrl = `${appUrl}/app`;
   const settingsUrl = `${appUrl}/onboarding`;
-  const ink = "#161616";
-  const paper = "#eeeeea";
+  const ink = "#1a1a1e";
+  const paper = "#f6f6f8";
   const card = "#ffffff";
-  const muted = "#565652";
-  const accent = "#ffb81c";
+  const muted = "#5d5d66";
+  const rule = "#e6e6ea";
+  const accent = "#c0390b";
   const font = "'Helvetica Neue',Helvetica,Arial,sans-serif";
+  const serif = "Georgia,'Times New Roman',serif";
 
   const rows = picks
     .map((pick) => {
@@ -272,8 +274,8 @@ export function renderDigest(
           ? ""
           : `<p style="margin:8px 0 0;font:15px/1.45 ${font};color:${ink}">${escapeHtml(finishReason(pick.reason))}</p>`;
       return `<tr><td style="padding:0 0 12px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${card}">
-<tr><td width="68" align="center" valign="middle" style="background:${accent};padding:16px 0;font:800 40px/1 ${font};color:${ink}">${String(pick.score)}</td>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${card};border:1px solid ${rule};border-radius:14px">
+<tr><td width="60" align="right" valign="top" style="padding:14px 0 16px;font:400 38px/1 ${serif};color:${accent}">${String(pick.score)}</td>
 <td valign="top" style="padding:16px">
 <a href="${escapeHtml(link)}" style="font:700 18px/1.25 ${font};color:${ink};text-decoration:none">${escapeHtml(pick.event.title)}</a>
 <p style="margin:6px 0 0;font:13px/1.4 ${font};color:${muted}">${escapeHtml(metaLine(pick.event))}</p>${reason}
@@ -284,7 +286,7 @@ export function renderDigest(
   const deadlineRows =
     savedCount === 0
       ? ""
-      : `<tr><td style="padding:16px 4px 10px"><h2 style="margin:0;font:700 18px/1.2 ${font};color:${ink}">Closing soon from your Saved list</h2></td></tr>\n` +
+      : `<tr><td style="padding:16px 4px 10px"><h2 style="margin:0;font:400 22px/1.2 ${serif};color:${ink}">Closing soon from your Saved list</h2></td></tr>\n` +
         closingSaved
           .map((event) => {
             const link = safeLink(event.registerUrl ?? event.canonicalUrl, feedUrl);
@@ -293,7 +295,7 @@ export function renderDigest(
                 ? ""
                 : `Apply by ${formatDay(event.applyDeadline, event.timezone)}`;
             return `<tr><td style="padding:0 0 10px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${card}">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${card};border:1px solid ${rule};border-radius:14px">
 <tr><td style="padding:14px 16px">
 <a href="${escapeHtml(link)}" style="font:700 16px/1.25 ${font};color:${ink};text-decoration:none">${escapeHtml(event.title)}</a>
 <p style="margin:4px 0 0;font:600 13px/1.4 ${font};color:${ink}">${escapeHtml(due)}</p>
@@ -315,14 +317,14 @@ export function renderDigest(
 <body style="margin:0;padding:0;background:${paper}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${paper}"><tr><td align="center" style="padding:0 12px 32px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px">
-<tr><td style="background:${accent};padding:18px 20px;font:800 26px/1 ${font};color:${ink}">lineup.</td></tr>
+<tr><td style="padding:28px 4px 0;font:700 18px/1 ${font};color:${ink}">Lineup</td></tr>
 <tr><td style="padding:28px 4px 16px">
-<h1 style="margin:0;font:800 28px/1.1 ${font};color:${ink}">${escapeHtml(heading)}</h1>
+<h1 style="margin:0;font:400 32px/1.15 ${serif};color:${ink}">${escapeHtml(heading)}</h1>
 <p style="margin:10px 0 0;font:15px/1.5 ${font};color:${muted}">${escapeHtml(subtitle)}</p>
 </td></tr>
 ${rows}
 ${deadlineRows}
-<tr><td style="padding:8px 0 0"><a href="${escapeHtml(feedUrl)}" style="display:inline-block;background:${ink};color:${paper};font:600 15px/1 ${font};padding:14px 22px;text-decoration:none">Open your lineup</a></td></tr>
+<tr><td style="padding:8px 0 0"><a href="${escapeHtml(feedUrl)}" style="display:inline-block;background:${ink};color:${card};font:600 15px/1 ${font};padding:14px 22px;border-radius:999px;text-decoration:none">Open your lineup</a></td></tr>
 <tr><td style="padding:28px 4px 0;font:12px/1.5 ${font};color:${muted}">You get this because your Lineup digest is on. <a href="${escapeHtml(settingsUrl)}" style="color:${muted}">Change how often</a> or <a href="${escapeHtml(unsubscribeUrl)}" style="color:${muted}">unsubscribe</a>.</td></tr>
 </table></td></tr></table></body></html>`;
 

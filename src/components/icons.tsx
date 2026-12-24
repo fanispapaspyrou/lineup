@@ -55,6 +55,14 @@ export function DismissIcon({ className = "size-5" }: IconProps) {
   );
 }
 
+export function FilterIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 7h16M7 12h10M10 17h4" />
+    </svg>
+  );
+}
+
 export function CheckIcon({ className = "size-5" }: IconProps) {
   return (
     <svg {...base} className={className}>

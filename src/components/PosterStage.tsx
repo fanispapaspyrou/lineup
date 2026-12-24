@@ -270,10 +270,10 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
       className="poster relative flex flex-col gap-5 overflow-hidden rounded-card bg-surface px-5 pb-4 pt-5 shadow-control ring-1 ring-fg/10 sm:gap-7 sm:px-8 sm:pt-6"
     >
       <StepAnnouncer since={since} count={count} />
-      <div className="poster-print flex flex-wrap items-baseline justify-between gap-x-4 border-b border-rule pb-4 text-dim">
+      <div className="poster-print flex items-baseline justify-between gap-x-4 border-b border-rule pb-4 text-dim">
         <span>
-          <span className="font-semibold text-fg">Scoring your lineup</span> · {place} ·{" "}
-          {season(new Date(since))}
+          <span className="font-semibold text-fg">Scoring your lineup</span> · {place}
+          <span className="max-sm:hidden"> · {season(new Date(since))}</span>
         </span>
         <Clock since={since} />
       </div>

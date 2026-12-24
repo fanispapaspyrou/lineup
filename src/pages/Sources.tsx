@@ -327,7 +327,7 @@ export function Sources() {
               </button>
             </div>
           ) : watched.length === 0 ? (
-            <div className="bg-surface px-5 py-6 text-dim">
+            <div className="rounded-card bg-surface-2 px-5 py-6 text-dim">
               No personal sources yet. Paste a university announcements page (like AUEB), Luma
               calendar, or RSS feed above and Lineup will monitor it for you.
             </div>

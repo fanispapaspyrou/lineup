@@ -282,11 +282,10 @@ export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
           <div className="flex min-w-0 flex-col gap-1">
             <p className="flex flex-wrap items-center gap-x-3 text-dim" data-fly-part>
               <TypeAndPlace event={event} />
-              <GoingCount event={event} />
             </p>
             <h2
               id={`event-${String(event.id)}`}
-              className="line-clamp-3 break-words font-sans text-lg font-semibold leading-snug tracking-tight"
+              className="line-clamp-3 text-pretty break-words font-sans text-lg font-semibold leading-snug tracking-tight"
             >
               <OpenTitle event={event} onOpen={onOpen} />
             </h2>
@@ -304,7 +303,10 @@ export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
           data-fly-part
         >
           <p className="flex flex-col">
-            <KeyDate event={event} />
+            <span className="flex items-center gap-3">
+              <KeyDate event={event} />
+              <GoingCount event={event} />
+            </span>
             {event.applyDeadline !== null && dates !== null ? (
               <span className="type-data text-dim">{dates}</span>
             ) : access !== null ? (
@@ -347,7 +349,7 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
         <div className="flex min-w-0 flex-col gap-1">
           <h2
             id={`event-${String(event.id)}`}
-            className="break-words font-sans text-title font-semibold tracking-tight"
+            className="text-pretty break-words font-sans text-title font-semibold tracking-tight"
           >
             <OpenTitle event={event} onOpen={onOpen} />
           </h2>
@@ -357,7 +359,7 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
             <GoingCount event={event} />
           </p>
           <Notices event={event} closing={closing} />
-          <Reason event={event} className="line-clamp-2 max-w-[68ch]" />
+          <Reason event={event} className="line-clamp-3 max-w-[68ch] sm:line-clamp-2" />
         </div>
         <div className="flex items-center justify-end gap-3 max-lg:hidden" data-fly-part>
           {key === null ? (

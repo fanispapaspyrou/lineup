@@ -2,29 +2,26 @@
 
 Full spec: docs/SPEC.md. This file records the visual direction (frontend-workflow, fast mode).
 
-## Direction: amber and paper (v4, Dec 2026; replaces the night metro map)
+## Direction: sunrise (v5, Dec 2026; replaces amber and paper, which never shipped)
 
-Why it changed: next to the user's newer sites, Lineup looked dark, small and slow to get to the
-point. The first ticket started 519px down a phone screen.
+Lineup belongs beside the user's own sites, meetowly.com and Toldyou (steal-this-launch.vercel.app),
+and follows their recipe: a centred serif headline at a calm size with one highlighted phrase, a soft
+atmospheric field behind it, the real app in a window under it, then white pages ruled with
+hairlines and cells of equal size. Follow those two sites before any generic design rule.
 
-- Idea: the ticket is the device. Its body says what an event is and why it fits you; the stub you
-  would tear off carries the score. The landing poster, the feed, the share image and the digest
-  are all built from it.
-- Colour: flat fields meeting edge to edge. Amber `#ffb81c`, ink `#161616`, paper `#ffffff`, ground
-  `#eeeeea`. Amber marks a score of 8+ and the page's own voice (landing, sign-in). Ink always sits
-  on amber (11:1); amber is never text on a light ground.
-- Type: **Sofia Sans Extra Condensed** 850 for headlines, event titles and scores; **Sofia Sans**
-  for text. Both carry Greek, because event titles do. Self-hosted in `public/fonts` (OFL).
-- Shape: square corners, no hairlines, no shadows at rest, no pills, no coloured dots. The only
-  curves are the punch holes on a ticket.
-- Families: Build red, Learn blue, Funding green, Work & study plum, as a small bar before the type.
-  A family colour never means a score.
-- App: "Your lineup" and Add event on one line, views and filters under it (behind one button on
-  phones), then the tickets. The best three print as tickets, the first one large; the rest are
-  rows. Saved, Going and Dismissed are rows only.
-- State is a mark: a rubber stamp on the stub (Saved, Going). Dismiss tears the stub off.
-- Landing: one-line headline, live sample tickets that re-score by interest, then We scout / We
-  score / You go, the kinds of event, answers in the open, and the close.
-- Motion: tickets are dealt in, stubs loosen on hover and tear on dismiss, scores roll up one step.
-  Reduced motion leaves every final state in place.
-- Tokens live in `src/index.css` `@theme`; `.on-ink` and `.on-amber` re-point them inside a panel.
+- Idea: Lineup scouts every morning, so the light is a sunrise. It rises behind the landing hero and
+  the sign-in card, leaves a trace at the top of app pages, and sets in the landing's closing sheet.
+- Colour: white page, ink `#1a1a1e`, hairlines `#e6e6ea`. One accent, ember (`#f0531c` for bars and
+  marks, `#c0390b` for text): scores of 8+, links, the second half of a heading. One highlighter
+  yellow, `#ffd07f`, used once: "your weekend."
+- Type: **Noto Serif Display** (condensed, 450) for headlines and scores; **Manrope** for everything
+  else, event titles included. Both carry Greek. Self-hosted in `public/fonts` (OFL).
+- Shape: pills for buttons and the nav, 16px cards, 10px controls. Shadows only on the nav, the app
+  window and dialogs; cards at rest have a hairline.
+- App: title and Add event, one segmented control for the views, filters as plain words, three equal
+  cards, one ruled list. No item is bigger than its neighbours: the score says which is best.
+- Never: oversized type, flat colour fields behind the app, lopsided cards, words in a pill with a
+  coloured dot.
+- Motion: the sun comes up once, sections rise in, samples re-sort, scores roll up one step. Reduced
+  motion leaves every final state in place.
+- Tokens live in `src/index.css` `@theme`; `.on-ink` re-points them inside a dark panel.

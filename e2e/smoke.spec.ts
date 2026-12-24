@@ -7,7 +7,9 @@ test("landing leads to sign-up, and the API runs in replay mode", async ({ page,
   expect(await health.json()).toEqual({ ok: true, mode: "replay" });
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Worth your weekend?");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Tech events worth your weekend.",
+  );
   await page.getByRole("link", { name: "Get started" }).click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
@@ -28,24 +30,30 @@ test("landing links to the privacy policy", async ({ page }) => {
   ).toHaveAttribute("href", "mailto:fpapaspyrou2008@gmail.com");
 });
 
-test("landing samples re-score by interest, and Dismiss tears the top ticket off", async ({
+test("landing samples re-score by interest, open on press, and move on after Dismiss", async ({
   page,
 }) => {
   await page.goto("/");
-  const top = page.getByTestId("event-card");
-  await expect(top.locator("h2")).toHaveText("Autonomous robotics cup");
+  const samples = page.getByTestId("sample-lineup");
+  const details = page.getByTestId("sample-details");
+  const first = samples.getByRole("listitem").first();
+  await expect(first).toContainText("Autonomous robotics cup");
+  await expect(details.locator("h2")).toHaveText("Autonomous robotics cup");
   await page.getByRole("button", { name: "Design", exact: true }).click();
   await page.getByRole("button", { name: "Robotics", exact: true }).click();
   await page.getByRole("button", { name: "AI", exact: true }).click();
-  await expect(top.locator("h2")).toHaveText("Interface design conference");
-  await expect(top.getByTestId("score")).toHaveText("8");
+  await expect(first).toContainText("Interface design conference");
+  await expect(first.getByTestId("score")).toHaveText("8");
   // The last interest can't be switched off: there would be nothing to score for.
   await page.getByRole("button", { name: "Design", exact: true }).click();
-  await expect(top.getByTestId("score")).toHaveText("8");
+  await expect(first.getByTestId("score")).toHaveText("8");
 
-  await top.getByRole("button", { name: "Dismiss" }).click();
-  await expect(top.locator("h2")).not.toHaveText("Interface design conference");
-  await expect(page.getByText("Interface design conference")).toHaveCount(0);
-  // Focus moves to the ticket that took its place.
-  await expect(top.getByRole("button", { name: "Dismiss" })).toBeFocused();
+  await samples.getByRole("button", { name: /48-hour AI build sprint/ }).click();
+  await expect(details.locator("h2")).toHaveText("48-hour AI build sprint");
+
+  await details.getByRole("button", { name: "Dismiss" }).click();
+  await expect(samples.getByText("48-hour AI build sprint")).toHaveCount(0);
+  await expect(details.locator("h2")).toHaveText("Interface design conference");
+  // Focus stays in the panel, on the event that took its place.
+  await expect(details.getByRole("button", { name: "Dismiss" })).toBeFocused();
 });

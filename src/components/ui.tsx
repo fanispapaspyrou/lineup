@@ -29,7 +29,7 @@ export function Wordmark({ to = "/" }: { to?: string }) {
 /** The page grid every surface shares, so edges line up from masthead to footer. */
 export const pageClass = "mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8";
 
-/** The bar that floats at the top of every page: wordmark left, navigation right. */
+/** The bar at the top of every page: wordmark left, navigation right; just the wordmark without. */
 export function Masthead({
   to = "/",
   floating = false,
@@ -43,18 +43,26 @@ export function Masthead({
   middle?: ReactNode;
   children?: ReactNode;
 }) {
+  if (children === undefined)
+    return (
+      <header className="flex justify-center pt-[max(1.25rem,env(safe-area-inset-top))]">
+        <Wordmark to={to} />
+      </header>
+    );
   return (
     <header
-      className={`${floating ? "fixed inset-x-0 top-0" : "relative"} z-30 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6`}
+      className={`z-30 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 ${floating ? "fixed inset-x-0 top-0" : "relative lg:px-8"}`}
     >
-      <div className="mx-auto flex min-h-14 w-full max-w-4xl items-center justify-between gap-2 rounded-pill bg-surface/90 pl-3.5 pr-1.5 shadow-float backdrop-blur-md sm:gap-4">
+      <div
+        className={`mx-auto flex min-h-14 w-full items-center justify-between gap-2 rounded-pill bg-surface/90 pl-3.5 pr-1.5 shadow-float backdrop-blur-md sm:gap-4 ${floating ? "max-w-4xl" : "max-w-[66rem]"}`}
+      >
         <Wordmark to={to} />
         {middle !== undefined && (
           <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
             {middle}
           </nav>
         )}
-        {children !== undefined && <nav className="flex items-center gap-0.5">{children}</nav>}
+        <nav className="flex items-center gap-0.5">{children}</nav>
       </div>
     </header>
   );

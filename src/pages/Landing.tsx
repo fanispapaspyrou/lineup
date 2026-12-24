@@ -60,7 +60,7 @@ const FOOTER = [
   {
     title: "Lineup",
     links: [
-      { to: "/signup", label: "Create an account" },
+      { to: "/signup", label: "Sign up" },
       { to: "/signin", label: "Sign in" },
       { to: "/how-scoring-works", label: "How scoring works" },
     ],
@@ -115,15 +115,15 @@ function StepCard({ title, body, children }: { title: string; body: string; chil
   return (
     <li
       data-reveal
-      className="flex flex-col overflow-hidden rounded-card bg-surface shadow-control ring-1 ring-fg/10"
+      className="flex flex-col overflow-hidden rounded-card bg-surface shadow-control ring-1 ring-fg/10 md:max-lg:grid md:max-lg:grid-cols-2"
     >
       <div
         data-ui
-        className="flex min-h-70 flex-col justify-center border-b border-rule bg-surface-2 p-5"
+        className="flex min-h-70 flex-col justify-center border-b border-rule bg-surface-2 p-5 md:max-lg:min-h-0 md:max-lg:border-b-0 md:max-lg:border-r"
       >
         {children}
       </div>
-      <div className="flex flex-col gap-1.5 p-5 pb-6">
+      <div className="flex flex-col gap-1.5 p-5 pb-6 md:max-lg:justify-center md:max-lg:p-8">
         <h3 className="font-sans text-lg font-semibold tracking-tight">{title}</h3>
         <p className="text-dim">{body}</p>
       </div>
@@ -214,7 +214,7 @@ export function Landing() {
             turn="to one short list."
             body="You tell Lineup your city, your interests and one goal. It takes it from there."
           >
-            <ol className="grid gap-4 md:grid-cols-3">
+            <ol className="grid gap-4 lg:grid-cols-3">
               <StepCard
                 title="It scouts"
                 body="Every morning it reads the places tech events get posted, plus any page you add. A date it can't find is marked unverified, never guessed."
@@ -284,10 +284,10 @@ export function Landing() {
           >
             <dl
               data-reveal
-              className="grid overflow-hidden rounded-card ring-1 ring-rule max-lg:divide-y max-lg:divide-rule lg:grid-cols-4 lg:divide-x lg:divide-rule"
+              className="grid gap-px overflow-hidden rounded-card bg-rule ring-1 ring-rule sm:grid-cols-2 lg:grid-cols-4"
             >
               {QUESTIONS.map((question) => (
-                <div key={question.label} className="flex flex-col p-6 lg:p-7">
+                <div key={question.label} className="flex flex-col bg-surface p-6 lg:p-7">
                   <dt className="order-2 mt-3 font-semibold">{question.label}</dt>
                   <dd className="order-1 flex items-baseline gap-2">
                     <span className="type-display text-[3.5rem] leading-none">
