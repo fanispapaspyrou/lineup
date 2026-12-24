@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { modeFromEnv } from "./server/api/mode.js";
 import { apiPlugin } from "./server/api/vite-plugin.js";
 
 /** Shared with session.tsx, which deletes it on sign-out. */
@@ -9,7 +10,7 @@ const API_CACHE = "lineup-api";
 
 export default defineConfig(({ mode }) => {
   // Same precedence as the API (vite-plugin.ts): the shell wins over .env / .env.local.
-  const lineupMode = process.env.LINEUP_MODE ?? loadEnv(mode, process.cwd(), "").LINEUP_MODE;
+  const lineupMode = modeFromEnv({ ...loadEnv(mode, process.cwd(), ""), ...process.env });
   return {
     plugins: [
       react(),
@@ -76,9 +77,7 @@ export default defineConfig(({ mode }) => {
     ],
     // The browser picks real Supabase auth or the offline replay fake (E2E) from the same switch.
     define: {
-      "import.meta.env.VITE_LINEUP_MODE": JSON.stringify(
-        lineupMode === "replay" ? "replay" : "live",
-      ),
+      "import.meta.env.VITE_LINEUP_MODE": JSON.stringify(lineupMode),
     },
   };
 });

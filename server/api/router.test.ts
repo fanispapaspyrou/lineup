@@ -22,6 +22,10 @@ describe("handleApi", () => {
   it("only enters replay mode when asked", () => {
     expect(modeFromEnv({ LINEUP_MODE: "replay" })).toBe("replay");
     expect(modeFromEnv({})).toBe("live");
+    for (const VERCEL_ENV of ["preview", "production"]) {
+      expect(modeFromEnv({ LINEUP_MODE: "replay", VERCEL_ENV })).toBe("live");
+    }
+    expect(modeFromEnv({ LINEUP_MODE: "replay", VERCEL: "1" })).toBe("live");
   });
 });
 

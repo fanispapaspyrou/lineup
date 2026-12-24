@@ -88,7 +88,7 @@ export function ForgotPassword() {
 
   return (
     <AuthShell title="Reset your password" lede="We'll email you a link to choose a new one.">
-      <form className="flex flex-col gap-5" onSubmit={(event) => void send(event)} noValidate>
+      <form method="post" className="flex flex-col gap-5" onSubmit={(event) => void send(event)} noValidate>
         <div className="flex flex-col gap-2">
           <FieldLabel htmlFor="email">Email</FieldLabel>
           <input
@@ -170,7 +170,7 @@ export function ResetPassword() {
         )
       }
     >
-      <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)} noValidate>
+      <form method="post" className="flex flex-col gap-5" onSubmit={(event) => void submit(event)} noValidate>
         {/* Lets password managers file the new password under the right account. */}
         <input
           type="email"
