@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { lineOf } from "../lib/lines.ts";
-import { reducedMotion } from "../lib/poster.ts";
 import { SCORE_PARTS } from "../lib/score-parts.ts";
+import { tearOff } from "../lib/tear-off.ts";
 import {
   ACCESS_LABEL,
   billing,
@@ -182,34 +182,6 @@ function StatusActions({
   );
 }
 
-const TEAR_MS = 300;
-
-/** Dismissing tears the stub off first, then reports it. Reduced motion skips the tear. */
-function useTearOff(event: FeedEvent, onStatus: StatusHandler) {
-  const [torn, setTorn] = useState(false);
-  const timer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
-  const dismiss = () => {
-    if (timer.current !== null) return;
-    if (reducedMotion()) {
-      onStatus(event, "dismissed");
-      return;
-    }
-    setTorn(true);
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      setTorn(false);
-      onStatus(event, "dismissed");
-    }, TEAR_MS);
-  };
-  return { torn, dismiss };
-}
-
 function TypeAndPlace({ event }: { event: FeedEvent }) {
   const { type, where } = typeAndPlace(event);
   return (
@@ -321,7 +293,11 @@ export function EventCard({
   className = "",
 }: EventCardProps) {
   const bill = billing(event);
-  const { torn, dismiss } = useTearOff(event, onStatus);
+  const stubRef = useRef<HTMLDivElement>(null);
+  const dismiss = () => {
+    tearOff(stubRef.current);
+    onStatus(event, "dismissed");
+  };
   const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   const dates = shortDates(event);
   const key = keyDate(event);
@@ -336,7 +312,7 @@ export function EventCard({
   return (
     <li className={`ticket-shell flex min-w-0 ${className}`} {...itemProps(event)}>
       <article
-        className={`ticket flex w-full text-ink ${lead ? "ticket-lead" : onAmber ? "ticket-poster" : ""} ${torn ? "ticket-torn" : ""}`}
+        className={`ticket flex w-full text-ink ${lead ? "ticket-lead" : onAmber ? "ticket-poster" : ""}`}
         aria-labelledby={`ticket-${String(event.id)}`}
       >
         <div
@@ -381,6 +357,7 @@ export function EventCard({
           </div>
         </div>
         <div
+          ref={stubRef}
           role="img"
           aria-label={scoreLabel(event)}
           className={`ticket-stub pointer-events-none flex flex-col items-center justify-center ${stub}`}
