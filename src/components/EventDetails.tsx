@@ -1,5 +1,4 @@
 import { registrationLabels } from "../shared/api.ts";
-import { lineOf } from "../lib/lines.ts";
 import {
   useEffect,
   useId,
@@ -18,6 +17,7 @@ import { hasTravelFunding } from "../shared/travel.ts";
 import { finishReason } from "../shared/reason.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import { ScoreNumeral } from "./EventCard.tsx";
+import { ScoreBars } from "./ScoreBars.tsx";
 import { ACCESS_LABEL, billing, closingBadgeLabel, typeAndPlace } from "../lib/ticket.ts";
 import {
   BookmarkIcon,
@@ -35,13 +35,6 @@ import {
   TrashIcon,
   WarningIcon,
 } from "./icons.tsx";
-
-const PART_LABELS: { key: Exclude<keyof ScoreParts, "eligible">; label: string; max: number }[] = [
-  { key: "fit", label: "Topic fit", max: 3 },
-  { key: "payoff", label: "Payoff", max: 3 },
-  { key: "handsOn", label: "Hands-on", max: 2 },
-  { key: "logistics", label: "Getting there", max: 2 },
-];
 
 function ScoreBreakdown({
   parts,
@@ -75,25 +68,7 @@ function ScoreBreakdown({
                 : null;
   return (
     <div data-testid="score-breakdown" className="flex flex-col gap-3">
-      <dl className="flex flex-col gap-2">
-        {PART_LABELS.map(({ key, label, max }) => (
-          <div key={key} className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3">
-            <dt className="text-dim">{label}</dt>
-            {/* A row of pips per point: filled for points scored. */}
-            <span aria-hidden="true" className="flex gap-1">
-              {Array.from({ length: max }, (_, index) => (
-                <span
-                  key={index}
-                  className={`h-2.5 flex-1 ${index < parts[key] ? "bg-fg" : "bg-rule"}`}
-                />
-              ))}
-            </span>
-            <dd className="font-semibold tabular-nums text-fg">
-              {parts[key]}/{max}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <ScoreBars parts={parts} />
       {capNote !== null && <p className="text-dim">{capNote}</p>}
     </div>
   );
@@ -190,7 +165,6 @@ function PanelButton({
   pressed,
   onClick,
   children,
-  accent = false,
   danger = false,
   disabled = false,
   ariaLabel,
@@ -202,7 +176,6 @@ function PanelButton({
   pressed?: boolean;
   onClick: () => void;
   children: ReactNode;
-  accent?: boolean;
   danger?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
@@ -212,9 +185,7 @@ function PanelButton({
 }) {
   const on = pressed === true;
   const tone = on
-    ? accent
-      ? "border-fg bg-accent text-ink hover:bg-accent/80"
-      : "border-fg bg-fg text-ground hover:bg-fg-soft"
+    ? "border-fg bg-fg text-ground hover:bg-fg-soft"
     : danger
       ? "border-danger/30 bg-surface text-danger hover:bg-danger/10"
       : "border-fg/20 bg-surface text-fg hover:border-fg";
@@ -228,7 +199,7 @@ function PanelButton({
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHaspopup}
       aria-label={ariaLabel}
-      className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 border-2 px-1 font-medium [&>svg]:shrink-0 transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 ${tone}`}
+      className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 rounded-control border px-1 font-medium [&>svg]:shrink-0 transition-[color,background-color,border-color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-35 ${tone}`}
     >
       {children}
       <span>{label}</span>
@@ -432,25 +403,16 @@ function DetailsBody({
           aria-label={
             bill === "pencilled" ? "AI score pending" : `Score ${String(event.score)} out of 10`
           }
-          className={`grid size-16 shrink-0 place-items-center text-ink sm:size-20 ${bill === "headliner" ? "bg-accent" : "bg-ink/8"}`}
+          className="min-w-10 shrink-0 text-center"
         >
-          <ScoreNumeral event={event} className="text-[3.5rem] sm:text-[4.5rem]" />
+          <ScoreNumeral event={event} className="text-[3.5rem] sm:text-[4rem]" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="flex items-center gap-2 text-dim">
-            <span
-              aria-hidden="true"
-              className={`h-[0.7em] w-1.5 shrink-0 ${lineOf(event.type).dot}`}
-            />
-            <span>
-              <span className="font-semibold text-fg">{type}</span>
-              {where}
-            </span>
+          <p className="text-dim">
+            {type}
+            {where}
           </p>
-          <h2
-            id="details-title"
-            className="type-display break-words text-display-lg sm:text-[2.75rem]"
-          >
+          <h2 id="details-title" className="type-display break-words text-display-lg">
             {event.title}
           </h2>
           <p className="text-dim">
@@ -472,20 +434,12 @@ function DetailsBody({
         {(closingLabel !== null ||
           event.addedByMe ||
           (event.scoreSource === "llm" && event.scoreParts?.eligible === false)) && (
-          <p className="flex flex-wrap gap-1.5">
+          <p className="flex flex-wrap gap-x-4 font-semibold">
             {event.scoreSource === "llm" && event.scoreParts?.eligible === false && (
-              <span className="border-2 border-danger px-2.5 font-semibold leading-7 text-danger">
-                Not eligible
-              </span>
+              <span className="text-danger">Not eligible</span>
             )}
-            {event.addedByMe && (
-              <span className="bg-fg px-2.5 font-semibold leading-7 text-ground">Added by you</span>
-            )}
-            {closingLabel !== null && (
-              <span className="bg-accent px-2.5 font-semibold leading-7 text-ink">
-                {closingLabel}
-              </span>
-            )}
+            {event.addedByMe && <span>Added by you</span>}
+            {closingLabel !== null && <span className="text-accent-text">{closingLabel}</span>}
           </p>
         )}
 
@@ -499,7 +453,7 @@ function DetailsBody({
               automatically.
             </p>
           ) : (
-            <p className="text-lg font-medium text-fg">
+            <p className="text-lg text-fg">
               {event.reason === null ? null : finishReason(event.reason)}
             </p>
           )}
@@ -573,7 +527,7 @@ function DetailsBody({
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control bg-fg px-6 font-semibold text-ground transition-[background-color,scale] duration-150 ease-out hover:bg-fg-soft active:scale-97"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-fg px-6 font-semibold text-ground transition-[background-color,scale] duration-150 ease-out hover:bg-fg-soft active:scale-97"
           >
             <span>Open event page</span>
             <ExternalIcon />
@@ -614,7 +568,6 @@ function DetailsBody({
             </PanelButton>
             <PanelButton
               label="Going"
-              accent
               pressed={event.status === "going"}
               onClick={() => {
                 toggle("going");

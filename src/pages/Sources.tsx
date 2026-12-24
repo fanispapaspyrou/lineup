@@ -120,7 +120,7 @@ export function Sources() {
 
   if (session.status === "loading") {
     return (
-      <div className="min-h-dvh">
+      <div className="first-light min-h-dvh">
         <Masthead to="/app" />
         <main className="mx-auto w-full max-w-2xl px-4 pt-12 sm:px-6">
           <Loading label="Loading…" />
@@ -217,7 +217,7 @@ export function Sources() {
   };
 
   return (
-    <div className="min-h-dvh">
+    <div className="first-light min-h-dvh">
       <Masthead to="/app">
         <Link to="/app" className={mastLinkClass}>
           Feed

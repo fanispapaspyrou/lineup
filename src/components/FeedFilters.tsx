@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { lineOf } from "../lib/lines.ts";
 import {
   FILTER_TYPES,
   FORMATS,
@@ -9,21 +8,15 @@ import {
   type FeedQuery,
 } from "../lib/feed-query.ts";
 
-/**
- * A filter is a word you press, not a box: pressed, it turns bright and a short stroke underlines
- * it (ink, or the family's colour for a type).
- */
+/** A filter is a word you press, not a box: pressed, it turns dark and gets an underline. */
 function FilterChip({
   pressed,
   onToggle,
   children,
-  bar = "var(--color-fg)",
 }: {
   pressed: boolean;
   onToggle: () => void;
   children: ReactNode;
-  /** The underline's colour when pressed. */
-  bar?: string;
 }) {
   return (
     <button
@@ -37,10 +30,9 @@ function FilterChip({
       {children}
       <span
         aria-hidden="true"
-        className={`absolute inset-x-1 bottom-1.5 h-1 transition-[opacity,scale] duration-200 ease-out ${
+        className={`absolute inset-x-1 bottom-2 h-0.5 rounded-pill bg-accent transition-[opacity,scale] duration-200 ease-out ${
           pressed ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
         }`}
-        style={{ background: bar }}
       />
     </button>
   );
@@ -80,13 +72,23 @@ export function FeedFilters({
     Number(query.closingSoon) +
     Number(query.format !== null) +
     query.types.length;
+  const viewIndex = VIEWS.findIndex((view) => view.value === query.view);
   const panel = open ? "" : "max-sm:hidden";
   return (
     <div className="flex flex-col">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-        <div className="flex items-center justify-between gap-3">
-          {/* The four views as tabs: which pile of tickets you're looking at. */}
-          <div role="group" aria-label="Show" className="flex shrink-0 gap-4 sm:gap-6">
+        <div className="flex items-center justify-between gap-2">
+          {/* The four views, one of them in front. The thumb slides under the pressed one. */}
+          <div
+            role="group"
+            aria-label="Show"
+            className="relative grid shrink-0 grid-cols-4 rounded-pill bg-fg/6 p-1 max-sm:flex-1"
+          >
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-pill bg-surface shadow-control ring-1 ring-fg/8 transition-transform duration-250 ease-out"
+              style={{ transform: `translateX(${String(viewIndex * 100)}%)` }}
+            />
             {VIEWS.map((view) => {
               const current = query.view === view.value;
               return (
@@ -97,17 +99,11 @@ export function FeedFilters({
                   onClick={() => {
                     onChange({ ...query, view: view.value });
                   }}
-                  className={`relative min-h-11 font-semibold sm:text-lg transition-colors duration-150 ease-out ${
+                  className={`relative min-h-11 whitespace-nowrap rounded-pill px-1.5 font-semibold transition-colors duration-150 ease-out sm:min-h-10 sm:min-w-26 sm:px-4 ${
                     current ? "text-fg" : "text-dim hover:text-fg"
                   }`}
                 >
                   {view.label}
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-x-0 bottom-1 h-1 bg-fg transition-[opacity,scale] duration-200 ease-out ${
-                      current ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
-                    }`}
-                  />
                 </button>
               );
             })}
@@ -118,7 +114,7 @@ export function FeedFilters({
             onClick={() => {
               setOpen((value) => !value);
             }}
-            className={`min-h-11 shrink-0 px-3 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-fg text-ground" : "bg-surface-2"}`}
+            className={`min-h-11 shrink-0 rounded-pill px-3 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
           >
             {active > 0 ? `Filters (${String(active)})` : "Filters"}
           </button>
@@ -160,7 +156,6 @@ export function FeedFilters({
           {visibleTypes.map((type) => (
             <FilterChip
               key={type}
-              bar={lineOf(type).color}
               pressed={query.types.includes(type)}
               onToggle={() => {
                 // Types add up: press several to see hackathons and fellowships together.

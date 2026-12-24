@@ -43,13 +43,16 @@ export function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    <div className="on-amber flex min-h-dvh flex-col">
+    <div className="relative isolate flex min-h-dvh flex-col">
+      <div aria-hidden="true" className="sunrise">
+        <div className="sunrise-sun" />
+      </div>
       <Masthead />
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10 sm:px-6">
-        <div className="flex flex-1 flex-col justify-center gap-8 py-10">
-          <header className="flex flex-col gap-2">
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col px-4 pb-10 sm:px-6">
+        <div className="my-auto flex flex-col gap-7 rounded-card bg-surface p-5 shadow-window sm:p-9">
+          <header className="flex flex-col gap-2 text-center">
             <h1 className="type-display text-display-2xl">{title}</h1>
-            <p className="text-lg text-dim">{lede}</p>
+            <p className="text-dim">{lede}</p>
           </header>
           {children}
         </div>

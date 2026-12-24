@@ -88,8 +88,8 @@ interface PosterStageProps {
 }
 
 /**
- * The first AI scoring as a festival poster that prints itself: the candidates being checked are
- * billed and keep re-billing while a highlight reads them one by one. When the scores land the
+ * The first AI scoring as a list that sorts itself: the candidates being checked keep
+ * changing places while a highlighter reads them one by one. When the scores land the
  * real lineup takes the billing in score order, the headliner is stamped, and every title flies
  * into its card in the feed (AppHome runs that last step with `flyIntoCards`).
  */
@@ -267,16 +267,15 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
     <div
       ref={root}
       data-testid="scoring-stage"
-      className="poster relative flex flex-col gap-5 overflow-hidden on-ink px-5 pb-5 pt-6 sm:gap-6 sm:px-8 sm:pt-8"
+      className="poster relative flex flex-col gap-5 overflow-hidden rounded-card bg-surface px-5 pb-4 pt-5 shadow-control ring-1 ring-fg/10 sm:gap-7 sm:px-8 sm:pt-6"
     >
       <StepAnnouncer since={since} count={count} />
-      <div className="poster-print flex items-baseline justify-between gap-4 text-dim">
-        <span className="font-semibold text-fg">Scoring your lineup</span>
+      <div className="poster-print flex flex-wrap items-baseline justify-between gap-x-4 border-b border-rule pb-4 text-dim">
+        <span>
+          <span className="font-semibold text-fg">Scoring your lineup</span> · {place} ·{" "}
+          {season(new Date(since))}
+        </span>
         <Clock since={since} />
-      </div>
-      <div className="poster-print flex flex-col items-center gap-1 border-y-3 border-fg py-4 text-center">
-        <span className="poster-place type-display">{place}</span>
-        <span className="type-data text-accent-text">{season(new Date(since))}</span>
       </div>
 
       <div aria-hidden="true" className="flex flex-col items-center gap-3 text-center">
@@ -294,7 +293,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
                     data-poster-id={id}
                     className={`poster-print poster-act ${TIER_CLASS[tier] ?? ""} ${
                       reading === id ? "is-reading" : ""
-                    } ${headliner === id ? "text-accent" : ""}`}
+                    } `}
                   >
                     {score !== undefined && tier < 3 && (
                       <span className="poster-stamp">{score}</span>
@@ -321,7 +320,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
           <p className="min-w-0 truncate" aria-hidden="true">
             {ranked !== null && headliner !== null ? (
               <>
-                Your headliner:{" "}
+                Your best match:{" "}
                 <span className="font-semibold text-fg">{names.get(headliner)}</span>
               </>
             ) : reading !== null ? (
@@ -329,7 +328,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
                 Reading <span className="font-semibold text-fg">{names.get(reading)}</span>
               </>
             ) : (
-              "Billing your lineup · usually under half a minute"
+              "Usually under half a minute"
             )}
           </p>
         </div>

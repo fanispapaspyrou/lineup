@@ -1,6 +1,5 @@
 import { Link } from "react-router";
 import {
-  accentLook,
   inkLook,
   buttonBase,
   Masthead,
@@ -58,12 +57,12 @@ function RelatedLinks({ page }: { page: SeoPageContent }) {
 
 export function SeoPage({ page }: { page: SeoPageContent }) {
   return (
-    <div className="min-h-dvh">
+    <div className="first-light min-h-dvh">
       <Masthead>
         <Link reloadDocument to="/guides" className={mastLinkClass}>
           Guides
         </Link>
-        <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook}`}>
+        <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook}`}>
           Get started
         </Link>
       </Masthead>
@@ -143,7 +142,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
         <section
           aria-labelledby="faq"
-          className="flex flex-col gap-5 rounded-card bg-surface p-5 sm:p-8"
+          className="flex flex-col gap-5 rounded-card bg-surface-2 p-5 sm:p-8"
         >
           <h2 id="faq" className="type-display text-display-xl">
             Frequently asked questions
@@ -160,13 +159,17 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
         <RelatedLinks page={page} />
 
-        <section className="flex flex-col items-start gap-5 rounded-card on-amber p-6 sm:p-8">
+        <section className="flex flex-col items-center gap-5 rounded-card dusk px-6 py-12 text-center sm:px-10 sm:py-16">
           <h2 className="type-display text-display-xl">Get your personal lineup</h2>
-          <p className="max-w-2xl leading-relaxed text-fg-soft">
+          <p className="max-w-xl leading-relaxed text-white/85">
             Set your city, formats, interests and goals once. Lineup scouts every morning and shows
             the opportunities most worth your time, with the reason behind each score.
           </p>
-          <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook} px-8`}>
+          <Link
+            reloadDocument
+            to="/signup"
+            className={`${buttonBase} bg-paper text-ink hover:bg-paper/90`}
+          >
             Get started
           </Link>
         </section>
@@ -199,9 +202,9 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
 export function SeoIndexPage() {
   return (
-    <div className="min-h-dvh">
+    <div className="first-light min-h-dvh">
       <Masthead>
-        <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook}`}>
+        <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook}`}>
           Get started
         </Link>
       </Masthead>
@@ -222,21 +225,25 @@ export function SeoIndexPage() {
               <Link
                 reloadDocument
                 to={page.path}
-                className="flex h-full flex-col gap-3 bg-surface p-6 transition-colors duration-150 hover:bg-accent hover:text-ink"
+                className="flex h-full flex-col gap-3 rounded-card bg-surface p-6 shadow-control ring-1 ring-fg/10 transition-[box-shadow] duration-200 hover:shadow-float"
               >
                 <span className="type-display text-display-md">{page.heading}</span>
-                <span className="leading-relaxed">{page.description}</span>
+                <span className="leading-relaxed text-dim">{page.description}</span>
               </Link>
             </li>
           ))}
         </ul>
-        <section className="flex flex-col items-start gap-5 rounded-card on-amber p-6 sm:p-8">
+        <section className="flex flex-col items-center gap-5 rounded-card dusk px-6 py-12 text-center sm:px-10 sm:py-16">
           <h2 className="type-display text-display-xl">Find your next opportunity</h2>
-          <p className="max-w-2xl leading-relaxed text-fg-soft">
+          <p className="max-w-xl leading-relaxed text-white/85">
             The guides explain the strategy. Lineup does the daily scouting, checking and scoring
             for your own city, interests, goals and constraints.
           </p>
-          <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook} px-8`}>
+          <Link
+            reloadDocument
+            to="/signup"
+            className={`${buttonBase} bg-paper text-ink hover:bg-paper/90`}
+          >
             Get started
           </Link>
         </section>

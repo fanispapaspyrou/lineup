@@ -1,21 +1,14 @@
-import { useRef, type ReactNode } from "react";
-import { lineOf } from "../lib/lines.ts";
-import { SCORE_PARTS } from "../lib/score-parts.ts";
-import { tearOff } from "../lib/tear-off.ts";
+import type { ReactNode } from "react";
 import {
   ACCESS_LABEL,
   billing,
   closingBadgeLabel,
   keyDate,
+  scoreLabel,
   shortDates,
   typeAndPlace,
 } from "../lib/ticket.ts";
-import {
-  registrationLabels,
-  type FeedEvent,
-  type ScoreParts,
-  type UserEventStatus,
-} from "../shared/api.ts";
+import { registrationLabels, type FeedEvent, type UserEventStatus } from "../shared/api.ts";
 import { finishReason } from "../shared/reason.ts";
 import {
   BookmarkIcon,
@@ -28,43 +21,22 @@ import {
 
 type StatusHandler = (event: FeedEvent, status: UserEventStatus | null) => void;
 
-/** The score numeral. Its size and colour come from where it is printed. */
+/** The score numeral: ember from 8 up, ink below, a dash while the AI score is pending. */
 export function ScoreNumeral({ event, className = "" }: { event: FeedEvent; className?: string }) {
-  const display = billing(event) === "pencilled" ? "–" : event.score;
+  const bill = billing(event);
+  const display = bill === "pencilled" ? "–" : event.score;
+  const tone =
+    bill === "headliner" ? "text-accent-text" : bill === "pencilled" ? "text-dim" : "text-fg";
   return (
     /* Keyed, so a new score replays the arrival (it rolls up one step, like a blind). */
     <span className="block overflow-hidden">
       <span
         key={`${event.scoreSource}-${String(display)}`}
-        className={`type-display block animate-settle leading-numeral tabular-nums ${className}`}
+        className={`type-display block animate-settle leading-numeral tabular-nums ${tone} ${className}`}
         data-testid="score"
       >
         {display}
       </span>
-    </span>
-  );
-}
-
-const scoreLabel = (event: FeedEvent) =>
-  billing(event) === "pencilled" ? "AI score pending" : `Score ${String(event.score)} out of 10`;
-
-/** The score as ten punches, grouped by question (3 + 3 + 2 + 2): filled for each point earned. */
-export function PunchStrip({ parts, className = "" }: { parts: ScoreParts; className?: string }) {
-  const label = SCORE_PARTS.map(
-    (part) => `${part.label} ${String(parts[part.key])} of ${String(part.max)}`,
-  ).join(", ");
-  return (
-    <span role="img" aria-label={label} title={label} className={`flex gap-2 ${className}`}>
-      {SCORE_PARTS.map((part) => (
-        <span key={part.key} className="flex gap-[3px]" style={{ flex: part.max }}>
-          {Array.from({ length: part.max }, (_, index) => (
-            <span
-              key={index}
-              className={`h-2.5 flex-1 ${index < parts[part.key] ? "bg-current" : "bg-current/20"}`}
-            />
-          ))}
-        </span>
-      ))}
     </span>
   );
 }
@@ -88,10 +60,10 @@ function StatusButton({
 }) {
   const tone =
     pressed === true
-      ? "bg-ink text-accent"
+      ? "bg-ink text-paper"
       : danger
-        ? "text-ink-danger hover:bg-ink-danger hover:text-paper"
-        : "text-ink hover:bg-ink hover:text-paper";
+        ? "text-danger hover:bg-danger/8"
+        : "text-dim hover:bg-fg/6 hover:text-fg";
   return (
     <button
       type="button"
@@ -99,7 +71,7 @@ function StatusButton({
       aria-pressed={pressed}
       aria-label={ariaLabel ?? label}
       title={label}
-      className={`relative z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 font-semibold transition-[color,background-color,scale] duration-150 ease-out active:scale-95 ${showLabel ? "px-3" : ""} ${tone}`}
+      className={`relative z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control font-medium transition-[color,background-color,scale] duration-150 ease-out active:scale-95 ${showLabel ? "px-3" : ""} ${tone}`}
     >
       {children}
       {showLabel && <span>{label}</span>}
@@ -108,7 +80,7 @@ function StatusButton({
 }
 
 /** Save, Going and Dismiss; or, once dismissed, Restore and Remove. */
-function StatusActions({
+export function StatusActions({
   event,
   onStatus,
   onDismiss,
@@ -124,7 +96,7 @@ function StatusActions({
   };
   return (
     <div
-      className="-ml-2.5 flex shrink-0 items-center"
+      className="flex shrink-0 items-center gap-0.5"
       role="group"
       aria-label={`Actions for ${event.title}`}
     >
@@ -186,11 +158,7 @@ function TypeAndPlace({ event }: { event: FeedEvent }) {
   const { type, where } = typeAndPlace(event);
   return (
     <span>
-      <span
-        aria-hidden="true"
-        className={`mr-2 inline-block h-[0.7em] w-1.5 ${lineOf(event.type).dot}`}
-      />
-      <span className="font-bold">{type}</span>
+      {type}
       {where}
     </span>
   );
@@ -201,17 +169,15 @@ function Notices({ event, closing }: { event: FeedEvent; closing: string | null 
   const ineligible = event.scoreSource === "llm" && event.scoreParts?.eligible === false;
   if (!event.registration && !event.addedByMe && !ineligible && closing === null) return null;
   return (
-    <span className="flex flex-wrap gap-1.5 font-semibold" data-fly-part>
+    <span className="flex flex-wrap gap-x-4 font-semibold" data-fly-part>
       {closing !== null && (
-        <span className="bg-ink px-2 text-paper" data-testid="closing-soon">
+        <span className="text-accent-text" data-testid="closing-soon">
           {closing}
         </span>
       )}
-      {event.registration && (
-        <span className="bg-ink px-2 text-paper">{registrationLabels[event.registration]}</span>
-      )}
-      {event.addedByMe && <span className="bg-ink/10 px-2">Added by you</span>}
-      {ineligible && <span className="bg-ink-danger px-2 text-paper">Not eligible</span>}
+      {event.registration && <span>{registrationLabels[event.registration]}</span>}
+      {event.addedByMe && <span>Added by you</span>}
+      {ineligible && <span className="text-danger">Not eligible</span>}
     </span>
   );
 }
@@ -220,7 +186,7 @@ function GoingCount({ event }: { event: FeedEvent }) {
   if (event.goingCount === 0) return null;
   return (
     <span
-      className="type-data inline-flex items-center gap-1 font-semibold"
+      className="type-data inline-flex items-center gap-1"
       title={`${String(event.goingCount)} going`}
       data-testid="going-count"
     >
@@ -232,19 +198,19 @@ function GoingCount({ event }: { event: FeedEvent }) {
 }
 
 function Reason({ event, className = "" }: { event: FeedEvent; className?: string }) {
-  if (event.scoreSource === "quick") return <p className={className}>AI score pending</p>;
+  if (event.scoreSource === "quick")
+    return <p className={`text-dim ${className}`}>AI score pending</p>;
   if (event.reason === null) return null;
   return (
-    <p className={className} data-testid="reason">
+    <p className={`text-fg-soft ${className}`} data-testid="reason">
       <span className="sr-only">Why it fits you: </span>
       {finishReason(event.reason)}
     </p>
   );
 }
 
-/** Opens the details; stretched over the whole ticket or row. */
+/** Opens the details; stretched over the whole card or row. */
 function OpenTitle({ event, onOpen }: Pick<EventCardProps, "event" | "onOpen">) {
-  if (onOpen === undefined) return event.title;
   return (
     <button
       type="button"
@@ -252,10 +218,33 @@ function OpenTitle({ event, onOpen }: Pick<EventCardProps, "event" | "onOpen">) 
         onOpen(event);
       }}
       aria-haspopup="dialog"
-      className="ticket-open text-left after:absolute after:inset-0"
+      className="event-open text-left after:absolute after:inset-0"
     >
       {event.title}
     </button>
+  );
+}
+
+/** The day that decides what you do next: month over day, like a page of a calendar. */
+export function DateTile({ month, day }: { month: string; day: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex w-12 shrink-0 flex-col overflow-hidden rounded-control bg-surface-2 text-center ring-1 ring-inset ring-rule"
+    >
+      <span className="pt-1.5 text-xs font-semibold leading-none text-dim">{month}</span>
+      <span className="pb-1.5 pt-1 text-lg font-semibold leading-none tabular-nums">{day}</span>
+    </span>
+  );
+}
+
+/** "Apply by 31 Oct" or "Starts 20 Nov", in words. */
+function KeyDate({ event }: { event: FeedEvent }) {
+  const key = keyDate(event);
+  return (
+    <span className="type-data whitespace-nowrap font-semibold">
+      {key === null ? "Dates to be announced" : `${key.label} ${key.day} ${key.month}`}
+    </span>
   );
 }
 
@@ -264,196 +253,138 @@ const itemProps = (event: FeedEvent) => ({
   "data-event-id": event.id,
   "data-recommendation": !event.addedByMe && event.scoreSource === "llm" ? "" : undefined,
   "data-flip-id": event.id,
-  "data-ticket": "",
 });
 
 export interface EventCardProps {
   event: FeedEvent;
   onStatus: StatusHandler;
-  /** Left out where there are no details to open (the landing's samples). */
-  onOpen?: (event: FeedEvent) => void;
-  /** The landing's sample: on an amber field, so the stub goes ink, and with no countdown (the
-      prerendered page would show a different day). */
-  sample?: boolean;
-  /** The best match, printed large. */
-  lead?: boolean;
-  /** Grid placement from the list. */
-  className?: string;
+  onOpen: (event: FeedEvent) => void;
 }
 
-/**
- * A top pick as a perforated ticket: the body says what it is, why it fits and by when; the stub
- * carries the score. An 8+ prints in amber. Dismissing tears the stub off.
- */
-export function EventCard({
-  event,
-  onStatus,
-  onOpen,
-  lead = false,
-  sample = false,
-  className = "",
-}: EventCardProps) {
-  const bill = billing(event);
-  const stubRef = useRef<HTMLDivElement>(null);
-  const dismiss = () => {
-    tearOff(stubRef.current);
-    onStatus(event, "dismissed");
-  };
-  const closing = sample ? null : closingBadgeLabel(event.applyDeadline, event.timezone);
+/** One of the top matches. The three share one size: the score says which is best. */
+export function EventCard({ event, onStatus, onOpen }: EventCardProps) {
+  const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   const dates = shortDates(event);
-  const key = keyDate(event);
-  const parts = event.scoreSource === "llm" ? event.scoreParts : null;
-  const top = bill === "headliner";
-  const body = lead && top ? "bg-accent" : "bg-paper";
-  const stub = top
-    ? lead || sample
-      ? "bg-ink text-accent"
-      : "bg-accent text-ink"
-    : "bg-paper text-ink";
+  const access =
+    event.accessType !== null && event.accessType !== "open" && event.applyDeadline === null
+      ? ACCESS_LABEL[event.accessType]
+      : null;
   return (
-    <li className={`ticket-shell flex min-w-0 ${className}`} {...itemProps(event)}>
+    <li
+      className="event-item flex min-w-0 rounded-card bg-surface shadow-control ring-1 ring-fg/10 transition-[box-shadow] duration-200 ease-out hover:shadow-float"
+      {...itemProps(event)}
+    >
       <article
-        className={`ticket flex w-full text-ink ${lead ? "ticket-lead" : sample ? "ticket-poster" : ""}`}
-        aria-labelledby={`ticket-${String(event.id)}`}
+        className="relative flex w-full flex-col gap-2 p-4 pb-2.5 sm:p-5 sm:pb-3"
+        aria-labelledby={`event-${String(event.id)}`}
       >
-        <div
-          className={`ticket-body flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-5 ${lead ? "lg:gap-5 lg:p-8" : ""} ${body}`}
-        >
-          <p className="flex flex-wrap items-baseline justify-between gap-x-3" data-fly-part>
-            <TypeAndPlace event={event} />
-            <GoingCount event={event} />
-          </p>
-          <h2
-            id={`ticket-${String(event.id)}`}
-            className={`type-display break-words ${lead ? "text-display-lg sm:text-display-xl lg:text-display-2xl" : sample ? "text-display-lg lg:text-display-xl" : "text-title sm:text-[2rem]"}`}
-          >
-            <OpenTitle event={event} {...(onOpen === undefined ? {} : { onOpen })} />
-          </h2>
-          <Notices event={event} closing={closing} />
-          <div data-fly-part>
-            <Reason
-              event={event}
-              className={
-                lead ? "max-w-[46ch] text-lg lg:text-xl" : sample ? "text-lg lg:text-xl" : ""
-              }
-            />
-          </div>
-          {/* The four questions are on the lead (and in every event's details). */}
-          {parts !== null && (lead || sample) && (
-            <PunchStrip parts={parts} className="mt-auto max-w-72" />
-          )}
-          <div
-            className={`flex flex-wrap items-center justify-between gap-x-4 ${lead || sample ? "" : "mt-auto"}`}
-            data-fly-part
-          >
-            <p className="type-data flex flex-wrap gap-x-4 font-bold">
-              {key?.label === "Apply by" ? (
-                <span>Apply by {key.full}</span>
-              ) : event.accessType !== null && event.accessType !== "open" ? (
-                <span>{ACCESS_LABEL[event.accessType]}</span>
-              ) : null}
-              <span className="font-normal">{dates ?? "Dates to be announced"}</span>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="flex flex-wrap items-center gap-x-3 text-dim" data-fly-part>
+              <TypeAndPlace event={event} />
+              <GoingCount event={event} />
             </p>
-            <StatusActions event={event} onStatus={onStatus} onDismiss={dismiss} />
+            <h2
+              id={`event-${String(event.id)}`}
+              className="line-clamp-3 break-words font-sans text-lg font-semibold leading-snug tracking-tight"
+            >
+              <OpenTitle event={event} onOpen={onOpen} />
+            </h2>
+          </div>
+          <div role="img" aria-label={scoreLabel(event)} className="-mt-1 shrink-0">
+            <ScoreNumeral event={event} className="text-[2.75rem]" />
           </div>
         </div>
+        <Notices event={event} closing={closing} />
+        <div data-fly-part>
+          <Reason event={event} className="line-clamp-3" />
+        </div>
         <div
-          ref={stubRef}
-          role="img"
-          aria-label={scoreLabel(event)}
-          className={`ticket-stub pointer-events-none flex flex-col items-center justify-center ${stub}`}
+          className="mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-1"
+          data-fly-part
         >
-          <ScoreNumeral
-            event={event}
-            className={
-              lead
-                ? "text-[7rem] lg:text-[13rem]"
-                : sample
-                  ? "text-[6rem] lg:text-[9rem]"
-                  : "text-[6rem]"
-            }
-          />
-          {(event.status === "saved" || event.status === "going") && (
-            <span
-              aria-hidden="true"
-              className="ticket-stamp type-display absolute bottom-5 px-1.5 py-1 text-[1.5rem] leading-none"
-            >
-              {event.status === "saved" ? "Saved" : "Going"}
-            </span>
-          )}
+          <p className="flex flex-col">
+            <KeyDate event={event} />
+            {event.applyDeadline !== null && dates !== null ? (
+              <span className="type-data text-dim">{dates}</span>
+            ) : access !== null ? (
+              <span className="text-dim">{access}</span>
+            ) : null}
+          </p>
+          <div className="-mr-2">
+            <StatusActions
+              event={event}
+              onStatus={onStatus}
+              onDismiss={() => {
+                onStatus(event, "dismissed");
+              }}
+            />
+          </div>
         </div>
       </article>
     </li>
   );
 }
 
-/** The date sheet: the month on an ink band, the day below, like a tear-off calendar. */
-function DateSheet({ event }: { event: FeedEvent }) {
-  const key = keyDate(event);
-  if (key === null) return <span>Dates to be announced</span>;
-  return (
-    <span className="flex items-center justify-end gap-3">
-      <span aria-hidden="true">{key.label}</span>
-      <span aria-hidden="true" className="flex w-12 shrink-0 flex-col bg-ink/8 text-center">
-        <span className="bg-ink text-sm font-bold leading-5 text-paper">{key.month}</span>
-        <span className="type-display py-1.5 text-[1.75rem] leading-none tabular-nums">
-          {key.day}
-        </span>
-      </span>
-      <span className="sr-only">
-        {key.label} {key.full}
-      </span>
-    </span>
-  );
-}
-
-/** Everything after the top picks: one line per event, so a screen holds many. */
+/** Everything after the top matches: one line per event, in one ruled list. */
 export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
-  const bill = billing(event);
   const key = keyDate(event);
   const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   // With a deadline as the key date, the event's own dates go beside its type.
   const dates = key?.label === "Apply by" ? shortDates(event) : null;
-  const dismiss = () => {
-    onStatus(event, "dismissed");
-  };
   return (
-    <li className="event-row flex min-w-0" {...itemProps(event)}>
+    <li
+      className="event-item event-row flex min-w-0 transition-colors duration-150 hover:bg-surface-2/70"
+      {...itemProps(event)}
+    >
       <article
-        className="relative flex w-full bg-paper text-ink transition-colors duration-150"
-        aria-labelledby={`ticket-${String(event.id)}`}
+        className="relative grid w-full grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 px-4 py-4 sm:grid-cols-[3rem_minmax(0,1fr)_auto] sm:gap-x-5 sm:px-5 lg:grid-cols-[3rem_minmax(0,1fr)_9rem_auto]"
+        aria-labelledby={`event-${String(event.id)}`}
       >
-        <div
-          role="img"
-          aria-label={scoreLabel(event)}
-          className={`grid w-14 shrink-0 place-items-center sm:w-20 ${bill === "headliner" ? "bg-accent" : "bg-ink/8"}`}
-        >
-          <ScoreNumeral event={event} className="text-[2.75rem] sm:text-[3.5rem]" />
+        <div role="img" aria-label={scoreLabel(event)} className="text-center">
+          <ScoreNumeral event={event} className="text-[2.25rem]" />
         </div>
-        <div className="grid min-w-0 flex-1 items-center gap-x-6 gap-y-1.5 px-4 py-3 sm:grid-cols-[1fr_auto] lg:grid-cols-[minmax(0,5fr)_minmax(0,5fr)_8.5rem_auto]">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 id={`ticket-${String(event.id)}`} className="type-display break-words text-title">
-              <OpenTitle event={event} {...(onOpen === undefined ? {} : { onOpen })} />
-            </h2>
-            <p className="flex flex-wrap items-baseline gap-x-3" data-fly-part>
-              <TypeAndPlace event={event} />
-              {dates !== null && <span className="type-data">{dates}</span>}
-              <GoingCount event={event} />
-            </p>
-            <Notices event={event} closing={closing} />
-          </div>
-          <Reason
-            event={event}
-            className="max-sm:hidden sm:col-span-2 sm:row-start-2 lg:col-span-1 lg:col-start-2 lg:row-start-1"
-          />
-          <div className="max-lg:hidden" data-fly-part>
-            <DateSheet event={event} />
-          </div>
-          <div className="flex items-center justify-between gap-3 lg:justify-end" data-fly-part>
-            <span className="type-data font-bold lg:hidden">
-              {key === null ? "Dates to be announced" : `${key.label} ${key.day} ${key.month}`}
-            </span>
-            <StatusActions event={event} onStatus={onStatus} onDismiss={dismiss} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2
+            id={`event-${String(event.id)}`}
+            className="break-words font-sans text-title font-semibold tracking-tight"
+          >
+            <OpenTitle event={event} onOpen={onOpen} />
+          </h2>
+          <p className="flex flex-wrap items-center gap-x-3 text-dim" data-fly-part>
+            <TypeAndPlace event={event} />
+            {dates !== null && <span className="type-data">{dates}</span>}
+            <GoingCount event={event} />
+          </p>
+          <Notices event={event} closing={closing} />
+          <Reason event={event} className="line-clamp-2 max-w-[68ch]" />
+        </div>
+        <div className="flex items-center justify-end gap-3 max-lg:hidden" data-fly-part>
+          {key === null ? (
+            <span className="text-right text-dim">Dates to be announced</span>
+          ) : (
+            <>
+              <span className="text-dim">{key.label}</span>
+              <span className="sr-only">{key.full}</span>
+              <DateTile month={key.month} day={key.day} />
+            </>
+          )}
+        </div>
+        <div
+          className="flex items-center justify-between gap-3 max-sm:col-start-2 max-sm:-mb-2 max-sm:mt-1 sm:flex-col sm:items-end sm:justify-center lg:flex-row lg:items-center"
+          data-fly-part
+        >
+          <span className="lg:hidden">
+            <KeyDate event={event} />
+          </span>
+          <div className="-mr-2">
+            <StatusActions
+              event={event}
+              onStatus={onStatus}
+              onDismiss={() => {
+                onStatus(event, "dismissed");
+              }}
+            />
           </div>
         </div>
       </article>
@@ -461,19 +392,17 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
   );
 }
 
-/** Placeholders in the shape of what is coming: the lead ticket and two beside it. */
-export function EventCardSkeleton({ className = "" }: { className?: string }) {
+/** A placeholder in the shape of a top match. */
+export function EventCardSkeleton() {
   return (
-    <li aria-hidden="true" className={`flex min-w-0 ${className}`}>
-      <div className="ticket flex min-h-64 w-full">
-        <div className="ticket-body flex flex-1 flex-col gap-4 bg-paper p-5">
-          <div className="skeleton h-4 w-1/3" />
-          <div className="skeleton h-9 w-4/5" />
-          <div className="skeleton h-4 w-2/3" />
-          <div className="skeleton mt-auto h-2.5 w-1/2" />
-        </div>
-        <div className="ticket-stub bg-paper" />
-      </div>
+    <li
+      aria-hidden="true"
+      className="flex min-h-52 min-w-0 flex-col gap-4 rounded-card bg-surface p-5 ring-1 ring-fg/10"
+    >
+      <div className="skeleton h-4 w-1/3 rounded-pill" />
+      <div className="skeleton h-6 w-4/5 rounded-pill" />
+      <div className="skeleton h-4 w-2/3 rounded-pill" />
+      <div className="skeleton mt-auto h-4 w-1/2 rounded-pill" />
     </li>
   );
 }

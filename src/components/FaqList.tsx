@@ -27,13 +27,12 @@ export function FaqList({ faqs }: { faqs: readonly Faq[] }) {
         const isOpen = open.has(index);
         const panelId = `faq-answer-${String(index)}`;
         return (
-          <li key={faq.question} data-reveal-item className="relative">
+          <li key={faq.question} className="relative">
             <span
-              data-rule
               aria-hidden="true"
               className="absolute inset-x-0 top-0 h-px origin-left bg-rule"
             />
-            <h3 data-reveal-body>
+            <h3>
               <button
                 type="button"
                 aria-expanded={isOpen}
@@ -43,7 +42,7 @@ export function FaqList({ faqs }: { faqs: readonly Faq[] }) {
                 }}
                 className="faq-toggle group flex w-full items-center justify-between gap-6 py-5 text-left"
               >
-                <span className="type-display text-display-md transition-colors duration-200 group-hover:text-accent-text">
+                <span className="font-sans text-lg font-semibold tracking-tight transition-colors duration-200 group-hover:text-accent-text">
                   {faq.question}
                 </span>
                 <span aria-hidden="true" className="faq-sign" data-open={isOpen}>

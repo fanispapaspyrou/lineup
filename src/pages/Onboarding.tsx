@@ -582,7 +582,7 @@ function focusFirstError(errors: Record<string, string>) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh">
+    <div className="first-light min-h-dvh">
       <Masthead to="/app">
         <a href="/privacy" className="inline-flex min-h-11 items-center underline">
           Privacy

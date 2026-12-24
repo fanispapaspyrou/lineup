@@ -11,6 +11,7 @@ import {
   Button,
   buttonBase,
   ghostLook,
+  inkLook,
   Masthead,
   mastLinkClass,
   pageClass,
@@ -61,12 +62,13 @@ function posterPlace(profile: AskAiProfile | null): string {
 const STRONG_MIN_SCORE = 6;
 const FEATURED_PAGE = 25;
 const LOWER_PAGE = 20;
-/** How many of the best matches print as full tickets; the rest are rows. */
+/** How many of the best matches show as cards; the rest are rows. */
 const TOP_PICKS = 3;
-const topPicksClass = "grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]";
-/** The lead ticket: beside the other two, or across the row when it is the only one. */
-const leadPlace = (picks: number) =>
-  picks >= 3 ? "lg:row-span-2" : picks === 1 ? "lg:col-span-2" : "";
+/** The cards share one row and one size, however many there are. */
+const topPicksClass = (picks: number) =>
+  `grid grid-cols-1 gap-3 lg:gap-4 ${picks >= 3 ? "lg:grid-cols-3" : picks === 2 ? "lg:grid-cols-2" : ""}`;
+const rowsClass =
+  "divide-y divide-rule overflow-hidden rounded-card bg-surface shadow-control ring-1 ring-fg/10";
 
 /** Whether an event still belongs in the list after its status changes. */
 function belongs(view: FeedView, status: UserEventStatus | null): boolean {
@@ -762,7 +764,7 @@ export function AppHome() {
           onBlur={() => {
             setToastPaused(false);
           }}
-          className="flex w-full max-w-md on-ink animate-toast items-center justify-between gap-3 py-2 pl-4 pr-2 shadow-toast"
+          className="on-ink flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control py-1.5 pl-4 pr-2 shadow-toast"
         >
           <span className="min-w-0 truncate py-2">{toast.message}</span>
           {toast.action !== undefined && (
@@ -784,7 +786,7 @@ export function AppHome() {
   );
 
   return (
-    <div className="min-h-dvh">
+    <div className="first-light min-h-dvh">
       <Masthead to="/app">
         <InstallApp className={mastLinkClass} />
         <Link to="/sources" className={mastLinkClass}>
@@ -799,17 +801,20 @@ export function AppHome() {
       </Masthead>
 
       <main className={`${pageClass} pb-28`}>
-        <div className="grid grid-cols-[1fr_auto] items-center gap-x-5 pt-3 sm:grid-cols-[auto_1fr_auto] sm:pt-5">
+        <div className="grid grid-cols-[1fr_auto] items-center gap-x-5 pt-6 sm:grid-cols-[auto_1fr_auto] sm:pt-9">
           <h1 ref={headingRef} tabIndex={-1} className="type-display text-display-xl outline-none">
             Your lineup
           </h1>
           <p
-            className="order-last col-span-2 flex min-h-6 items-center gap-2 text-dim sm:order-none sm:col-span-1 sm:pt-3"
+            className="order-last col-span-2 flex min-h-6 items-center gap-2 text-dim sm:order-none sm:col-span-1 sm:pt-2.5"
             role="status"
             aria-live="polite"
           >
             {scoring && (
-              <span aria-hidden="true" className="size-2.5 shrink-0 animate-pulse bg-accent" />
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 animate-pulse rounded-pill bg-accent"
+              />
             )}
             {statusLine}
           </p>
@@ -820,7 +825,7 @@ export function AppHome() {
             onClick={() => {
               setAdding((open) => !open);
             }}
-            className={`${buttonBase} ${adding ? ghostLook : "bg-fg text-ground hover:bg-fg-soft"} px-4`}
+            className={`${buttonBase} ${adding ? ghostLook : inkLook}`}
           >
             {adding ? "Close" : "Add event"}
           </button>
@@ -841,8 +846,7 @@ export function AppHome() {
           </p>
         )}
 
-        {/* The filter bar stays put while the list scrolls under it. */}
-        <div className="z-20 -mx-4 bg-ground px-4 py-1 sm:sticky sm:top-0 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="pt-4">
           <FeedFilters
             query={query}
             onChange={changeQuery}
@@ -856,7 +860,7 @@ export function AppHome() {
             <div
               role="status"
               data-testid="scoring-banner"
-              className="mb-6 flex flex-col items-start gap-2 bg-surface px-4 py-3"
+              className="mb-6 flex flex-col items-start gap-2 rounded-card bg-surface-2 px-5 py-4"
             >
               <div className="flex flex-col gap-1">
                 <p className="font-semibold text-fg">{scoringBanner.title}</p>
@@ -874,7 +878,7 @@ export function AppHome() {
             query.view === "dismissed" &&
             shown.length > 0 &&
             !hasRefinements(query) && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 bg-surface px-4 py-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface-2 px-5 py-3">
                 <p className="text-dim">
                   Dismissed events stay out of your lineup. Restore one, or remove them permanently.
                 </p>
@@ -893,7 +897,7 @@ export function AppHome() {
                       type="button"
                       disabled={clearing}
                       onClick={() => void clearAllDismissed()}
-                      className="inline-flex min-h-11 items-center justify-center rounded-control bg-danger px-4 font-semibold text-ground transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center justify-center rounded-pill bg-danger px-5 font-semibold text-ground transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
                     >
                       {clearing ? "Removing…" : `Remove all ${String(shown.length)}`}
                     </button>
@@ -912,7 +916,7 @@ export function AppHome() {
             )}
 
           {onlyLowerAvailable && !posterShown && (
-            <p className="mb-4 bg-surface px-4 py-3 text-dim">
+            <p className="mb-4 rounded-card bg-surface-2 px-5 py-3 text-dim">
               No 6+ matches right now — showing the {String(lowerScored.length)} closest below 6.
             </p>
           )}
@@ -934,8 +938,8 @@ export function AppHome() {
             />
           )}
           {(load.state === "loading" || (waitingForScores && !posterShown)) && (
-            <ol className={topPicksClass} aria-label="Loading your lineup" aria-busy="true">
-              <EventCardSkeleton className={leadPlace(3)} />
+            <ol className={topPicksClass(3)} aria-label="Loading your lineup" aria-busy="true">
+              <EventCardSkeleton />
               <EventCardSkeleton />
               <EventCardSkeleton />
             </ol>
@@ -944,7 +948,7 @@ export function AppHome() {
           {load.state === "error" && (
             <div
               role="alert"
-              className="ticket-outline flex max-w-2xl flex-col items-start gap-4 px-6 py-8 sm:px-8"
+              className="flex flex-col items-center gap-5 rounded-card bg-surface px-6 py-14 text-center ring-1 ring-fg/10"
             >
               <div className="flex flex-col gap-1">
                 <h2 className="type-display text-display-md">Couldn't load your lineup</h2>
@@ -957,7 +961,7 @@ export function AppHome() {
           )}
 
           {load.state === "ready" && !waitingForScores && load.events.length === 0 && (
-            <div className="ticket-outline flex max-w-2xl flex-col items-start gap-4 px-6 py-8 sm:px-8">
+            <div className="flex flex-col items-center gap-5 rounded-card bg-surface px-6 py-14 text-center ring-1 ring-fg/10">
               {hasRefinements(query) ? (
                 <>
                   <div className="flex flex-col gap-1">
@@ -1011,29 +1015,27 @@ export function AppHome() {
             <>
               <div
                 ref={listRef}
-                className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-5 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
+                className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-4 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
               >
                 {topPicks.length > 0 && (
                   <ol
-                    className={topPicksClass}
+                    className={topPicksClass(topPicks.length)}
                     aria-label="Top picks, best match first"
                     aria-busy={load.refreshing}
                   >
-                    {topPicks.map((event, index) => (
+                    {topPicks.map((event) => (
                       <EventCard
                         key={event.id}
                         event={event}
                         onStatus={handleCardStatus}
                         onOpen={openDetails}
-                        lead={index === 0}
-                        className={index === 0 ? leadPlace(topPicks.length) : ""}
                       />
                     ))}
                   </ol>
                 )}
                 {rows.length > 0 && (
                   <ol
-                    className="flex flex-col gap-2"
+                    className={rowsClass}
                     aria-label={
                       query.view === "all" ? "More events, best match first" : `${viewLabel} events`
                     }
@@ -1073,7 +1075,7 @@ export function AppHome() {
                     onClick={() => {
                       updateUi({ showLower: !activeUi.showLower });
                     }}
-                    className="inline-flex min-h-11 items-center gap-2 self-start border-2 border-fg px-4 font-semibold text-fg transition-[color,background-color,scale] duration-150 ease-out hover:bg-fg hover:text-ground active:scale-97"
+                    className={`${buttonBase} ${ghostLook} self-start`}
                   >
                     <span>
                       {activeUi.showLower
@@ -1089,7 +1091,7 @@ export function AppHome() {
                   )}
                   {activeUi.showLower && (
                     <>
-                      <ol className="mt-4 flex flex-col gap-2" aria-label="Lower-scored events">
+                      <ol className={`mt-4 ${rowsClass}`} aria-label="Lower-scored events">
                         {visibleLower.map((event) => (
                           <EventRow
                             key={event.id}

@@ -122,3 +122,7 @@ export function shortDates(event: FeedEvent): string | null {
   }
   return `${start.day} ${start.month} – ${end.day} ${end.month}`;
 }
+
+/** How a score reads aloud. */
+export const scoreLabel = (event: FeedEvent) =>
+  billing(event) === "pencilled" ? "AI score pending" : `Score ${String(event.score)} out of 10`;

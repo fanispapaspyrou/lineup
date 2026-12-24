@@ -1,21 +1,30 @@
 import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
+import { DateTile } from "../components/EventCard.tsx";
+import { FaqList } from "../components/FaqList.tsx";
+import { BookmarkIcon, CalendarIcon, CheckIcon, GoingIcon } from "../components/icons.tsx";
 import { InstallApp } from "../components/InstallApp.tsx";
-import { SampleLineup, TicketHand } from "../components/SampleLineup.tsx";
-import { buttonBase, ghostLook, inkLook, Wordmark } from "../components/ui.tsx";
+import { SampleLineup } from "../components/SampleLineup.tsx";
+import { ScoreBars } from "../components/ScoreBars.tsx";
+import {
+  buttonBase,
+  ghostLook,
+  inkLook,
+  Masthead,
+  mastLinkClass,
+  Wordmark,
+} from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
 import { HOME_FAQS } from "../seo/content.ts";
 import { useLandingMotion } from "./landing-motion.ts";
 
-/** The poster runs edge to edge: one pair of margins, no centred column. */
-const bleed = "mx-auto w-full max-w-[112rem] px-4 sm:px-6 lg:px-8";
-const verb = "type-display text-[25vw] leading-[0.8] md:text-[12.5vw] lg:text-[15vw]";
+const SOURCES = ["Devpost", "MLH", "Luma", "CTFtime", "developers.events"];
 
-const PARTS = [
-  { label: "Topic fit", got: 3, max: 3, why: "It's one of the interests you picked." },
-  { label: "Payoff", got: 3, max: 3, why: "A real prize, money, or people worth meeting." },
-  { label: "Hands-on", got: 2, max: 2, why: "You build something, not only listen." },
-  { label: "Getting there", got: 1, max: 2, why: "Near you, online, or with the trip paid for." },
+const QUESTIONS = [
+  { points: 3, label: "Topic fit", body: "Is it about something you picked?" },
+  { points: 3, label: "Payoff", body: "Is there a prize, money, or people worth meeting?" },
+  { points: 2, label: "Hands-on", body: "Do you build something, or only listen?" },
+  { points: 2, label: "Getting there", body: "Is it near you, online, or is the trip paid for?" },
 ];
 
 const KINDS = [
@@ -47,40 +56,82 @@ const KINDS = [
   },
 ];
 
-const CALENDAR = [
-  { day: "10", month: "Oct", what: "Apply by", title: "Founder fellowship, autumn cohort" },
-  { day: "15", month: "Oct", what: "Starts", title: "48-hour AI build sprint" },
-  { day: "31", month: "Oct", what: "Apply by", title: "Autonomous robotics cup" },
+const FOOTER = [
+  {
+    title: "Lineup",
+    links: [
+      { to: "/signup", label: "Create an account" },
+      { to: "/signin", label: "Sign in" },
+      { to: "/how-scoring-works", label: "How scoring works" },
+    ],
+  },
+  {
+    title: "Read",
+    links: [
+      { to: "/guides", label: "Guides" },
+      { to: "/tech-opportunities-for-students", label: "For students" },
+      { to: "/hackathons", label: "Hackathons" },
+    ],
+  },
+  { title: "Legal", links: [{ to: "/privacy", label: "Privacy" }] },
 ];
 
-/** A full-bleed panel that opens with one giant verb. */
-function VerbPanel({
+/** A ruled section: the heading's second half turns italic, then one line of context. */
+function Section({
+  id,
   title,
+  turn,
   body,
-  className,
   children,
 }: {
+  id: string;
   title: string;
-  body: string;
-  className: string;
+  turn: string;
+  body?: string;
   children: ReactNode;
 }) {
   return (
-    <section className={className}>
-      <div className={`${bleed} grid gap-8 py-16 md:grid-cols-2 md:gap-12 lg:py-28`}>
-        <div className="flex flex-col gap-6 md:justify-between">
-          <h2 data-section-title className={verb}>
-            {title}
-          </h2>
-          <p data-reveal className="max-w-[34ch] text-xl sm:text-2xl">
-            {body}
-          </p>
-        </div>
-        <div className="flex min-w-0 flex-col justify-end">{children}</div>
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="scroll-mt-24 border-t border-rule px-4 py-16 sm:px-8 sm:py-24"
+    >
+      <div data-reveal className="mx-auto flex max-w-2xl flex-col items-center gap-4 text-center">
+        <h2
+          id={`${id}-title`}
+          className="type-display text-display-xl sm:text-display-2xl lg:text-display-3xl"
+        >
+          {title} <span className="type-turn">{turn}</span>
+        </h2>
+        {body !== undefined && <p className="text-lg text-dim">{body}</p>}
       </div>
+      <div className="mt-10 sm:mt-14">{children}</div>
     </section>
   );
 }
+
+/** One step: a piece of the real interface above, what it does below. */
+function StepCard({ title, body, children }: { title: string; body: string; children: ReactNode }) {
+  return (
+    <li
+      data-reveal
+      className="flex flex-col overflow-hidden rounded-card bg-surface shadow-control ring-1 ring-fg/10"
+    >
+      <div
+        data-ui
+        className="flex min-h-70 flex-col justify-center border-b border-rule bg-surface-2 p-5"
+      >
+        {children}
+      </div>
+      <div className="flex flex-col gap-1.5 p-5 pb-6">
+        <h3 className="font-sans text-lg font-semibold tracking-tight">{title}</h3>
+        <p className="text-dim">{body}</p>
+      </div>
+    </li>
+  );
+}
+
+const panel = "rounded-control bg-surface shadow-control ring-1 ring-fg/10";
 
 export function Landing() {
   const session = useSession();
@@ -90,221 +141,254 @@ export function Landing() {
 
   return (
     <div ref={page} className="min-h-dvh overflow-x-clip">
+      <Masthead
+        floating
+        middle={
+          <>
+            <a href="#how" className={mastLinkClass}>
+              How it works
+            </a>
+            <a href="#score" className={mastLinkClass}>
+              Scoring
+            </a>
+            <a href="#kinds" className={mastLinkClass}>
+              What's covered
+            </a>
+            <a href="#faq" className={mastLinkClass}>
+              Questions
+            </a>
+          </>
+        }
+      >
+        {!signedIn && (
+          <Link reloadDocument to="/signin" className={mastLinkClass}>
+            Sign in
+          </Link>
+        )}
+        <Link
+          reloadDocument
+          to={signedIn ? "/app" : "/signup"}
+          className={`${buttonBase} ${inkLook}`}
+        >
+          {signedIn ? "Open app" : "Get started"}
+        </Link>
+      </Masthead>
+
       <main>
-        <section className="on-amber pt-[env(safe-area-inset-top)]">
-          <div className={`${bleed} pb-10 lg:pb-14`}>
-            <header className="relative z-10 flex min-h-14 items-center justify-between gap-4">
-              <Wordmark />
-              {!signedIn && (
-                <Link
-                  reloadDocument
-                  to="/signin"
-                  className="inline-flex min-h-11 items-center font-semibold decoration-2 underline-offset-4 hover:underline"
-                >
-                  Sign in
-                </Link>
-              )}
-            </header>
+        <section className="relative isolate px-3 pb-20 pt-30 text-center sm:px-6 sm:pb-28 sm:pt-34">
+          <div aria-hidden="true" className="sunrise">
+            <div data-sun className="sunrise-sun" />
+          </div>
+          <div className="mx-auto flex max-w-4xl flex-col items-center">
             <h1
-              data-hero-title
-              className="type-display -ml-[0.03em] pb-[0.06em] pt-3 text-[26vw] leading-[0.8] md:text-[14vw] min-[112rem]:text-[15.6rem]"
+              data-hero
+              className="type-display text-[clamp(2.75rem,1.3rem+6vw,5.5rem)] leading-[1.04]"
             >
-              Worth your weekend?
+              Tech events worth <br className="max-sm:hidden" />
+              <span className="marker whitespace-nowrap">your weekend.</span>
             </h1>
-            <div className="grid gap-9 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12 lg:pt-7">
-              <div className="flex flex-col items-start gap-6">
-                <p data-hero-rise className="max-w-[34ch] text-xl leading-snug lg:text-2xl">
-                  Lineup scouts hackathons, fellowships and tech events every morning, then scores
-                  each one 0 to 10 for you, with the reason why.
-                </p>
-                <div data-hero-rise className="flex w-full flex-wrap gap-3">
-                  <Link
-                    reloadDocument
-                    to={signedIn ? "/app" : "/signup"}
-                    className={`${buttonBase} ${inkLook} min-h-14 px-8 text-lg max-sm:w-full`}
-                  >
-                    {signedIn ? "Open your lineup" : "Get started"}
-                  </Link>
-                  <InstallApp className={`${buttonBase} ${ghostLook} min-h-14 max-sm:w-full`} />
-                </div>
-              </div>
-              <SampleLineup />
+            <p data-hero className="mt-5 max-w-[34rem] px-2 text-lg text-fg-soft">
+              Lineup scouts hackathons, fellowships and meetups every morning, scores each one 0 to
+              10 for you, and tells you why.
+            </p>
+            <div data-hero className="mt-7 flex flex-wrap justify-center gap-2.5">
+              <Link
+                reloadDocument
+                to={signedIn ? "/app" : "/signup"}
+                className={`${buttonBase} ${inkLook} min-h-12 px-6`}
+              >
+                {signedIn ? "Open your lineup" : "Create your lineup"}
+              </Link>
+              <InstallApp className={`${buttonBase} ${ghostLook} min-h-12 px-6`} />
             </div>
+          </div>
+          <div data-hero-window className="mx-auto mt-12 max-w-5xl sm:mt-14">
+            <SampleLineup />
           </div>
         </section>
 
-        <VerbPanel
-          className="on-ink"
-          title="We scout."
-          body="Every morning, across the places tech events get posted. Each event page is read once for everyone, and a date we can't find on it is marked unverified, never guessed."
-        >
-          <ul className="type-display text-[13vw] leading-[0.86] md:text-[6.4vw]">
-            {["Devpost", "MLH", "Luma", "CTFtime", "developers.events", "+ pages you add"].map(
-              (source, index) => (
-                <li key={source} data-slide className={index === 5 ? "text-accent" : ""}>
-                  {source}
-                </li>
-              ),
-            )}
-          </ul>
-        </VerbPanel>
-
-        <VerbPanel
-          className="bg-paper"
-          title="We score."
-          body="Ten points across four questions, asked with your interests, goal and city in mind. If you're not eligible, it scores zero."
-        >
-          <dl data-ui className="flex flex-col gap-6">
-            {PARTS.map((part) => (
-              <div key={part.label} data-reveal className="flex flex-col gap-2">
-                <div className="flex items-end justify-between gap-4">
-                  <dt className="type-display text-display-lg">{part.label}</dt>
-                  <dd className="type-display text-display-lg tabular-nums">
-                    {part.got}/{part.max}
-                  </dd>
-                </div>
-                <div aria-hidden="true" className="flex gap-1.5">
-                  {Array.from({ length: part.max }, (_, index) => (
-                    <span
-                      key={index}
-                      data-punch
-                      className={`h-7 flex-1 origin-left ${index < part.got ? "bg-accent" : "bg-surface-2"}`}
-                    />
-                  ))}
-                </div>
-                <dd>{part.why}</dd>
-              </div>
-            ))}
-          </dl>
-        </VerbPanel>
-
-        <VerbPanel
-          className="on-amber"
-          title="You go."
-          body="Save it, mark it Going, or put the deadline in your calendar. Your best new matches can also reach you by email."
-        >
-          <ul data-ui className="flex flex-col gap-3">
-            {CALENDAR.map((entry) => (
-              <li key={entry.title} data-reveal className="flex bg-paper text-ink">
-                <span className="flex w-24 shrink-0 flex-col bg-ink text-center text-paper sm:w-32">
-                  <span className="pt-2 font-bold text-accent">{entry.month}</span>
-                  <span className="type-display pb-3 pt-1 text-[4rem] leading-[0.8] tabular-nums sm:text-[5rem]">
-                    {entry.day}
-                  </span>
-                </span>
-                <span className="flex min-w-0 flex-col justify-center gap-1 px-4 sm:px-6">
-                  <span className="font-bold">{entry.what}</span>
-                  <span className="type-display text-display-md lg:text-display-lg">
-                    {entry.title}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </VerbPanel>
-
-        <section aria-labelledby="kinds" className="py-16 lg:py-28">
-          <h2
-            id="kinds"
-            data-section-title
-            className={`${bleed} type-display pb-8 text-display-xl lg:pb-12 lg:text-display-2xl`}
+        <div className="rails">
+          <Section
+            id="how"
+            title="From forty open tabs"
+            turn="to one short list."
+            body="You tell Lineup your city, your interests and one goal. It takes it from there."
           >
-            What gets scored
-          </h2>
-          <ul>
-            {KINDS.map((kind) => (
-              <li key={kind.to} data-slide>
-                <Link
-                  reloadDocument
-                  to={kind.to}
-                  className="kind-row block focus-visible:-outline-offset-4"
-                >
-                  <span
-                    className={`${bleed} grid items-center gap-x-12 gap-y-1 py-2 md:grid-cols-2 lg:py-3`}
-                  >
-                    <span className="type-display text-[17vw] leading-[0.86] md:text-[9vw] lg:text-[8vw]">
-                      {kind.name}
-                    </span>
-                    <span className="text-lg lg:text-2xl">{kind.body}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section aria-labelledby="faq" className="bg-paper">
-          <h2
-            id="faq"
-            data-section-title
-            className={`${bleed} type-display pb-8 pt-16 text-display-xl lg:pt-28 lg:text-display-2xl`}
-          >
-            Fair questions
-          </h2>
-          {HOME_FAQS.map((faq, index) => (
-            <div key={faq.question} className={index % 2 === 0 ? "bg-surface-2" : "bg-paper"}>
-              <div
-                data-reveal
-                className={`${bleed} grid gap-3 py-8 md:grid-cols-2 md:gap-12 lg:py-12`}
+            <ol className="grid gap-4 md:grid-cols-3">
+              <StepCard
+                title="It scouts"
+                body="Every morning it reads the places tech events get posted, plus any page you add. A date it can't find is marked unverified, never guessed."
               >
-                <h3 className="type-display text-display-lg lg:text-display-xl">{faq.question}</h3>
-                <p className="max-w-[62ch] text-lg">{faq.answer}</p>
-              </div>
-            </div>
-          ))}
-        </section>
+                <ul className={`${panel} divide-y divide-rule`}>
+                  {SOURCES.slice(0, 4).map((source) => (
+                    <li key={source} className="flex items-center justify-between px-4 py-2.5">
+                      <span className="font-medium">{source}</span>
+                      <CheckIcon className="size-4 text-accent-text" />
+                    </li>
+                  ))}
+                </ul>
+              </StepCard>
+              <StepCard
+                title="It scores"
+                body="Each event gets a number from 0 to 10 for you, with the reason in plain words. If you're not eligible, it scores zero."
+              >
+                <div className={`${panel} flex flex-col gap-3 p-4`}>
+                  <p className="flex items-center gap-3">
+                    <span className="type-display text-[2.75rem] leading-none text-accent-text">
+                      9
+                    </span>
+                    <span className="font-semibold leading-snug">Autonomous robotics cup</span>
+                  </p>
+                  <ScoreBars
+                    parts={{ fit: 3, payoff: 3, handsOn: 2, logistics: 1, eligible: true }}
+                  />
+                </div>
+              </StepCard>
+              <StepCard
+                title="You go"
+                body="Save it, mark it Going, or put the deadline in your calendar. Your best new matches can also reach you by email."
+              >
+                <div className={`${panel} flex flex-col gap-4 p-4`}>
+                  <p className="flex items-center gap-3">
+                    <DateTile month="Oct" day="31" />
+                    <span className="flex flex-col">
+                      <span className="font-semibold leading-snug">Apply by 31 October</span>
+                      <span className="text-dim">Autonomous robotics cup</span>
+                    </span>
+                  </p>
+                  <div aria-hidden="true" className="grid grid-cols-3 gap-2 text-center">
+                    {[
+                      { label: "Save", icon: <BookmarkIcon /> },
+                      { label: "Going", icon: <GoingIcon filled />, on: true },
+                      { label: "Calendar", icon: <CalendarIcon /> },
+                    ].map((action) => (
+                      <span
+                        key={action.label}
+                        className={`flex flex-col items-center gap-0.5 rounded-control py-2 font-medium ${action.on === true ? "bg-ink text-paper" : "ring-1 ring-inset ring-rule"}`}
+                      >
+                        {action.icon}
+                        {action.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </StepCard>
+            </ol>
+          </Section>
 
-        <section className="on-ink">
-          <div
-            className={`${bleed} grid items-center gap-x-12 gap-y-10 py-20 lg:grid-cols-[1.35fr_1fr] lg:py-32`}
+          <Section
+            id="score"
+            title="Ten points."
+            turn="Four questions."
+            body="Every score breaks down the same way, so you can disagree with it."
           >
-            <div className="flex flex-col items-start gap-8">
-              <h2 data-section-title className={`${verb} text-accent`}>
-                Find your nine.
-              </h2>
-              <div data-reveal className="flex flex-wrap items-center gap-x-8 gap-y-4">
-                <Link
-                  reloadDocument
-                  to={signedIn ? "/app" : "/signup"}
-                  className={`${buttonBase} min-h-14 bg-accent px-8 text-lg text-ink hover:bg-paper`}
-                >
-                  {signedIn ? "Go to your lineup" : "Create your lineup"}
-                </Link>
-                <p className="text-lg">City, interests and one goal. It takes thirty seconds.</p>
-              </div>
+            <dl
+              data-reveal
+              className="grid overflow-hidden rounded-card ring-1 ring-rule max-lg:divide-y max-lg:divide-rule lg:grid-cols-4 lg:divide-x lg:divide-rule"
+            >
+              {QUESTIONS.map((question) => (
+                <div key={question.label} className="flex flex-col p-6 lg:p-7">
+                  <dt className="order-2 mt-3 font-semibold">{question.label}</dt>
+                  <dd className="order-1 flex items-baseline gap-2">
+                    <span className="type-display text-[3.5rem] leading-none">
+                      {question.points}
+                    </span>
+                    <span className="text-dim">points</span>
+                  </dd>
+                  <dd className="order-3 mt-1 text-dim">{question.body}</dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
+
+          <Section id="kinds" title="Hackathons to Erasmus," turn="one ranking.">
+            <ul
+              data-reveal
+              className="grid gap-px overflow-hidden rounded-card bg-rule ring-1 ring-rule sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {KINDS.map((kind) => (
+                <li key={kind.to} className="bg-surface">
+                  <Link
+                    reloadDocument
+                    to={kind.to}
+                    className="group flex h-full flex-col gap-1.5 p-6 transition-colors duration-150 hover:bg-surface-2 focus-visible:-outline-offset-2 lg:p-7"
+                  >
+                    <span className="flex items-baseline justify-between gap-4">
+                      <span className="text-lg font-semibold tracking-tight">{kind.name}</span>
+                      <span
+                        aria-hidden="true"
+                        className="text-accent-text transition-transform duration-200 ease-out group-hover:translate-x-1"
+                      >
+                        →
+                      </span>
+                    </span>
+                    <span className="text-dim">{kind.body}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+
+          <Section id="faq" title="Fair questions," turn="straight answers.">
+            <div data-reveal className="mx-auto max-w-3xl">
+              <FaqList faqs={HOME_FAQS} />
             </div>
-            <TicketHand />
+          </Section>
+        </div>
+
+        <section className="px-3 pb-3 sm:px-6 sm:pb-6">
+          <div className="dusk mx-auto flex max-w-[88rem] flex-col items-center gap-6 rounded-[1.75rem] px-5 pb-28 pt-24 text-center sm:pb-40 sm:pt-32">
+            <h2
+              data-reveal
+              className="type-display text-[clamp(2.5rem,1.4rem+4.5vw,4.75rem)] leading-[1.05]"
+            >
+              Your next weekend, <br className="max-sm:hidden" />
+              <span className="italic">already sorted.</span>
+            </h2>
+            <p data-reveal className="text-lg text-white/85">
+              City, interests and one goal. It takes thirty seconds.
+            </p>
+            <div data-reveal>
+              <Link
+                reloadDocument
+                to={signedIn ? "/app" : "/signup"}
+                className={`${buttonBase} min-h-12 bg-paper px-6 text-ink hover:bg-paper/90`}
+              >
+                {signedIn ? "Go to your lineup" : "Get your lineup"}
+              </Link>
+            </div>
           </div>
         </section>
       </main>
-      <footer className="on-amber overflow-hidden">
-        <div
-          className={`${bleed} flex flex-col gap-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8`}
-        >
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-8 font-semibold">
-            {[
-              { to: "/guides", label: "Guides" },
-              { to: "/how-scoring-works", label: "How scoring works" },
-              { to: "/tech-opportunities-for-students", label: "Students" },
-              { to: "/privacy", label: "Privacy" },
-            ].map((link) => (
-              <Link
-                key={link.to}
-                reloadDocument
-                to={link.to}
-                className="inline-flex min-h-11 items-center decoration-2 underline-offset-4 hover:underline"
-              >
-                {link.label}
-              </Link>
+
+      <footer className="rails border-x-0! px-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-10 sm:px-8 sm:pt-14">
+        <div className="grid gap-10 sm:grid-cols-[1.4fr_2fr]">
+          <div className="flex flex-col items-start gap-2">
+            <Wordmark />
+            <p className="max-w-[30ch] text-dim">
+              Tech events, scouted every morning and scored for you.
+            </p>
+          </div>
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            {FOOTER.map((column) => (
+              <div key={column.title}>
+                <p className="font-semibold">{column.title}</p>
+                <ul className="mt-1">
+                  {column.links.map((link) => (
+                    <li key={link.to}>
+                      <Link
+                        reloadDocument
+                        to={link.to}
+                        className="inline-flex min-h-10 items-center text-dim transition-colors duration-150 hover:text-fg"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </nav>
-          <p
-            aria-hidden="true"
-            data-footer-mark
-            className="type-display -mb-[0.02em] -ml-[0.03em] whitespace-nowrap text-[38vw] leading-[0.74]"
-          >
-            Lineup.
-          </p>
         </div>
       </footer>
     </div>

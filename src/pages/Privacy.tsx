@@ -27,7 +27,7 @@ export function Privacy() {
     </a>
   );
   return (
-    <div className="min-h-dvh">
+    <div className="first-light min-h-dvh">
       <Masthead />
       <main className="mx-auto flex max-w-2xl flex-col gap-10 px-4 pb-20 pt-12 text-lg leading-relaxed sm:px-6">
         <header className="flex flex-col gap-4">

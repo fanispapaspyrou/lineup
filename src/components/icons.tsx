@@ -20,7 +20,7 @@ export function BookmarkIcon({ filled = false, className = "size-5" }: IconProps
   );
 }
 
-/** Going: an admission ticket with notched sides and a perforation, like the lineup's tickets. */
+/** Going: an admission ticket with notched sides and a perforation, the plain sign for a place kept. */
 export function GoingIcon({ filled = false, className = "size-5" }: IconProps) {
   return (
     <svg {...base} className={className}>
@@ -30,7 +30,7 @@ export function GoingIcon({ filled = false, className = "size-5" }: IconProps) {
       />
       <path
         d="M14.5 8v1.5M14.5 11.25v1.5M14.5 14.5V16"
-        stroke={filled ? "var(--color-accent)" : "currentColor"}
+        stroke={filled ? "var(--color-ink)" : "currentColor"}
       />
     </svg>
   );
@@ -51,6 +51,14 @@ export function DismissIcon({ className = "size-5" }: IconProps) {
     <svg {...base} className={className}>
       <path d="M10.6 5.6A9.8 9.8 0 0 1 12 5.5c5 0 8.5 4.5 9.5 6.5a14 14 0 0 1-2.4 3.2M6.6 6.6C4.4 8 3 10.2 2.5 12c1 2 4.5 6.5 9.5 6.5 1.8 0 3.4-.6 4.8-1.5" />
       <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
+    </svg>
+  );
+}
+
+export function CheckIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
     </svg>
   );
 }

@@ -135,11 +135,6 @@ export function flyIntoCards(list: HTMLElement, landing: Map<number, Landing>): 
   if (reducedMotion()) return;
   const cards = [...list.querySelectorAll<HTMLElement>("li[data-event-id]")].slice(0, 12);
   cards.forEach((card, index) => {
-    // Unmasked and without its hover transition until the last tween on this card settles.
-    card.classList.add("ticket-flying");
-    gsap.delayedCall(1.7 + index * 0.05, () => {
-      card.classList.remove("ticket-flying");
-    });
     const id = Number(card.dataset.eventId);
     const title = card.querySelector<HTMLElement>("h2");
     const from = landing.get(id);

@@ -1,124 +1,129 @@
 @import "tailwindcss";
 
 /* Self-hosted fonts (OFL, from Google Fonts): the demo and the installed PWA need no CDN.
-   Sofia Sans Extra Condensed is the poster face (headlines, titles, numerals), Sofia Sans the
-   text face. Both carry Greek, because event titles do. */
+   Noto Serif Display (condensed) sets headlines and scores, Manrope everything else. Both carry
+   Greek, because event titles do. */
 @font-face {
-  font-family: "Sofia Sans";
+  font-family: "Manrope";
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/sofia-latin.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("/fonts/manrope-greek.woff2") format("woff2");
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
 }
 @font-face {
-  font-family: "Sofia Sans";
+  font-family: "Manrope";
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/sofia-latin-ext.woff2") format("woff2");
+  src: url("/fonts/manrope-latin-ext.woff2") format("woff2");
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
     U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
     U+A720-A7FF;
 }
 @font-face {
-  font-family: "Sofia Sans";
+  font-family: "Manrope";
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/sofia-greek.woff2") format("woff2");
-  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
-}
-@font-face {
-  font-family: "Sofia Sans Extra Condensed";
-  font-style: normal;
-  font-weight: 400 900;
-  font-display: swap;
-  src: url("/fonts/sofia-xcond-latin.woff2") format("woff2");
+  src: url("/fonts/manrope-latin.woff2") format("woff2");
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Sofia Sans Extra Condensed";
+  font-family: "Noto Serif Display";
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400 600;
   font-display: swap;
-  src: url("/fonts/sofia-xcond-latin-ext.woff2") format("woff2");
+  src: url("/fonts/serif-greek.woff2") format("woff2");
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: "Noto Serif Display";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/serif-latin-ext.woff2") format("woff2");
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
     U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
     U+A720-A7FF;
 }
 @font-face {
-  font-family: "Sofia Sans Extra Condensed";
+  font-family: "Noto Serif Display";
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400 600;
   font-display: swap;
-  src: url("/fonts/sofia-xcond-greek.woff2") format("woff2");
-  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+  src: url("/fonts/serif-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Noto Serif Display";
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/fonts/serif-italic-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Art direction (PRODUCT.md): amber and paper. Flat amber fields, white tickets on a light
-   ground, ink type set like a street poster. */
+/* Art direction (PRODUCT.md): a white page, near-black ink, hairlines, and the sunrise the scout
+   works by. Ember is the one accent: strong scores, links, the second half of a heading. */
 @theme {
-  --font-sans: "Sofia Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-head: "Sofia Sans Extra Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-head: "Noto Serif Display", "Iowan Old Style", Georgia, ui-serif, serif;
 
-  --color-ground: #eeeeea;
+  --color-ground: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-2: #e2e2dc;
-  --color-fg: #161616;
-  --color-fg-soft: #3a3a38;
-  /* Secondary text: 6.2:1 on the ground, 7.2:1 on white. */
-  --color-dim: #565652;
-  --color-rule: #cfcfc8;
-  /* Amber is a field, never a text colour on a light ground: ink sits on it (11:1). */
-  --color-accent: #ffb81c;
-  /* The readable amber for the few words that need it on light (6.9:1 on white). */
-  --color-accent-text: #7a5000;
-  --color-accent-soft: rgb(255 184 28 / 0.45);
+  --color-surface-2: #f6f6f8;
+  --color-fg: #1a1a1e;
+  --color-fg-soft: #3c3c43;
+  /* Secondary text: 6.3:1 on white, 5.8:1 on surface-2. */
+  --color-dim: #5d5d66;
+  --color-rule: #e6e6ea;
+  /* Ember for fills and marks; text uses the darker one (5.4:1 on white). */
+  --color-accent: #f0531c;
+  --color-accent-text: #c0390b;
+  --color-accent-soft: rgb(240 83 28 / 0.22);
+  /* The highlighter behind one phrase, always under ink. */
+  --color-marker: #ffd07f;
   --color-danger: #b3261e;
-  /* Constants that do not flip inside .on-ink / .on-amber. */
+  /* Constants that do not flip inside .on-ink. */
   --color-paper: #ffffff;
-  --color-ink: #161616;
-  --color-ink-dim: #565652;
+  --color-ink: #1a1a1e;
   --color-ink-danger: #b3261e;
 
-  /* Opportunity families. Colour names a family, never a score. */
-  --color-line-build: #d8402f;
-  --color-line-learn: #1f66d1;
-  --color-line-fund: #1c8a4d;
-  --color-line-go: #b3317a;
-
-  /* Extra condensed type needs size: these run about a third larger than a normal grotesk. */
-  --text-title: 1.75rem;
-  --text-title--line-height: 1;
-  --text-display-md: 1.75rem;
-  --text-display-md--line-height: 1;
-  --text-display-lg: 2.25rem;
-  --text-display-lg--line-height: 0.96;
-  --text-display-xl: 3rem;
-  --text-display-xl--line-height: 0.92;
-  --text-display-2xl: 4rem;
-  --text-display-2xl--line-height: 0.88;
-  --text-display-3xl: 5.5rem;
-  --text-display-3xl--line-height: 0.86;
-  --leading-numeral: 0.8;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.35;
+  --text-display-md: 1.375rem;
+  --text-display-md--line-height: 1.25;
+  --text-display-lg: 1.75rem;
+  --text-display-lg--line-height: 1.15;
+  --text-display-xl: 2.25rem;
+  --text-display-xl--line-height: 1.12;
+  --text-display-2xl: 2.625rem;
+  --text-display-2xl--line-height: 1.1;
+  --text-display-3xl: 3.25rem;
+  --text-display-3xl--line-height: 1.08;
+  --leading-numeral: 1;
 
   /* The one page grid: masthead, landing and app share these edges. */
-  --container-page: 76rem;
+  --container-page: 70rem;
 
-  --shadow-toast: 0 16px 40px -12px rgb(0 0 0 / 0.35);
+  --shadow-toast: 0 16px 40px -12px rgb(26 26 30 / 0.35);
   --shadow-focus: 0 0 0 3px var(--color-accent-soft);
-  --shadow-control: none;
+  --shadow-control: 0 1px 2px rgb(26 26 30 / 0.06), 0 1px 1px rgb(26 26 30 / 0.04);
+  /* Things that float over the page: the nav, the app window. */
+  --shadow-float: 0 0 0 1px rgb(26 26 30 / 0.07), 0 10px 30px -14px rgb(90 34 10 / 0.35);
+  --shadow-window: 0 0 0 1px rgb(26 26 30 / 0.08), 0 40px 80px -32px rgb(110 40 10 / 0.45);
 
-  /* Square everywhere: tickets are cut, not moulded. */
-  --radius-control: 0px;
-  --radius-card: 0px;
+  --radius-control: 10px;
+  --radius-card: 16px;
   --radius-pill: 999px;
 
   /* A strong ease-out: UI responds at once, then settles (Tailwind's ease-out uses it too). */
@@ -133,37 +138,123 @@
   --animate-progress: progress 40s cubic-bezier(0.15, 0.55, 0.3, 1) both;
 }
 
-/* A solid panel in another palette colour: everything inside reads the same tokens. */
+/* A dark panel: everything inside reads the same tokens. */
 .on-ink {
-  --color-ground: #161616;
-  --color-surface: #242423;
-  --color-surface-2: #323230;
+  --color-ground: #1a1a1e;
+  --color-surface: #26262b;
+  --color-surface-2: #323238;
   --color-fg: #ffffff;
-  --color-fg-soft: #e2e2dc;
-  --color-dim: #b9b9b2;
-  --color-rule: #3f3f3c;
-  --color-accent-text: #ffb81c;
+  --color-fg-soft: #e6e6ea;
+  --color-dim: #bdbdc6;
+  --color-rule: #3f3f46;
+  --color-accent-text: #ffb27d;
   --color-danger: #ff8a7c;
   background: var(--color-ground);
   color: var(--color-fg);
 }
-.on-amber {
-  --color-ground: #ffb81c;
-  --color-surface: #ffffff;
-  --color-surface-2: #ffd06a;
-  --color-dim: #3d2e08;
-  --color-rule: #d99700;
-  --color-accent-text: #161616;
-  --color-danger: #8a1610;
-  background: var(--color-ground);
-  color: var(--color-fg);
-}
 
-/* Display type: extra condensed and heavy, set tight like a street poster. */
+/* Display type: a light condensed serif, set tight. */
 @utility type-display {
   font-family: var(--font-head);
-  font-weight: 850;
-  letter-spacing: -0.015em;
+  font-weight: 450;
+  letter-spacing: -0.022em;
+}
+
+/* The second half of a heading, in italic ember. */
+@utility type-turn {
+  font-style: italic;
+  color: var(--color-accent-text);
+}
+
+/* The highlighter: one phrase per page. */
+@utility marker {
+  display: inline-block;
+  padding: 0 0.14em 0.08em;
+  margin-inline: -0.04em;
+  border-radius: 0.14em;
+  background: var(--color-marker);
+  font-style: italic;
+}
+
+/* The sunrise: layered glows under a fine grain, fading back into the white page. */
+.sunrise {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(
+    #fff 0%,
+    #fff6f1 26%,
+    #ffe3d3 52%,
+    #ffc9a4 74%,
+    #ffe9dc 90%,
+    #fff 100%
+  );
+}
+.sunrise-sun {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  width: max(70rem, 92%);
+  aspect-ratio: 2.1;
+  translate: -50% 0;
+  background: radial-gradient(
+    closest-side,
+    #ff7a35 0%,
+    rgb(255 138 76 / 0.85) 24%,
+    rgb(255 178 125 / 0.55) 48%,
+    rgb(255 208 190 / 0.25) 72%,
+    transparent 100%
+  );
+}
+.sunrise::after,
+.dusk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .12 0 0 0 0 .04 0 0 0 .9 -.28'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.32;
+  mask: linear-gradient(transparent 8%, #000 60%, transparent 98%);
+}
+.sunrise::after {
+  z-index: auto;
+}
+/* The same light over the app's header, only a trace of it. */
+.first-light {
+  background: linear-gradient(#ffe9dc, #fff8f4 55%, transparent) 0 0 / 100% 15rem no-repeat;
+}
+/* The closing sheet: the evening before. */
+.dusk {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(
+      75% 85% at 50% 118%,
+      #ff7a35 0%,
+      #d9481a 28%,
+      rgb(122 34 24 / 0.75) 58%,
+      transparent 100%
+    ),
+    #1f1418;
+}
+.dusk::after {
+  opacity: 0.5;
+  mask: none;
+}
+
+/* The page frame: two hairlines run the length of the page, sections are ruled across them. */
+.rails {
+  position: relative;
+  margin-inline: auto;
+  width: min(100%, var(--container-page));
+}
+@media (min-width: 72rem) {
+  .rails {
+    border-inline: 1px solid var(--color-rule);
+  }
 }
 
 /* Figures that line up: dates, deadlines, counts. */
@@ -211,8 +302,8 @@
     text-wrap: balance;
   }
   ::selection {
-    background: var(--color-ink);
-    color: var(--color-accent);
+    background: var(--color-marker);
+    color: var(--color-ink);
   }
   input,
   textarea,
@@ -226,7 +317,7 @@
     }
   }
   :focus-visible {
-    outline: 3px solid var(--color-fg);
+    outline: 2px solid var(--color-accent-text);
     outline-offset: 2px;
   }
   a {
@@ -281,29 +372,10 @@
   }
 }
 
-/* The now marker: a slow ring that says "live" without blinking. */
-@keyframes now-ring {
-  0% {
-    transform: scale(1);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-@utility animate-now {
-  animation: now-ring 2.4s var(--ease-out) infinite;
-}
-
-/* The scoring board: type sized from its own width, so it reads the same on a 320 px phone and
-   a desktop column. Acts are inline blocks so GSAP can fly them between tiers. */
+/* The scoring board: type sized from its own width, so it reads the same on a 320 px phone and a
+   desktop column. Acts are inline blocks so GSAP can fly them between tiers. */
 .poster {
   container-type: inline-size;
-}
-.poster-place {
-  font-size: clamp(2.25rem, 9cqi, 4rem);
-  line-height: 1;
 }
 .poster-act {
   display: inline-block;
@@ -312,50 +384,40 @@
 .poster-t1,
 .poster-t2 {
   font-family: var(--font-head);
-  font-weight: 850;
-  letter-spacing: -0.015em;
+  font-weight: 450;
+  letter-spacing: -0.02em;
 }
 .poster-t0 {
-  font-size: clamp(2.5rem, 12cqi, 6rem);
-  line-height: 1;
+  font-size: clamp(1.75rem, 5cqi, 3rem);
+  line-height: 1.12;
 }
 .poster-t1 {
-  font-size: clamp(1.75rem, 7cqi, 3.75rem);
-  line-height: 1.04;
+  font-size: clamp(1.375rem, 3.2cqi, 2rem);
+  line-height: 1.2;
 }
 .poster-t2 {
-  font-size: clamp(1.375rem, 4.6cqi, 2.25rem);
-  line-height: 1.1;
+  font-size: clamp(1.125rem, 2.2cqi, 1.375rem);
+  line-height: 1.3;
 }
 .poster-t3 {
   font-size: 1rem;
   color: var(--color-dim);
 }
 .poster-name {
-  background: linear-gradient(var(--color-accent), var(--color-accent)) 0 100% / 0% 0.08em no-repeat;
-  transition:
-    color 250ms var(--ease-out),
-    background-size 450ms var(--ease-out);
+  border-radius: 0.14em;
+  box-decoration-break: clone;
+  background: linear-gradient(var(--color-marker), var(--color-marker)) 0 50% / 0% 100% no-repeat;
+  transition: background-size 450ms var(--ease-out);
 }
-/* The act the AI is reading right now: lit and underlined. */
+/* The event the AI is reading right now: highlighted. */
 .is-reading .poster-name {
-  color: var(--color-accent);
-  background-size: 100% 0.08em;
+  background-size: 100% 100%;
 }
-/* The score stamped on an act when the lineup lands. */
+/* The score that lands beside a title. */
 .poster-stamp {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.6em;
-  height: 1.6em;
-  margin-inline-end: 0.3em;
-  padding-inline: 0.2em;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-ink);
-  font-size: 0.5em;
-  line-height: 1;
-  vertical-align: 0.45em;
+  display: inline-block;
+  margin-inline-end: 0.35em;
+  color: var(--color-accent-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -377,110 +439,22 @@
   animation: shimmer 1.6s linear infinite;
 }
 
-/* A ticket: a body and a stub, each cut with half a punch hole where they meet, so the stub can
-   tear away along the perforation. Placement (rest, hover) belongs to the li, FLIP too. */
-.ticket {
-  --stub: 5.5rem;
-  --notch: 0.7rem;
-  position: relative;
-}
-.ticket-lead {
-  --stub: 6.5rem;
-}
-.ticket-small {
-  --stub: 4.5rem;
-  --notch: 0.5rem;
-}
-@media (min-width: 64rem) {
-  .ticket-lead {
-    --stub: 12rem;
-    --notch: 1.1rem;
-  }
-  .ticket-poster {
-    --stub: 8rem;
-  }
-}
-.ticket-body {
-  mask:
-    radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) 0 0 / 100% 51% no-repeat,
-    radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) 0 100% / 100% 51% no-repeat;
-}
-.ticket-stub {
-  position: relative;
-  flex: none;
-  width: var(--stub);
-  transform-origin: 0 100%;
-  transition: transform 260ms var(--ease-out);
-  mask:
-    radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) 0 0 / 100% 51% no-repeat,
-    radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) 0 100% / 100% 51% no-repeat;
-}
-/* The perforation: round holes that show what is behind the ticket. */
-.ticket-stub::before {
-  content: "";
-  position: absolute;
-  inset-block: calc(var(--notch) + 0.35rem);
-  left: -2px;
-  width: 4px;
-  background: radial-gradient(circle 2px, var(--color-ground) 95%, #0000) 0 0 / 4px 10px repeat-y;
-}
-/* Hover loosens the stub: the part you would tear. */
-@media (hover: hover) and (pointer: fine) {
-  .ticket-shell:hover .ticket-stub {
-    transform: rotate(2.2deg);
-  }
-  .event-row:hover article {
-    background: color-mix(in srgb, var(--color-accent) 26%, var(--color-paper));
-  }
-}
-.ticket-shell:has(.ticket-open:focus-visible) .ticket-stub {
-  transform: rotate(2.2deg);
-}
-.ticket-open:focus-visible {
+/* A card or row whose title opens the details: the whole of it is the target. */
+.event-open:focus-visible {
   outline: none;
 }
-.ticket:has(.ticket-open:focus-visible),
-.event-row:has(.ticket-open:focus-visible) article {
-  outline: 3px solid var(--color-fg);
-  outline-offset: 3px;
+.event-item:has(.event-open:focus-visible) {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
 }
-/* On ink, an ink stub would vanish: the hand's 8+ stubs print in amber. */
-.ticket-hand .ticket-stub {
-  background: var(--color-accent);
-  color: var(--color-ink);
+.event-row:has(.event-open:focus-visible) {
+  outline-offset: -2px;
 }
-.ticket-hand .ticket-body {
-  padding-block: 1.25rem;
-}
-/* State as a mark: a rubber stamp that lands on the ticket. */
-.ticket-stamp {
-  border: 4px solid currentColor;
-  transform: rotate(-8deg);
-  animation: stamp 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
-}
-@keyframes stamp {
-  from {
-    opacity: 0;
-    transform: rotate(-14deg) scale(1.9);
-  }
-}
-/* While the scoring board hands off, a ticket's title flies in from outside it: lift the masks so
-   the flight isn't clipped. */
-.ticket-flying .ticket-body,
-.ticket-flying .ticket-stub {
-  mask: none;
-}
-/* Dealing: tickets land one after another, a little askew, then square up. */
 @keyframes deal {
   from {
     opacity: 0;
-    transform: translateY(2.5rem) rotate(2.5deg);
+    transform: translateY(1rem);
   }
-}
-/* A ticket placeholder or empty state: the outline of a ticket not yet printed. */
-.ticket-outline {
-  background: var(--color-surface);
-  border-radius: var(--radius-card);
 }
 
 /* The details panel: a side drawer on wide screens, a bottom sheet on phones. */
@@ -540,42 +514,19 @@
   }
 }
 
-/* Tickets arriving on the wall one after another. No fill after the end: a ticket's menus must
-   not be clipped or transformed once it has landed. */
+/* The list arriving, one item after another. No fill after the end: a card's menus must not be
+   clipped or transformed once it has landed. */
 .lineup-print > ol > li {
-  animation: deal 520ms var(--ease-out) backwards;
+  animation: deal 420ms var(--ease-out) backwards;
 }
 .lineup-print > ol > li:nth-child(2) {
-  animation-delay: 70ms;
+  animation-delay: 60ms;
 }
 .lineup-print > ol > li:nth-child(3) {
-  animation-delay: 140ms;
+  animation-delay: 120ms;
 }
-.lineup-print > ol > li:nth-child(4) {
-  animation-delay: 200ms;
-}
-.lineup-print > ol > li:nth-child(n + 5) {
-  animation-delay: 240ms;
-}
-
-/* The landing's list of kinds: an amber bar fills the row under the pointer. */
-.kind-row {
-  position: relative;
-  isolation: isolate;
-}
-.kind-row::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--color-accent);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  transition: transform 320ms var(--ease-out);
-}
-.kind-row:hover::before,
-.kind-row:focus-visible::before {
-  transform: scaleX(1);
+.lineup-print > ol > li:nth-child(n + 4) {
+  animation-delay: 170ms;
 }
 
 /* FAQ answers open under their question: the row grows to the answer's height (grid 0fr -> 1fr),
@@ -669,7 +620,6 @@
   }
   .animate-ping,
   .animate-pulse,
-  .animate-now,
   .skeleton {
     animation: none;
   }
@@ -695,16 +645,6 @@
     from {
       opacity: 0;
     }
-  }
-  /* Tickets: the stub stays put. */
-  .ticket-stub,
-  .ticket-shell:hover .ticket-stub,
-  .ticket-shell:has(.ticket-open:focus-visible) .ticket-stub {
-    transform: none;
-    transition: none;
-  }
-  .ticket-stamp {
-    animation: none;
   }
   /* FAQ: answers appear with a fade, no growing row or turning sign. */
   .faq-panel,
