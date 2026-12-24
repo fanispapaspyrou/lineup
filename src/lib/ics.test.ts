@@ -107,8 +107,7 @@ describe("buildIcs", () => {
   it("omits unsafe URL schemes and CRLF-injected URLs from the URL property", () => {
     const js = buildIcs({ ...base, url: "javascript:alert(1)" }, now) ?? "";
     expect(js).not.toContain("\r\nURL:");
-    const crlf =
-      buildIcs({ ...base, url: "https://example.test/ok\r\nBEGIN:VALARM" }, now) ?? "";
+    const crlf = buildIcs({ ...base, url: "https://example.test/ok\r\nBEGIN:VALARM" }, now) ?? "";
     expect(crlf).not.toContain("\r\nBEGIN:VALARM");
     expect(crlf).not.toContain("\r\nURL:");
     expect(safeHttpUrl("https://example.test/a")).toBe("https://example.test/a");

@@ -271,7 +271,8 @@ function Reason({ event, className = "" }: { event: FeedEvent; className?: strin
 }
 
 /** Opens the details; stretched over the whole ticket or row. */
-function OpenTitle({ event, onOpen }: { event: FeedEvent; onOpen: (event: FeedEvent) => void }) {
+function OpenTitle({ event, onOpen }: Pick<EventCardProps, "event" | "onOpen">) {
+  if (onOpen === undefined) return event.title;
   return (
     <button
       type="button"
@@ -291,12 +292,16 @@ const itemProps = (event: FeedEvent) => ({
   "data-event-id": event.id,
   "data-recommendation": !event.addedByMe && event.scoreSource === "llm" ? "" : undefined,
   "data-flip-id": event.id,
+  "data-ticket": "",
 });
 
 export interface EventCardProps {
   event: FeedEvent;
   onStatus: StatusHandler;
-  onOpen: (event: FeedEvent) => void;
+  /** Left out where there are no details to open (the landing's samples). */
+  onOpen?: (event: FeedEvent) => void;
+  /** Printed on an amber field, where an amber stub would disappear: the stub goes ink. */
+  onAmber?: boolean;
   /** The best match, printed large. */
   lead?: boolean;
   /** Grid placement from the list. */
@@ -312,6 +317,7 @@ export function EventCard({
   onStatus,
   onOpen,
   lead = false,
+  onAmber = false,
   className = "",
 }: EventCardProps) {
   const bill = billing(event);
@@ -322,7 +328,11 @@ export function EventCard({
   const parts = event.scoreSource === "llm" ? event.scoreParts : null;
   const top = bill === "headliner";
   const body = lead && top ? "bg-accent" : "bg-paper";
-  const stub = top ? (lead ? "bg-ink text-accent" : "bg-accent text-ink") : "bg-paper text-ink";
+  const stub = top
+    ? lead || onAmber
+      ? "bg-ink text-accent"
+      : "bg-accent text-ink"
+    : "bg-paper text-ink";
   return (
     <li className={`ticket-shell flex min-w-0 ${className}`} {...itemProps(event)}>
       <article
@@ -340,7 +350,7 @@ export function EventCard({
             id={`ticket-${String(event.id)}`}
             className={`type-display break-words ${lead ? "text-display-lg sm:text-display-xl lg:text-display-2xl" : "text-title sm:text-[2rem]"}`}
           >
-            <OpenTitle event={event} onOpen={onOpen} />
+            <OpenTitle event={event} {...(onOpen === undefined ? {} : { onOpen })} />
           </h2>
           <Notices event={event} closing={closing} />
           <div data-fly-part>
@@ -426,7 +436,7 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
         <div className="grid min-w-0 flex-1 items-center gap-x-6 gap-y-1.5 px-4 py-3 sm:grid-cols-[1fr_auto] lg:grid-cols-[minmax(0,5fr)_minmax(0,5fr)_8.5rem_auto]">
           <div className="flex min-w-0 flex-col gap-1">
             <h2 id={`ticket-${String(event.id)}`} className="type-display break-words text-title">
-              <OpenTitle event={event} onOpen={onOpen} />
+              <OpenTitle event={event} {...(onOpen === undefined ? {} : { onOpen })} />
             </h2>
             <p className="flex flex-wrap items-baseline gap-x-3" data-fly-part>
               <TypeAndPlace event={event} />

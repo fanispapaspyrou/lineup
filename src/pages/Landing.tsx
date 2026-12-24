@@ -1,300 +1,306 @@
-import { useCallback, useRef, useState } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
-import { EventCard } from "../components/EventCard.tsx";
 import { InstallApp } from "../components/InstallApp.tsx";
-import { LandingRoute } from "../components/LandingRoute.tsx";
-import { accentLook, buttonBase, ghostLook, pageClass, Wordmark } from "../components/ui.tsx";
+import { SampleLineup } from "../components/SampleLineup.tsx";
+import { buttonBase, ghostLook, Wordmark } from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
-import { FaqList } from "../components/FaqList.tsx";
 import { HOME_FAQS } from "../seo/content.ts";
-import type { FeedEvent } from "../shared/api.ts";
 import { useLandingMotion } from "./landing-motion.ts";
 
-const STEPS = [
-  { title: "Tell us what you're after", body: "City, interests and one goal. Thirty seconds." },
-  { title: "We scout every morning", body: "Read once for everyone, facts checked on the page." },
-  { title: "You get a score", body: "0 to 10 for you, with the reason why." },
+/** The poster runs edge to edge: one pair of margins, no centred column. */
+const bleed = "mx-auto w-full max-w-[112rem] px-4 sm:px-6 lg:px-8";
+const verb = "type-display text-[25vw] leading-[0.8] lg:text-[15vw]";
+const inkLook = "bg-ink text-accent hover:bg-paper hover:text-ink";
+
+const PARTS = [
+  { label: "Topic fit", got: 3, max: 3, why: "It's one of the interests you picked." },
+  { label: "Payoff", got: 3, max: 3, why: "A real prize, money, or people worth meeting." },
+  { label: "Hands-on", got: 2, max: 2, why: "You build something, not only listen." },
+  { label: "Getting there", got: 1, max: 2, why: "Near you, online, or with the trip paid for." },
 ];
 
-const CALLOUTS = [
-  { title: "Score out of 10", body: "Itemised: topic, payoff, hands-on, getting there." },
-  { title: "Why it fits you", body: "One line, written for your profile." },
-  { title: "Deadlines up front", body: "Checked on the event page, never guessed." },
-  { title: "Who's going", body: "Opt in, and see who else is going." },
+const KINDS = [
+  {
+    to: "/hackathons",
+    name: "Hackathons",
+    body: "In Greece and beyond, from one night to a week.",
+  },
+  {
+    to: "/online-hackathons",
+    name: "Online builds",
+    body: "Join from home, if the prize is worth it.",
+  },
+  {
+    to: "/tech-competitions",
+    name: "Competitions",
+    body: "Robotics, security, data and algorithms.",
+  },
+  { to: "/fellowships", name: "Fellowships", body: "Funded programmes, matched to your stage." },
+  {
+    to: "/internships-for-students",
+    name: "Internships",
+    body: "Student roles you can still apply to.",
+  },
+  {
+    to: "/erasmus-and-exchanges",
+    name: "Erasmus+",
+    body: "Exchanges and projects with travel covered.",
+  },
 ];
 
-// Synthetic: the sample ticket on the landing, marked "Sample" beside it.
-const SAMPLE_TICKET: FeedEvent = {
-  id: -1,
-  title: "Autonomous robotics cup",
-  type: "competition",
-  organiser: null,
-  url: "https://example.com",
-  registerUrl: null,
-  startsAt: "2027-02-20T08:00:00Z",
-  endsAt: "2027-02-21T16:00:00Z",
-  timezone: "Europe/Athens",
-  locationText: "Athens",
-  city: "Athens",
-  country: "Greece",
-  isOnline: false,
-  accessType: "application",
-  applyDeadline: "2027-01-31T21:59:00Z",
-  resultsDate: null,
-  cost: null,
-  travelSupport: null,
-  prizes: null,
-  eligibility: null,
-  selectivity: null,
-  summary: null,
-  tags: [],
-  unverifiedFields: [],
-  tier: "local",
-  score: 9,
-  reason: "Your goal is to win a robotics competition this year, and it's in Athens.",
-  scoreParts: { fit: 3, payoff: 3, handsOn: 2, logistics: 1, eligible: true },
-  scoreSource: "llm",
-  status: null,
-  addedByMe: false,
-  goingCount: 4,
-};
+const CALENDAR = [
+  { day: "31", month: "Oct", what: "Apply by", title: "Autonomous robotics cup" },
+  { day: "15", month: "Oct", what: "Starts", title: "48-hour AI build sprint" },
+  { day: "10", month: "Oct", what: "Apply by", title: "Founder fellowship, autumn cohort" },
+];
 
-const noop = () => undefined;
+/** A full-bleed panel that opens with one giant verb. */
+function VerbPanel({
+  title,
+  body,
+  className,
+  children,
+}: {
+  title: string;
+  body: string;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={className}>
+      <div className={`${bleed} grid gap-8 py-16 lg:grid-cols-2 lg:gap-12 lg:py-28`}>
+        <div className="flex flex-col gap-6 lg:justify-between">
+          <h2 data-section-title className={verb}>
+            {title}
+          </h2>
+          <p data-reveal className="max-w-[34ch] text-xl sm:text-2xl">
+            {body}
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-col justify-end">{children}</div>
+      </div>
+    </section>
+  );
+}
 
 export function Landing() {
   const session = useSession();
   const signedIn = session.status === "signed-in";
-  const primary = signedIn
-    ? { to: "/app", label: "Open your lineup" }
-    : { to: "/signup", label: "Get started" };
   const page = useRef<HTMLDivElement>(null);
-  // The diagram starts scoring once the hero entrance hands over to it.
-  const [routeReady, setRouteReady] = useState(false);
-  const onRouteReady = useCallback(() => {
-    setRouteReady(true);
-  }, []);
-  useLandingMotion(page, onRouteReady);
+  useLandingMotion(page);
 
   return (
     <div ref={page} className="min-h-dvh overflow-x-clip">
       <main>
-        <section className="pt-[env(safe-area-inset-top)]">
-          <div className={pageClass}>
-            <header data-hero-chrome className="flex min-h-16 items-center justify-between gap-4">
+        <section className="on-amber pt-[env(safe-area-inset-top)]">
+          <div className={`${bleed} pb-10 lg:pb-14`}>
+            <header className="flex min-h-14 items-center justify-between gap-4">
               <Wordmark />
               {!signedIn && (
                 <Link
                   reloadDocument
                   to="/signin"
-                  className="-mr-3 inline-flex min-h-11 items-center rounded-control px-3 font-semibold text-dim transition-colors duration-150 hover:bg-surface hover:text-fg"
+                  className="inline-flex min-h-11 items-center font-semibold decoration-2 underline-offset-4 hover:underline"
                 >
                   Sign in
                 </Link>
               )}
             </header>
-
-            <div className="grid grid-cols-1 gap-12 pb-16 pt-8 sm:pt-12 lg:grid-cols-12 lg:items-start lg:gap-8 lg:pb-20 lg:pt-12">
-              {/* Pinned to the top, not centred: the route grows when its first reason lands, and a
-                centred headline would jump with it. */}
-              <div className="flex flex-col items-start gap-6 lg:col-span-5 lg:pr-6 lg:pt-14">
-                <h1 data-hero-title className="type-display text-display-2xl lg:text-display-3xl">
-                  Never miss the tech opportunities that matter.
-                </h1>
-                <p data-hero-rise className="max-w-md text-lg text-dim sm:text-xl">
-                  Scouted every morning. Scored 0 to 10 for you, with the reason why.
+            <h1
+              data-hero-title
+              className="type-display -ml-[0.03em] pb-[0.06em] pt-3 text-[26vw] leading-[0.8] md:text-[13.4vw] min-[112rem]:text-[15rem]"
+            >
+              Worth your weekend?
+            </h1>
+            <div className="grid gap-9 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12 lg:pt-7">
+              <div className="flex flex-col items-start gap-6">
+                <p data-hero-rise className="max-w-[34ch] text-xl leading-snug lg:text-2xl">
+                  Lineup scouts hackathons, fellowships and tech events every morning, then scores
+                  each one 0 to 10 for you, with the reason why.
                 </p>
-                <div data-hero-rise className="flex flex-wrap items-center gap-3 pt-2">
+                <div data-hero-rise className="flex w-full flex-wrap gap-3">
                   <Link
                     reloadDocument
-                    to={primary.to}
-                    className={`${buttonBase} ${accentLook} px-8`}
+                    to={signedIn ? "/app" : "/signup"}
+                    className={`${buttonBase} ${inkLook} min-h-14 px-8 text-lg max-sm:w-full`}
                   >
-                    {primary.label}
+                    {signedIn ? "Open your lineup" : "Get started"}
                   </Link>
-                  <InstallApp className={`${buttonBase} ${ghostLook}`} />
+                  <InstallApp className={`${buttonBase} ${ghostLook} min-h-14 max-sm:w-full`} />
                 </div>
               </div>
-              <div data-hero-route className="lg:col-span-7 lg:pl-8">
-                <LandingRoute canStart={routeReady} />
-              </div>
+              <SampleLineup />
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="how" className="bg-surface">
-          <div className={`${pageClass} flex flex-col gap-10 py-16 md:gap-14 lg:py-20`}>
-            <h2
-              id="how"
-              data-section-title
-              className="type-display text-display-xl lg:text-display-2xl"
-            >
-              How it works
-            </h2>
-            {/* Three stations on one line; the line draws as you scroll (landing-motion). */}
-            <ol data-rail className="relative grid gap-10 md:grid-cols-3 md:gap-8">
-              <span
-                aria-hidden
-                className="absolute bottom-0 left-[13px] top-0 w-1 bg-rule md:bottom-auto md:left-0 md:right-0 md:top-[13px] md:h-1 md:w-auto"
-              >
-                <span
-                  data-rail-fill
-                  className="absolute inset-0 origin-top bg-accent md:origin-left"
-                />
-              </span>
-              {STEPS.map((step) => (
-                <li key={step.title} data-reveal-item className="relative flex gap-5 md:flex-col">
-                  <span
-                    data-step-num
-                    aria-hidden="true"
-                    className="relative size-[30px] shrink-0 rounded-pill border-4 border-fg bg-accent transition-colors duration-300"
-                  />
-                  <span className="flex flex-col gap-1.5">
-                    <span data-reveal-body className="type-display text-display-md">
-                      {step.title}
-                    </span>
-                    <span data-reveal-body className="text-dim">
-                      {step.body}
-                    </span>
-                  </span>
+        <VerbPanel
+          className="on-ink"
+          title="We scout."
+          body="Every morning, across the places tech events get posted. Each event page is read once for everyone, and a date we can't find on it is marked unverified, never guessed."
+        >
+          <ul className="type-display text-[13vw] leading-[0.86] lg:text-[6.4vw]">
+            {["Devpost", "MLH", "Luma", "CTFtime", "developers.events", "+ pages you add"].map(
+              (source, index) => (
+                <li key={source} data-slide className={index === 5 ? "text-accent" : ""}>
+                  {source}
                 </li>
-              ))}
-            </ol>
-          </div>
-        </section>
+              ),
+            )}
+          </ul>
+        </VerbPanel>
 
-        <section aria-labelledby="ticket">
-          <div
-            className={`${pageClass} grid grid-cols-1 gap-12 py-16 lg:grid-cols-12 lg:items-center lg:gap-8 lg:py-20`}
-          >
-            <div className="flex flex-col gap-8 lg:col-span-5">
-              <h2
-                id="ticket"
-                data-section-title
-                className="type-display text-display-xl lg:text-display-2xl"
-              >
-                Every ticket, at a glance
-              </h2>
-              <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-                {CALLOUTS.map((callout) => (
-                  <div key={callout.title} data-reveal-item className="flex flex-col gap-1">
-                    <dt data-reveal-body className="flex items-center gap-2.5 font-bold">
-                      <span
-                        aria-hidden="true"
-                        className="size-3.5 shrink-0 rounded-pill border-[3px] border-fg"
-                      />
-                      {callout.title}
-                    </dt>
-                    <dd data-reveal-body className="pl-6 text-dim">
-                      {callout.body}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-            <figure className="flex min-w-0 flex-col gap-3 lg:col-span-7 lg:pl-8">
-              <div inert className="w-full max-w-lg lg:ml-auto">
-                {/* The printer: a slot the sample ticket feeds out of when it scrolls in. */}
-                <div
-                  aria-hidden="true"
-                  className="relative z-10 -mx-3 flex h-5 items-center gap-3 rounded-control bg-surface-2 px-3"
-                >
-                  {/* Light from the slot: a soft amber bloom that spreads over the printer while the
-                      paper feeds, then dims to a low glow that stays on. */}
-                  <span data-printer-glow className="printer-glow" />
-                  <span className="relative h-1 flex-1 rounded-pill bg-ground">
-                    <span data-printer-slot className="printer-slot" />
-                  </span>
+        <VerbPanel
+          className="bg-paper"
+          title="We score."
+          body="Ten points across four questions, asked with your interests, goal and city in mind. If you're not eligible, it scores zero."
+        >
+          <dl data-ui className="flex flex-col gap-6">
+            {PARTS.map((part) => (
+              <div key={part.label} data-reveal className="flex flex-col gap-2">
+                <div className="flex items-end justify-between gap-4">
+                  <dt className="type-display text-display-lg">{part.label}</dt>
+                  <dd className="type-display text-display-lg tabular-nums">
+                    {part.got}/{part.max}
+                  </dd>
                 </div>
-                {/* The slot clips the paper's top edge while it feeds; the paper itself moves. */}
-                <div data-print className="-mt-2.5">
-                  <div data-print-paper>
-                    <ul>
-                      <EventCard sample event={SAMPLE_TICKET} onStatus={noop} onOpen={noop} />
-                    </ul>
-                  </div>
+                <div aria-hidden="true" className="flex gap-1.5">
+                  {Array.from({ length: part.max }, (_, index) => (
+                    <span
+                      key={index}
+                      data-punch
+                      className={`h-7 flex-1 origin-left ${index < part.got ? "bg-accent" : "bg-surface-2"}`}
+                    />
+                  ))}
                 </div>
+                <dd>{part.why}</dd>
               </div>
-              <figcaption className="type-data w-full max-w-lg text-right text-dim lg:ml-auto">
-                Sample
-              </figcaption>
-            </figure>
-          </div>
-        </section>
+            ))}
+          </dl>
+        </VerbPanel>
 
-        <section aria-labelledby="faq">
-          <div className={`${pageClass} grid gap-8 py-16 lg:grid-cols-12 lg:gap-12 lg:py-20`}>
-            <h2
-              id="faq"
-              data-section-title
-              className="type-display text-display-xl lg:col-span-5 lg:text-display-2xl"
-            >
-              Frequently asked questions
-            </h2>
-            <div className="lg:col-span-7">
-              <FaqList faqs={HOME_FAQS} />
-            </div>
-          </div>
-        </section>
+        <VerbPanel
+          className="on-amber"
+          title="You go."
+          body="Save it, mark it Going, or put the deadline in your calendar. Your best new matches can also reach you by email."
+        >
+          <ul data-ui className="flex flex-col gap-3">
+            {CALENDAR.map((entry) => (
+              <li key={entry.title} data-reveal className="flex bg-paper text-ink">
+                <span className="flex w-24 shrink-0 flex-col bg-ink text-center text-paper sm:w-32">
+                  <span className="pt-2 font-bold text-accent">{entry.month}</span>
+                  <span className="type-display pb-3 pt-1 text-[4rem] leading-[0.8] tabular-nums sm:text-[5rem]">
+                    {entry.day}
+                  </span>
+                </span>
+                <span className="flex min-w-0 flex-col justify-center gap-1 px-4 sm:px-6">
+                  <span className="font-bold">{entry.what}</span>
+                  <span className="type-display text-display-md sm:text-display-lg">
+                    {entry.title}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </VerbPanel>
 
-        <section className="bg-surface">
-          <div
-            className={`${pageClass} flex flex-col items-center gap-8 py-16 text-center lg:py-24`}
+        <section aria-labelledby="kinds" className="py-16 lg:py-28">
+          <h2
+            id="kinds"
+            data-section-title
+            className={`${bleed} type-display pb-8 text-display-xl lg:pb-12 lg:text-display-2xl`}
           >
-            <h2
-              data-section-title
-              className="type-display max-w-3xl text-display-xl lg:text-display-3xl"
-            >
-              Your lineup is ready in thirty seconds.
-            </h2>
-            <div data-reveal-item>
-              <div data-reveal-body>
+            What gets scored
+          </h2>
+          <ul>
+            {KINDS.map((kind) => (
+              <li key={kind.to} data-slide>
                 <Link
                   reloadDocument
-                  to={signedIn ? "/app" : "/signup"}
-                  className={`${buttonBase} ${accentLook} px-8`}
+                  to={kind.to}
+                  className="kind-row block focus-visible:-outline-offset-4"
                 >
-                  {signedIn ? "Go to your lineup" : "Create your lineup"}
+                  <span
+                    className={`${bleed} grid items-center gap-x-12 gap-y-1 py-2 lg:grid-cols-2 lg:py-3`}
+                  >
+                    <span className="type-display text-[17vw] leading-[0.86] lg:text-[8vw]">
+                      {kind.name}
+                    </span>
+                    <span className="text-lg lg:text-2xl">{kind.body}</span>
+                  </span>
                 </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="faq" className="bg-paper">
+          <h2
+            id="faq"
+            data-section-title
+            className={`${bleed} type-display pb-8 pt-16 text-display-xl lg:pt-28 lg:text-display-2xl`}
+          >
+            Fair questions
+          </h2>
+          {HOME_FAQS.map((faq, index) => (
+            <div key={faq.question} className={index % 2 === 0 ? "bg-surface-2" : "bg-paper"}>
+              <div
+                data-reveal
+                className={`${bleed} grid gap-3 py-8 lg:grid-cols-2 lg:gap-12 lg:py-12`}
+              >
+                <h3 className="type-display text-display-lg lg:text-display-xl">{faq.question}</h3>
+                <p className="max-w-[62ch] text-lg">{faq.answer}</p>
               </div>
+            </div>
+          ))}
+        </section>
+
+        <section className="on-ink">
+          <div className={`${bleed} flex flex-col items-start gap-8 py-20 lg:py-32`}>
+            <h2 data-section-title className={`${verb} text-accent`}>
+              Find your nine.
+            </h2>
+            <div data-reveal className="flex flex-wrap items-center gap-x-8 gap-y-4">
+              <Link
+                reloadDocument
+                to={signedIn ? "/app" : "/signup"}
+                className={`${buttonBase} min-h-14 bg-accent px-8 text-lg text-ink hover:bg-paper`}
+              >
+                {signedIn ? "Go to your lineup" : "Create your lineup"}
+              </Link>
+              <p className="text-lg">City, interests and one goal. It takes thirty seconds.</p>
             </div>
           </div>
         </section>
       </main>
-      <footer>
+      <footer className="on-amber overflow-hidden">
         <div
-          className={`${pageClass} flex items-center justify-between gap-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-dim`}
+          className={`${bleed} flex flex-col gap-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8`}
         >
-          <Wordmark />
-          <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Link
-              reloadDocument
-              to="/guides"
-              className="inline-flex min-h-11 items-center underline hover:text-fg"
-            >
-              Guides
-            </Link>
-            <Link
-              reloadDocument
-              to="/hackathons"
-              className="inline-flex min-h-11 items-center underline hover:text-fg"
-            >
-              Hackathons
-            </Link>
-            <Link
-              reloadDocument
-              to="/tech-opportunities-for-students"
-              className="inline-flex min-h-11 items-center underline hover:text-fg"
-            >
-              Students
-            </Link>
-            <Link
-              reloadDocument
-              to="/privacy"
-              className="inline-flex min-h-11 items-center underline hover:text-fg"
-            >
-              Privacy
-            </Link>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-8 font-semibold">
+            {[
+              { to: "/guides", label: "Guides" },
+              { to: "/how-scoring-works", label: "How scoring works" },
+              { to: "/tech-opportunities-for-students", label: "Students" },
+              { to: "/privacy", label: "Privacy" },
+            ].map((link) => (
+              <Link
+                key={link.to}
+                reloadDocument
+                to={link.to}
+                className="inline-flex min-h-11 items-center decoration-2 underline-offset-4 hover:underline"
+              >
+                {link.label}
+              </Link>
+            ))}
           </nav>
+          <p
+            aria-hidden="true"
+            data-footer-mark
+            className="type-display -mb-[0.02em] -ml-[0.03em] whitespace-nowrap text-[38vw] leading-[0.74]"
+          >
+            Lineup.
+          </p>
         </div>
       </footer>
     </div>

@@ -386,6 +386,10 @@
 .ticket-lead {
   --stub: 6.5rem;
 }
+.ticket-small {
+  --stub: 4.5rem;
+  --notch: 0.5rem;
+}
 @media (min-width: 64rem) {
   .ticket-lead {
     --stub: 12rem;
@@ -553,6 +557,16 @@
 }
 .lineup-print > ol > li:nth-child(n + 5) {
   animation-delay: 240ms;
+}
+
+/* The landing's list of kinds: an amber bar fills the row under the pointer. */
+.kind-row {
+  background: linear-gradient(var(--color-accent), var(--color-accent)) 0 0 / 0% 100% no-repeat;
+  transition: background-size 320ms var(--ease-out);
+}
+.kind-row:hover,
+.kind-row:focus-visible {
+  background-size: 100% 100%;
 }
 
 /* FAQ answers open under their question: the row grows to the answer's height (grid 0fr -> 1fr),
