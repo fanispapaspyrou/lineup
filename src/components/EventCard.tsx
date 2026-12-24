@@ -267,7 +267,7 @@ export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
             </div>
           </div>
           <div
-            className="flex flex-wrap items-center justify-between gap-x-6 lg:flex-nowrap lg:justify-end"
+            className="flex flex-wrap items-center justify-between gap-x-6 max-lg:pt-1 lg:flex-nowrap lg:justify-end"
             data-fly-part
           >
             <p className="flex flex-col sm:max-lg:flex-row sm:max-lg:gap-x-3 lg:items-end">
@@ -292,9 +292,8 @@ export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
             </div>
           </div>
         </div>
-        <div data-fly-part>
-          <ScoreLine event={event} />
-        </div>
+        {/* Not a fly part: the line draws itself while the title is on its way. */}
+        <ScoreLine event={event} />
       </article>
     </li>
   );

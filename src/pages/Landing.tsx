@@ -180,11 +180,7 @@ export function Landing() {
           </div>
         </section>
 
-        <section
-          id="score"
-          aria-labelledby="score-title"
-          className={`${pageClass} ${sectionGap} scroll-mt-0`}
-        >
+        <section id="score" aria-labelledby="score-title" className={`${pageClass} ${sectionGap}`}>
           <div data-reveal className="mb-10 flex max-w-2xl flex-col gap-4 sm:mb-14">
             <h2 id="score-title" className={sectionTitle}>
               How to read a line

@@ -297,12 +297,10 @@ ${line}
               event.applyDeadline === null
                 ? ""
                 : `Apply by ${formatDay(event.applyDeadline, event.timezone)}`;
-            return `<tr><td style="padding:0 0 10px">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${card};border:1px solid ${rule};border-radius:12px">
-<tr><td style="padding:14px 16px">
+            return `<tr><td style="padding:0 4px 14px">
 <a href="${escapeHtml(link)}" style="font:700 16px/1.25 ${font};color:${ink};text-decoration:none">${escapeHtml(event.title)}</a>
-<p style="margin:4px 0 0;font:600 13px/1.4 ${font};color:${ink}">${escapeHtml(due)}</p>
-</td></tr></table></td></tr>`;
+<p style="margin:4px 0 0;font:600 14px/1.4 ${font};color:${ink}">${escapeHtml(due)}</p>
+</td></tr>`;
           })
           .join("\n");
 
@@ -327,7 +325,7 @@ ${line}
 </td></tr>
 ${rows}
 ${deadlineRows}
-<tr><td style="padding:8px 0 0"><a href="${escapeHtml(feedUrl)}" style="display:inline-block;background:${ink};color:${card};font:600 15px/1 ${font};padding:14px 22px;border-radius:8px;text-decoration:none">Open your lineup</a></td></tr>
+<tr><td style="padding:8px 4px 0"><a href="${escapeHtml(feedUrl)}" style="display:inline-block;background:${ink};color:${card};font:600 15px/1 ${font};padding:14px 22px;border-radius:8px;text-decoration:none">Open your lineup</a></td></tr>
 <tr><td style="padding:28px 4px 0;font:12px/1.5 ${font};color:${muted}">You get this because your Lineup digest is on. <a href="${escapeHtml(settingsUrl)}" style="color:${muted}">Change how often</a> or <a href="${escapeHtml(unsubscribeUrl)}" style="color:${muted}">unsubscribe</a>.</td></tr>
 </table></td></tr></table></body></html>`;
 

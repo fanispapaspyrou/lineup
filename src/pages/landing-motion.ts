@@ -47,11 +47,12 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
           gsap.from(lines, {
             // Starts in a shuffled order (17 shares no factor with 40 or 24), then sorts itself.
             y: (index: number) => (((index * 17) % lines.length) - index) * pitch,
+            // Grey until the order is known, then the picks take their colours.
             backgroundColor: getComputedStyle(figure).getPropertyValue("--color-rule"),
             duration: 1.1,
             ease: "power3.inOut",
             stagger: 0.012,
-            clearProps: "transform,backgroundColor",
+            clearProps: "transform",
             scrollTrigger: { trigger: figure, start: "top 70%", once: true },
           });
         }

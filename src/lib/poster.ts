@@ -102,7 +102,7 @@ export function flyFrom(
   });
 }
 
-/** Swaps the headliner or a co-headliner with a support act, and a support act with small print. */
+/** Swaps one of the top three with one below, so the list keeps moving while it waits. */
 export function rebill(order: number[]): number[] {
   const next = [...order];
   const swap = (a: number, b: number) => {
@@ -113,9 +113,8 @@ export function rebill(order: number[]): number[] {
     next[b] = held;
   };
   const pick = (from: number, to: number) => from + Math.floor(Math.random() * (to - from));
-  if (next.length > 3) swap(pick(0, 3), pick(3, Math.min(next.length, BILLED)));
+  if (next.length > 3) swap(pick(0, 3), pick(3, next.length));
   else swap(0, next.length - 1);
-  if (next.length > BILLED) swap(pick(3, BILLED), pick(BILLED, next.length));
   return next;
 }
 

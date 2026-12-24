@@ -120,7 +120,9 @@ export function SampleLineup() {
                   className="block w-full pt-2.5 text-left"
                 >
                   <span className="flex items-baseline gap-x-3">
-                    <span className="truncate text-lg font-semibold tracking-tight">
+                    <span
+                      className={`text-lg font-semibold tracking-tight ${isOpen ? "" : "truncate"}`}
+                    >
                       {event.title}
                     </span>
                     <span className="shrink-0 text-dim max-sm:hidden">
@@ -138,6 +140,10 @@ export function SampleLineup() {
                       className="grid animate-rise gap-x-14 gap-y-4 pb-5 pt-2 md:grid-cols-2"
                     >
                       <div className="flex flex-col items-start gap-2">
+                        <p className="text-dim sm:hidden">
+                          {type}
+                          {where}
+                        </p>
                         <p className="text-lg text-fg-soft">{event.reason}</p>
                         {key !== null && (
                           <p className="font-semibold">

@@ -59,7 +59,7 @@ export function AuthShell({
         </main>
       </div>
       <div className="on-ink flex items-center overflow-hidden pl-16 max-lg:hidden">
-        <ManyLines className="w-full gap-2.5! [&>span]:h-2" />
+        <ManyLines className="w-full gap-2.5! [&>span]:h-2!" />
       </div>
     </div>
   );

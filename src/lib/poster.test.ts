@@ -31,7 +31,7 @@ describe("poster", () => {
   });
 
   it("re-bills without losing or duplicating an act", () => {
-    const order = Array.from({ length: 18 }, (_, index) => index + 1);
+    const order = Array.from({ length: BILLED }, (_, index) => index + 1);
     for (let run = 0; run < 50; run++) {
       const next = rebill(order);
       expect([...next].sort((a, b) => a - b)).toEqual(order);
