@@ -1,4 +1,5 @@
 import type { AddLinkLine, ApiError } from "../shared/api.ts";
+import { offlineRead } from "./offline.ts";
 import { auth } from "./auth.ts";
 
 export class ApiFailure extends Error {
@@ -26,7 +27,11 @@ async function send(path: string, init: RequestInit, token: string | null): Prom
  */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const session = await auth.current();
-  let response = await send(path, init, session?.accessToken ?? null);
+  const request = () => send(path, init, session?.accessToken ?? null);
+  let response =
+    session && (init.method ?? "GET") === "GET" && !init.signal
+      ? await offlineRead(session.user.id, path, request)
+      : await request();
   if (response.status === 401) {
     const refreshed = await auth.refresh();
     if (refreshed !== null) response = await send(path, init, refreshed.accessToken);
