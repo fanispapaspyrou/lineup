@@ -67,6 +67,7 @@ function Words({
   size = 20,
   fill = INK,
   middle = false,
+  fit,
   children,
 }: {
   x: number;
@@ -74,13 +75,17 @@ function Words({
   size?: number;
   fill?: string;
   middle?: boolean;
-  children: ReactNode;
+  /** The room there is: longer words are set smaller. */
+  fit?: number;
+  children: string;
 }) {
+  // Capitals average 0.6 of the size, in Latin and Greek.
+  const fontSize = fit === undefined ? size : Math.min(size, fit / (children.length * 0.6));
   return (
     <text
       x={x}
       y={y}
-      fontSize={size}
+      fontSize={fontSize}
       fontWeight="700"
       letterSpacing="-0.02em"
       fill={fill}
@@ -89,6 +94,19 @@ function Words({
     >
       {children}
     </text>
+  );
+}
+
+/** A white label at the lower right, as wide as its words up to the map's width. */
+function PlaceLabel({ place }: { place: string }) {
+  const width = Math.min(place.length * 11.4 + 28, 200);
+  return (
+    <>
+      <Sheet x={332 - width} y={184} w={width} h={36} r={10} />
+      <Words x={332 - width / 2} y={208} size={19} fit={width - 24} middle>
+        {place}
+      </Words>
+    </>
   );
 }
 
@@ -150,7 +168,7 @@ const SCENES: Record<CoverType, (props: SceneProps) => ReactNode> = {
         1
       </Words>
       {facts.prize !== null && (
-        <Words x={226} y={218} size={22} middle>
+        <Words x={226} y={218} size={22} fit={72} middle>
           {facts.prize}
         </Words>
       )}
@@ -176,20 +194,7 @@ const SCENES: Record<CoverType, (props: SceneProps) => ReactNode> = {
       <ellipse cx="206" cy="166" rx="16" ry="5" fill="#000" opacity="0.2" />
       <path d="M206 164c-24-28-34-40-34-56a34 34 0 0 1 68 0c0 16-10 28-34 56z" fill={color} />
       <circle cx="206" cy="108" r="13" fill="#fff" />
-      {facts.place !== null && (
-        <>
-          <Sheet
-            x={326 - facts.place.length * 11 - 22}
-            y={184}
-            w={facts.place.length * 11 + 28}
-            h={36}
-            r={10}
-          />
-          <Words x={326 - (facts.place.length * 11 + 16) / 2} y={208} size={19} middle>
-            {facts.place}
-          </Words>
-        </>
-      )}
+      {facts.place !== null && <PlaceLabel place={facts.place} />}
     </>
   ),
   // The badge you'd wear.
@@ -201,7 +206,7 @@ const SCENES: Record<CoverType, (props: SceneProps) => ReactNode> = {
       <circle cx="226" cy="128" r="21" fill={color} opacity="0.18" />
       <circle cx="226" cy="123" r="8" fill={color} />
       <path d="M211 143a15 13 0 0 1 30 0z" fill={color} />
-      <Words x={226} y={178} size={22} middle>
+      <Words x={226} y={178} size={22} fit={138} middle>
         {facts.place ?? "Guest"}
       </Words>
       <path d="M148 194h156v34a14 14 0 0 1-14 14H162a14 14 0 0 1-14-14z" fill={color} />
@@ -376,10 +381,14 @@ const SCENES: Record<CoverType, (props: SceneProps) => ReactNode> = {
           fill="#fff"
         />
       </g>
-      <Sheet x={196} y={190} w={144} h={42} r={12} />
-      <Words x={268} y={218} size={20} middle>
-        {facts.place ?? "Abroad"}
-      </Words>
+      {facts.place !== null && (
+        <>
+          <Sheet x={196} y={190} w={144} h={42} r={12} />
+          <Words x={268} y={218} size={20} fit={124} middle>
+            {facts.place}
+          </Words>
+        </>
+      )}
     </>
   ),
   // The page it was found on.
@@ -420,8 +429,8 @@ const VIEW = "102 52 252 200";
 const VIEW_BESIDE_BADGE = "46 48 308 210";
 
 /**
- * What the opportunity is, drawn with its own facts. It fits any box and is decoration: the words
- * are always beside it. In a box about as tall as wide, `badge` moves it clear of the score.
+ * What the opportunity is, drawn with its own facts. It fits any box and is decoration: the card
+ * says the same in words. In a box about as tall as wide, `badge` moves it clear of the score.
  */
 export function EventCover({
   type,

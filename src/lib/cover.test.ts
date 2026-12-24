@@ -25,15 +25,55 @@ describe("covers", () => {
     expect(coverType("toString")).toBe("other");
   });
 
-  it("shortens a prize only when there is exactly one amount", () => {
-    expect(shortPrize("$25,000 in prizes")).toBe("$25k");
-    expect(shortPrize("€10k prizes")).toBe("€10k");
-    expect(shortPrize("€1.500 for the winner")).toBe("€1.5k");
-    expect(shortPrize("£750")).toBe("£750");
-    expect(shortPrize("$1,000,000")).toBe("$1m");
-    expect(shortPrize("€5,000 first, €2,000 second")).toBeNull();
-    expect(shortPrize("Swag and mentoring")).toBeNull();
-    expect(shortPrize(null)).toBeNull();
+  it.each([
+    ["$25,000 in prizes", "$25k"],
+    ["€10k prizes", "€10k"],
+    ["€10.000", "€10k"],
+    ["€10 000", "€10k"],
+    ["20.000 €", "€20k"],
+    ["10,000 EUR", "€10k"],
+    ["$10,000USD", "$10k"],
+    ["€1.500 for the winner", "€1.5k"],
+    ["$1.5 million", "$1.5m"],
+    ["$2 million", "$2m"],
+    ["500€ + goodies", "€500"],
+    ["£750", "£750"],
+    ["€10,000 and lab internships", "€10k"],
+  ])("shortens %s to %s", (prizes, short) => {
+    expect(shortPrize(prizes)).toBe(short);
+  });
+
+  it.each([
+    [null],
+    ["Swag and mentoring"],
+    ["€5,000 first, €2,000 second"],
+    ["1st $5,000; 2nd 3,000; 3rd 1,000"],
+    ["10.000€, plus $500 credits"],
+    ["€5-10k"],
+    ["€10k-20k"],
+    ["up to €5,000"],
+    ["$5000 in AWS credits"],
+    ["$249 CRTP voucher"],
+    ["$26,000+ in prizes since 2015"],
+    ["CA$5,000"],
+    ["R$ 5.000"],
+    ["$5,000 CAD"],
+    ["₹ 1,000"],
+    ["$1,234,567"],
+  ])("draws no prize for %s", (prizes) => {
+    expect(shortPrize(prizes)).toBeNull();
+  });
+
+  it("gives a length only when both times are known", () => {
+    const [event] = sampleLineup(["AI"]);
+    if (event === undefined) throw new Error("no samples");
+    const hours = (part: Partial<typeof event>) => coverFacts({ ...event, ...part }).hours;
+    expect(hours({})).toBe(48);
+    // A day without times, as normalize.ts stores it (Athens, summer).
+    expect(hours({ startsAt: "2027-07-01T21:00:00Z", endsAt: "2027-07-02T20:59:59Z" })).toBeNull();
+    expect(hours({ unverifiedFields: ["time"] })).toBeNull();
+    expect(hours({ unverifiedFields: ["end date"] })).toBeNull();
+    expect(hours({ endsAt: null })).toBeNull();
   });
 
   it("takes the day, place and length from the event", () => {

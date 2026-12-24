@@ -37,8 +37,9 @@ spacing:
 ## The cover
 
 `EventCover` draws one scene per type (`SCENES`) and puts the event's own facts in it from
-`coverFacts(event)`: place, first day, deadline, prize, length. A missing fact leaves its place
-blank; nothing is guessed, and a prize shows only when the page names one amount. `CoverSign` is the
+`coverFacts(event)`: place, first day, deadline, prize, length. Nothing is guessed: a missing,
+unverified or ambiguous fact (two amounts, "up to", credits, a day without times) is left out, or
+replaced by a plain word ("Guest", "Apply"). `CoverSign` is the
 small version: the type's colour and its sign. Colours are in `src/shared/cover-colors.ts`, each dark
 enough for white text (tested). To add a type: a colour pair, a scene, a sign. Covers are decoration:
 hidden from screen readers, with the words always beside them.

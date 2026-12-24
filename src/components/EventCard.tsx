@@ -242,6 +242,7 @@ export interface EventRowProps {
 
 /** The cover with its score in the corner. `data-cover` marks what flies in from the scoring deck. */
 function CoverTile({ event, small = false }: { event: FeedEvent; small?: boolean }) {
+  const facts = coverFacts(event);
   return (
     <div
       data-cover
@@ -254,12 +255,13 @@ function CoverTile({ event, small = false }: { event: FeedEvent; small?: boolean
             className="bottom-1.5 right-1.5 size-6 sm:bottom-2.5 sm:right-3 sm:size-12"
           />
         ) : (
-          <EventCover type={event.type} facts={coverFacts(event)} />
+          <EventCover type={event.type} facts={facts} />
         )}
       </div>
       <span className={`absolute ${small ? "left-1.5 top-1.5" : "left-3 top-3"}`}>
         <ScoreBadge event={event} small={small} />
       </span>
+      {!small && facts.prize !== null && <span className="sr-only">Prize: {facts.prize}</span>}
     </div>
   );
 }

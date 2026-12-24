@@ -65,10 +65,7 @@ export function AuthShell({
       </div>
       <div className="p-4 max-lg:hidden">
         <div className="sticky top-4 h-[calc(100dvh-2rem)] overflow-hidden rounded-[1.75rem] bg-surface-2">
-          <div
-            aria-hidden="true"
-            className="flex h-full flex-col items-center justify-center gap-5"
-          >
+          <div aria-hidden="true" className="flex h-full flex-col items-center gap-5 pt-10">
             {SAMPLES.map((event) => (
               <div
                 key={event.id}
