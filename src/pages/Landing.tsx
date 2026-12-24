@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { CoverDeck } from "../components/CoverDeck.tsx";
-import { EventCover, ScoreBadge } from "../components/EventCover.tsx";
+import { CoverSign, EventCover, ScoreBadge } from "../components/EventCover.tsx";
 import { FaqList } from "../components/FaqList.tsx";
 import { CalendarIcon } from "../components/icons.tsx";
 import { InstallApp } from "../components/InstallApp.tsx";
@@ -16,21 +16,23 @@ import {
   pageClass,
   Wordmark,
 } from "../components/ui.tsx";
+import { coverFacts } from "../lib/cover.ts";
 import { sampleLineup } from "../lib/sample-lineup.ts";
 import { useSession } from "../lib/session-context.ts";
+import { coverColors } from "../shared/cover-colors.ts";
 import { HOME_FAQS } from "../seo/content.ts";
 import { useLandingMotion } from "./landing-motion.ts";
 
 /** The same five sample events the hero deals, scored for someone into robotics and AI. */
 const SAMPLES = sampleLineup(["Robotics", "AI"]);
 
-/** The days of October 2027 (it starts on a Friday) that hold a sample event or its deadline. */
-const MARKED: Readonly<Record<number, { type: string; id: number }>> = {
-  6: { type: "conference", id: -4 },
-  10: { type: "fellowship", id: -6 },
-  15: { type: "hackathon", id: -7 },
-  21: { type: "meetup", id: -5 },
-  31: { type: "competition", id: -1 },
+/** The days of October 2027 (it starts on a Friday) that hold a sample event or its deadline, by type. */
+const MARKED: Readonly<Record<number, string>> = {
+  6: "conference",
+  10: "fellowship",
+  15: "hackathon",
+  21: "meetup",
+  31: "competition",
 };
 
 const KINDS = [
@@ -38,37 +40,37 @@ const KINDS = [
     to: "/hackathons",
     name: "Hackathons",
     body: "In Greece and beyond, from one night to a week.",
-    cover: { type: "hackathon", id: 33 },
+    cover: "hackathon",
   },
   {
     to: "/online-hackathons",
     name: "Online builds",
     body: "Join from home, if the prize is worth it.",
-    cover: { type: "conference", id: 34 },
+    cover: "workshop",
   },
   {
     to: "/tech-competitions",
     name: "Competitions",
     body: "Robotics, security, data and algorithms.",
-    cover: { type: "competition", id: 218 },
+    cover: "competition",
   },
   {
     to: "/fellowships",
     name: "Fellowships",
     body: "Funded programmes, matched to your stage.",
-    cover: { type: "fellowship", id: 36 },
+    cover: "fellowship",
   },
   {
     to: "/internships-for-students",
     name: "Internships",
     body: "Student roles you can still apply to.",
-    cover: { type: "internship", id: 37 },
+    cover: "internship",
   },
   {
     to: "/erasmus-and-exchanges",
     name: "Erasmus+",
     body: "Exchanges and projects with travel covered.",
-    cover: { type: "erasmus", id: 226 },
+    cover: "erasmus",
   },
 ];
 
@@ -130,7 +132,7 @@ function SampleRow({ index }: { index: number }) {
   return (
     <div className="flex items-center gap-3">
       <span className="size-12 shrink-0 overflow-hidden rounded-[10px]">
-        <EventCover type={event.type} id={event.id} />
+        <CoverSign type={event.type} className="inset-2.5 size-7" />
       </span>
       <span className="min-w-0 flex-1 font-semibold leading-snug tracking-tight">
         {event.title}
@@ -153,20 +155,10 @@ function SampleMonth() {
           return (
             <li
               key={day}
-              className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-[10px] tabular-nums ${day === 1 ? "col-start-5" : ""} ${mark === undefined ? "text-dim" : "font-bold text-ink"}`}
+              className={`flex aspect-square items-center justify-center rounded-[10px] tabular-nums ${day === 1 ? "col-start-5" : ""} ${mark === undefined ? "text-dim" : "font-bold text-paper"}`}
+              style={mark === undefined ? undefined : { background: coverColors(mark).deep }}
             >
-              {mark !== undefined && (
-                <span className="absolute inset-0">
-                  <EventCover type={mark.type} id={mark.id} />
-                </span>
-              )}
-              <span
-                className={
-                  mark === undefined ? "" : "relative rounded-md bg-paper px-1.5 leading-6"
-                }
-              >
-                {day}
-              </span>
+              {day}
             </li>
           );
         })}
@@ -258,7 +250,7 @@ export function Landing() {
               {best !== undefined && best.scoreParts !== null && (
                 <div className={`${panel} flex flex-col gap-5 p-4 sm:p-5`}>
                   <div className="relative aspect-[5/2] overflow-hidden rounded-[10px]">
-                    <EventCover type={best.type} id={best.id} />
+                    <EventCover type={best.type} facts={coverFacts(best)} />
                     <span className="absolute left-3 top-3">
                       <ScoreBadge event={best} />
                     </span>
@@ -324,7 +316,7 @@ export function Landing() {
                 <Link reloadDocument to={kind.to} className="group flex flex-col rounded-card">
                   <span className="aspect-[4/3] overflow-hidden rounded-card">
                     <span className="block size-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-105">
-                      <EventCover type={kind.cover.type} id={kind.cover.id} />
+                      <EventCover type={kind.cover} />
                     </span>
                   </span>
                   <span className="mt-3.5 text-lg font-semibold tracking-tight sm:text-xl">
@@ -365,8 +357,13 @@ export function Landing() {
             </div>
             <div aria-hidden="true" className="mt-12 w-full sm:mt-16">
               <CoverDeck
-                items={SAMPLES.map(({ id, type, title }) => ({ id, type, title }))}
-                front={-7}
+                items={SAMPLES.map((event) => ({
+                  id: event.id,
+                  type: event.type,
+                  title: event.title,
+                  facts: coverFacts(event),
+                }))}
+                front={-2}
               />
             </div>
           </div>

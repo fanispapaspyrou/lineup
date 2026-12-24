@@ -36,9 +36,12 @@ spacing:
 
 ## The cover
 
-`eventCover(type, id)` (`src/lib/cover.ts`) returns a backdrop, a four-stop light and a list of
-shapes; `EventCover` draws them as one SVG that fills its box. To add an event type, add a form with
-three palettes. Covers are decoration: hidden from screen readers, with the words always beside them.
+`EventCover` draws one scene per type (`SCENES`) and puts the event's own facts in it from
+`coverFacts(event)`: place, first day, deadline, prize, length. A missing fact leaves its place
+blank; nothing is guessed, and a prize shows only when the page names one amount. `CoverSign` is the
+small version: the type's colour and its sign. Colours are in `src/shared/cover-colors.ts`, each dark
+enough for white text (tested). To add a type: a colour pair, a scene, a sign. Covers are decoration:
+hidden from screen readers, with the words always beside them.
 
 ## Components
 
@@ -59,7 +62,7 @@ three palettes. Covers are decoration: hidden from screen readers, with the word
 
 ## Rules
 
-- Take tokens, never raw hex (palettes in `cover.ts` are the one exception).
+- Take tokens, never raw hex (`cover-colors.ts` and the drawings are the one exception).
 - The whole card or row opens the details.
 - Colour never carries a fact alone.
 - Every control is at least 44px tall on touch screens; focus is a 2px rose outline.

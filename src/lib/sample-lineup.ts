@@ -8,13 +8,14 @@ interface SampleAct {
   event: Pick<FeedEvent, "id" | "title" | "type" | "isOnline" | "startsAt" | "endsAt"> & {
     place: string;
     applyDeadline: string | null;
+    prizes?: string;
   };
   /** Shown when none of the picked interests fit. */
   otherwise: { score: number; why: string };
   fit: Partial<Record<Interest, { score: number; why: string }>>;
 }
 
-// Synthetic, labelled as samples on the page. The ids pick the covers: five different colours.
+// Synthetic, labelled as samples on the page.
 const ACTS: readonly SampleAct[] = [
   {
     event: {
@@ -26,6 +27,7 @@ const ACTS: readonly SampleAct[] = [
       startsAt: "2027-11-20T08:00:00Z",
       endsAt: "2027-11-21T16:00:00Z",
       applyDeadline: "2027-10-31T21:59:00Z",
+      prizes: "€10,000",
     },
     otherwise: { score: 2, why: "In Athens, but robotics isn't one of your interests." },
     fit: {
@@ -38,7 +40,7 @@ const ACTS: readonly SampleAct[] = [
   },
   {
     event: {
-      id: -7,
+      id: -2,
       title: "48-hour AI build sprint",
       type: "hackathon",
       isOnline: true,
@@ -58,7 +60,7 @@ const ACTS: readonly SampleAct[] = [
   },
   {
     event: {
-      id: -6,
+      id: -3,
       title: "Founder fellowship, autumn cohort",
       type: "fellowship",
       isOnline: true,
@@ -131,7 +133,7 @@ export function sampleLineup(picks: readonly Interest[]): FeedEvent[] {
       const fit = act.fit[pick];
       if (fit !== undefined && fit.score > best.score) best = fit;
     }
-    const { place, ...facts } = act.event;
+    const { place, prizes = null, ...facts } = act.event;
     return {
       ...facts,
       organiser: null,
@@ -145,7 +147,7 @@ export function sampleLineup(picks: readonly Interest[]): FeedEvent[] {
       resultsDate: null,
       cost: null,
       travelSupport: null,
-      prizes: null,
+      prizes,
       eligibility: null,
       selectivity: null,
       summary: null,

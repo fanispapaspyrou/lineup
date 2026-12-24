@@ -28,7 +28,7 @@ const GUIDE_TYPES: readonly (readonly [string, string])[] = [
 
 function GuideCover({ path }: { path: string }) {
   const type = GUIDE_TYPES.find(([word]) => path.includes(word))?.[1] ?? "conference";
-  return <EventCover type={type} id={ALL_SEO_PAGES.findIndex((page) => page.path === path) + 1} />;
+  return <EventCover type={type} />;
 }
 
 function InlineText({ text }: { text: string }) {
@@ -113,7 +113,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
             <InlineText text={page.intro} />
           </p>
           <p className="text-dim">Last updated {SEO_DATE_LABEL}</p>
-          <div className="mt-3 aspect-[2/1] overflow-hidden rounded-card sm:aspect-[3/1]">
+          <div className="mt-3 aspect-[2/1] overflow-hidden rounded-card sm:aspect-[5/2]">
             <GuideCover path={page.path} />
           </div>
         </header>

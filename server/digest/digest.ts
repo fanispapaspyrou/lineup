@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { formatDay, formatEventDates, formatPlace } from "../../src/lib/format.js";
-import { eventCover } from "../../src/lib/cover.js";
+import { coverColors } from "../../src/shared/cover-colors.js";
 import { homeById } from "../../src/shared/cities.js";
 import { finishReason } from "../../src/shared/reason.js";
 import type { Profile } from "../../src/shared/profile.js";
@@ -270,9 +270,9 @@ export function renderDigest(
         pick.reason === null
           ? ""
           : `<p style="margin:8px 0 0;font:15px/1.45 ${font};color:${ink}">${escapeHtml(finishReason(pick.reason))}</p>`;
-      // The event's cover colours with the score on its white tile, as in the app.
-      const { back, light } = eventCover(pick.event.type, pick.event.id);
-      const tile = `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="72" height="72" align="center" valign="middle" bgcolor="${light[2]}" style="border-radius:14px;background:${light[2]};background-image:linear-gradient(135deg,${back[0]},${light[1]} 45%,${light[2]})">
+      // The colour of its type with the score on its white tile, as in the app.
+      const { light, deep } = coverColors(pick.event.type);
+      const tile = `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="72" height="72" align="center" valign="middle" bgcolor="${deep}" style="border-radius:14px;background:${deep};background-image:linear-gradient(${light},${deep})">
 <div style="width:38px;border-radius:10px;background:${card};font:700 22px/38px ${font};color:${ink}">${String(pick.score)}</div></td></tr></table>`;
       return `<tr><td style="padding:0 4px 26px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
 <td width="72" valign="top" style="padding:0 18px 0 0">${tile}</td>

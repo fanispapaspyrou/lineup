@@ -1,14 +1,25 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
-import { BRAND_COVER } from "../lib/cover.ts";
-import { EventCover } from "./EventCover.tsx";
 
-/** The mark: Lineup's own cover. */
+/** The mark: three cards in a line, one of them in front. */
 function Mark() {
   return (
-    <span aria-hidden="true" className="size-8 shrink-0 overflow-hidden rounded-[9px]">
-      <EventCover type="hackathon" id={BRAND_COVER} />
-    </span>
+    <svg aria-hidden="true" viewBox="0 0 32 32" className="size-8 shrink-0">
+      <rect width="32" height="32" rx="9" fill="var(--color-accent)" />
+      <g fill="#fff">
+        <rect x="5" y="11" width="8" height="10" rx="2.2" opacity="0.55" />
+        <rect x="19" y="11" width="8" height="10" rx="2.2" opacity="0.55" />
+        <rect
+          x="10.5"
+          y="7.5"
+          width="11"
+          height="17"
+          rx="3"
+          stroke="var(--color-accent)"
+          strokeWidth="1.5"
+        />
+      </g>
+    </svg>
   );
 }
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { coverFacts } from "../lib/cover.ts";
 import { INTERESTS, sampleLineup, type Interest } from "../lib/sample-lineup.ts";
 import { keyDate, typeAndPlace } from "../lib/ticket.ts";
 import { CoverDeck } from "./CoverDeck.tsx";
@@ -44,6 +45,7 @@ export function SampleLineup() {
           id: event.id,
           type: event.type,
           title: event.title,
+          facts: coverFacts(event),
           badge: <ScoreBadge event={event} />,
         }))}
         front={front.id}

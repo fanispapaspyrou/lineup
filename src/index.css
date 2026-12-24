@@ -33,7 +33,7 @@
 }
 
 /* Art direction (PRODUCT.md): a white, quiet interface, and a cover for every event that brings the
-   colour (src/lib/cover.ts). */
+   colour (components/EventCover.tsx). */
 @theme {
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-head: var(--font-sans);
@@ -126,6 +126,8 @@
   top: 0;
   width: var(--deck-w);
   height: 100%;
+  display: flex;
+  flex-direction: column;
   margin-inline-start: calc(var(--deck-w) / -2);
   overflow: hidden;
   border-radius: var(--radius-card);

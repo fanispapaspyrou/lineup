@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { coverFacts } from "../lib/cover.ts";
 import {
   ACCESS_LABEL,
   closingBadgeLabel,
@@ -16,7 +17,7 @@ import {
   RestoreIcon,
   TrashIcon,
 } from "./icons.tsx";
-import { EventCover, ScoreBadge } from "./EventCover.tsx";
+import { CoverSign, EventCover, ScoreBadge } from "./EventCover.tsx";
 
 type StatusHandler = (event: FeedEvent, status: UserEventStatus | null) => void;
 
@@ -247,7 +248,14 @@ function CoverTile({ event, small = false }: { event: FeedEvent; small?: boolean
       className={`relative shrink-0 overflow-hidden ${small ? "size-18 rounded-control sm:h-24 sm:w-32" : "aspect-[2/1] rounded-card"}`}
     >
       <div className="size-full transition-transform duration-500 ease-out motion-safe:group-hover/event:scale-105">
-        <EventCover type={event.type} id={event.id} />
+        {small ? (
+          <CoverSign
+            type={event.type}
+            className="bottom-1.5 right-1.5 size-6 sm:bottom-2.5 sm:right-3 sm:size-12"
+          />
+        ) : (
+          <EventCover type={event.type} facts={coverFacts(event)} />
+        )}
       </div>
       <span className={`absolute ${small ? "left-1.5 top-1.5" : "left-3 top-3"}`}>
         <ScoreBadge event={event} small={small} />

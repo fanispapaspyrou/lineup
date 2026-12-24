@@ -7,10 +7,13 @@ Full spec: docs/SPEC.md. This file records the visual direction (frontend-workfl
 As clean and finished as the user's own sites (meetowly.com, Toldyou), but not a sibling of them: no
 serif headline with a highlighted phrase, no sky, no cobalt, no ruled rails.
 
-- Idea: every event gets a **cover**, the way a record does. It is drawn in code from the event's
-  type and id (`src/lib/cover.ts`): one shape repeated along a path, each copy lit by the same
-  gradient. The type picks the form (a block turning for a hackathon, rings for a competition), the
-  id picks the palette and pose. No image files, no requests, always the same for the same event.
+- Idea: every event gets a **cover that shows what it is and carries its facts**. A hackathon is a
+  code editor against its clock, a competition a podium with its prize, a meetup a map pinned at its
+  city, a conference the badge you'd wear, a fellowship the form and the day it closes.
+- One colour per type, everywhere: covers, small tiles, calendar days, the email. You learn it.
+- Never abstract art: the first covers were folded gradient shapes and read as an art gallery. If a
+  drawing could sit in another product, it is wrong. Events' own images were tried too: most pages
+  have none, and the rest are logos, screenshots and "Applications closed" banners.
 - The covers bring all the colour. The interface around them is white, near-black and grey.
 - Colour: page `#ffffff`, tile `#f5f5f7`, ink `#111114`, secondary text `#60606a`. One accent, the
   logo's rose `#e8306a` (`#c0144f` as text), for focus, links and deadlines closing soon.
@@ -20,7 +23,7 @@ serif headline with a highlighted phrase, no sky, no cobalt, no ruled rails.
 - Signature: **the deck**, covers standing in an arc with one in front. It is the landing hero, the
   scoring screen and the closing panel.
 - App: the top three matches as equal cards, everything else as rows with a small cover.
-- Logo: Lineup's own cover (`BRAND_COVER`).
+- Logo: three cards in a line, one in front, white on rose.
 - Never: cards of different sizes for rank, words in a chip with a dot, oversized type, coloured
   page backgrounds, stock photos, a flat page of lines.
 - Motion: the deck turns, a better match walks to the front, covers fly from the scoring deck into

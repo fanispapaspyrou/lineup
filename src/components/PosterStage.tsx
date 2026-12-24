@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { coverFacts } from "../lib/cover.ts";
 import { measure, reducedMotion, type Landing } from "../lib/poster.ts";
 import type { FeedEvent, PosterTitle } from "../shared/api.ts";
 import { CoverDeck } from "./CoverDeck.tsx";
@@ -117,6 +118,7 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
           id: event.id,
           type: event.type,
           title: event.title,
+          facts: coverFacts(event),
           badge: <ScoreBadge event={event} />,
         }));
   const front = final === null ? items[turn % Math.max(items.length, 1)] : items[0];

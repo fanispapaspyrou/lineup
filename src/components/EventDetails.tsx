@@ -17,7 +17,7 @@ import { hasTravelFunding } from "../shared/travel.ts";
 import { finishReason } from "../shared/reason.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import { ScoreBars } from "./ScoreBars.tsx";
-import { EventCover, ScoreBadge } from "./EventCover.tsx";
+import { CoverSign, ScoreBadge } from "./EventCover.tsx";
 import { ACCESS_LABEL, billing, closingBadgeLabel, typeAndPlace } from "../lib/ticket.ts";
 import {
   BookmarkIcon,
@@ -399,7 +399,7 @@ function DetailsBody({
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-3 border-b border-fg/10 px-5 pb-4 pt-5 sm:gap-4 sm:px-7 sm:pb-5 sm:pt-7">
         <div className="relative size-24 shrink-0 overflow-hidden rounded-control sm:size-28">
-          <EventCover type={event.type} id={event.id} />
+          <CoverSign type={event.type} className="bottom-2 right-2 size-10 sm:size-12" />
           <span className="absolute left-2 top-2">
             <ScoreBadge event={event} />
           </span>
