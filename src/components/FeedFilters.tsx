@@ -31,7 +31,7 @@ function FilterChip({
       {children}
       <span
         aria-hidden="true"
-        className={`absolute inset-x-1 bottom-2 h-0.5 origin-left rounded-pill bg-accent transition-[opacity,scale] duration-200 ease-out ${
+        className={`absolute inset-x-1 bottom-2 h-0.5 origin-left rounded-pill bg-fg transition-[opacity,scale] duration-200 ease-out ${
           pressed ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
         }`}
       />

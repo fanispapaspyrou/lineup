@@ -1,6 +1,6 @@
 import gsap from "gsap";
 
-/** Where a cover stood on the scoring deck: the event's card picks it up from here. */
+/** Where a score stood on the scoring panel: the event's card picks it up from here. */
 export interface Landing {
   left: number;
   top: number;
@@ -10,7 +10,7 @@ export interface Landing {
 const REDUCED = "(prefers-reduced-motion: reduce)";
 export const reducedMotion = () => window.matchMedia(REDUCED).matches;
 
-/** Each cover's place on the page, keyed by its event. */
+/** Each score's place on the page, keyed by its event. */
 export function measure(elements: Iterable<HTMLElement>): Map<number, Landing> {
   const out = new Map<number, Landing>();
   for (const element of elements) {
@@ -21,16 +21,16 @@ export function measure(elements: Iterable<HTMLElement>): Map<number, Landing> {
 }
 
 /**
- * The hand-off: each cover in `list` flies from its place on the deck into its card, and the words
- * fade up after it. Cards the deck didn't show just rise in.
+ * The hand-off: each score in `list` flies from its place on the panel into its card, and the words
+ * fade up after it. Cards the panel didn't show just rise in.
  */
 export function flyIntoCards(list: HTMLElement, landing: Map<number, Landing>): void {
   if (reducedMotion()) return;
   const cards = [...list.querySelectorAll<HTMLElement>("li[data-event-id]")].slice(0, 12);
   cards.forEach((card, index) => {
-    const cover = card.querySelector<HTMLElement>("[data-cover]");
+    const mark = card.querySelector<HTMLElement>("[data-score-mark]");
     const from = landing.get(Number(card.dataset.eventId));
-    if (cover === null || from === undefined) {
+    if (mark === null || from === undefined) {
       gsap.fromTo(
         card,
         { opacity: 0, y: 18 },
@@ -45,9 +45,9 @@ export function flyIntoCards(list: HTMLElement, landing: Map<number, Landing>): 
       );
       return;
     }
-    const to = cover.getBoundingClientRect();
+    const to = mark.getBoundingClientRect();
     gsap.fromTo(
-      cover,
+      mark,
       {
         x: from.left - to.left,
         y: from.top - to.top,

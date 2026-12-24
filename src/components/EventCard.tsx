@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { coverFacts } from "../lib/cover.ts";
+import { eventFacts } from "../lib/facts.ts";
 import {
   ACCESS_LABEL,
   closingBadgeLabel,
@@ -17,7 +17,7 @@ import {
   RestoreIcon,
   TrashIcon,
 } from "./icons.tsx";
-import { CoverSign, EventCover, ScoreBadge } from "./EventCover.tsx";
+import { ScoreMark } from "./ScoreMark.tsx";
 
 type StatusHandler = (event: FeedEvent, status: UserEventStatus | null) => void;
 
@@ -134,12 +134,13 @@ export function StatusActions({
   );
 }
 
-function TypeAndPlace({ event }: { event: FeedEvent }) {
+function TypeAndPlace({ event, prize = null }: { event: FeedEvent; prize?: string | null }) {
   const { type, where } = typeAndPlace(event);
   return (
     <span>
       {type}
       {where}
+      {prize !== null && <span className="text-fg">, {prize} prize</span>}
     </span>
   );
 }
@@ -150,11 +151,7 @@ function Notices({ event, closing }: { event: FeedEvent; closing: string | null 
   if (!event.registration && !event.addedByMe && !ineligible && closing === null) return null;
   return (
     <span className="flex flex-wrap gap-x-4 font-semibold" data-fly-part>
-      {closing !== null && (
-        <span className="text-accent-text" data-testid="closing-soon">
-          {closing}
-        </span>
-      )}
+      {closing !== null && <span data-testid="closing-soon">{closing}</span>}
       {event.registration && <span>{registrationLabels[event.registration]}</span>}
       {event.addedByMe && <span>Added by you</span>}
       {ineligible && <span className="text-danger">Not eligible</span>}
@@ -240,32 +237,6 @@ export interface EventRowProps {
   onOpen: (event: FeedEvent) => void;
 }
 
-/** The cover with its score in the corner. `data-cover` marks what flies in from the scoring deck. */
-function CoverTile({ event, small = false }: { event: FeedEvent; small?: boolean }) {
-  const facts = coverFacts(event);
-  return (
-    <div
-      data-cover
-      className={`relative shrink-0 overflow-hidden ${small ? "size-18 rounded-control sm:size-20" : "aspect-[2/1] rounded-card"}`}
-    >
-      <div className="size-full transition-transform duration-500 ease-out motion-safe:group-hover/event:scale-105">
-        {small ? (
-          <CoverSign
-            type={event.type}
-            className="bottom-1.5 right-1.5 size-6 sm:bottom-2 sm:right-2 sm:size-7"
-          />
-        ) : (
-          <EventCover type={event.type} facts={facts} />
-        )}
-      </div>
-      <span className={`absolute ${small ? "left-1.5 top-1.5" : "left-3 top-3"}`}>
-        <ScoreBadge event={event} small={small} />
-      </span>
-      {!small && facts.prize !== null && <span className="sr-only">Prize: {facts.prize}</span>}
-    </div>
-  );
-}
-
 /** When it is or closes, with who else is going; the second line qualifies the first. */
 function When({ event }: { event: FeedEvent }) {
   const dates = shortDates(event);
@@ -288,17 +259,67 @@ function When({ event }: { event: FeedEvent }) {
   );
 }
 
+/** One fact under its name. */
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-dim">{name}</dt>
+      <dd className="type-data whitespace-nowrap font-semibold">{children}</dd>
+    </div>
+  );
+}
+
+/** What decides whether you can go: the deadline, the dates, the prize or the length. */
+function Facts({ event }: { event: FeedEvent }) {
+  const key = keyDate(event);
+  const dates = shortDates(event);
+  const { prize, hours } = eventFacts(event);
+  return (
+    <dl className="flex flex-wrap gap-x-7 gap-y-2">
+      {key === null ? (
+        <Fact name="Dates">To be announced</Fact>
+      ) : (
+        <Fact name={key.label}>
+          <span aria-hidden="true">{`${key.day} ${key.month}`}</span>
+          <span className="sr-only">{key.full}</span>
+        </Fact>
+      )}
+      {event.applyDeadline !== null && dates !== null && <Fact name="Runs">{dates}</Fact>}
+      {prize !== null ? (
+        <Fact name="Prize">{prize}</Fact>
+      ) : hours !== null ? (
+        <Fact name="Length">{hours === 1 ? "1 hour" : `${String(hours)} hours`}</Fact>
+      ) : null}
+    </dl>
+  );
+}
+
 /** One of the top matches. The three share one size: the score says which is best. */
 export function EventCard({ event, onStatus, onOpen }: EventRowProps) {
   const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   return (
-    <li className="event-item group/event flex min-w-0 rounded-card" {...itemProps(event)}>
+    <li
+      className="event-item flex min-w-0 rounded-card bg-surface shadow-card transition-shadow duration-200 hover:shadow-card-hover"
+      {...itemProps(event)}
+    >
       <article
-        className="relative flex w-full flex-col"
+        className="relative flex w-full flex-col p-5 sm:p-6"
         aria-labelledby={`event-${String(event.id)}`}
       >
-        <CoverTile event={event} />
-        <div className="flex flex-1 flex-col gap-1 pt-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <ScoreMark event={event} size="lg" />
+          <div className="-mr-2.5 -mt-2 flex items-center gap-1" data-fly-part>
+            <GoingCount event={event} />
+            <StatusActions
+              event={event}
+              onStatus={onStatus}
+              onDismiss={() => {
+                onStatus(event, "dismissed");
+              }}
+            />
+          </div>
+        </div>
+        <div className="flex flex-1 flex-col gap-1 pt-5">
           <p className="text-dim" data-fly-part>
             <TypeAndPlace event={event} />
           </p>
@@ -313,20 +334,8 @@ export function EventCard({ event, onStatus, onOpen }: EventRowProps) {
           <div data-fly-part>
             <Reason event={event} className="line-clamp-3" />
           </div>
-          <div
-            className="mt-auto flex flex-wrap items-center justify-between gap-x-3 pt-2"
-            data-fly-part
-          >
-            <When event={event} />
-            <div className="-mr-2 ml-auto">
-              <StatusActions
-                event={event}
-                onStatus={onStatus}
-                onDismiss={() => {
-                  onStatus(event, "dismissed");
-                }}
-              />
-            </div>
+          <div className="mt-auto pt-5" data-fly-part>
+            <Facts event={event} />
           </div>
         </div>
       </article>
@@ -334,19 +343,19 @@ export function EventCard({ event, onStatus, onOpen }: EventRowProps) {
   );
 }
 
-/** Everything after the top matches: the same parts beside a small cover. */
+/** Everything after the top matches: the same parts on one line, under a rule. */
 export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
   const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   return (
-    <li className="event-item group/event min-w-0 rounded-card" {...itemProps(event)}>
+    <li className="event-item min-w-0" {...itemProps(event)}>
       <article
-        className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:gap-x-6 lg:grid-cols-[auto_minmax(0,1fr)_auto]"
+        className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 py-5 sm:gap-x-8 sm:py-6 lg:grid-cols-[auto_minmax(0,1fr)_auto]"
         aria-labelledby={`event-${String(event.id)}`}
       >
-        <CoverTile event={event} small />
+        <ScoreMark event={event} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <p className="text-dim" data-fly-part>
-            <TypeAndPlace event={event} />
+            <TypeAndPlace event={event} prize={eventFacts(event).prize} />
           </p>
           <h2
             id={`event-${String(event.id)}`}
@@ -386,11 +395,11 @@ export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
 /** A placeholder in the shape of a top match. */
 export function EventCardSkeleton() {
   return (
-    <li aria-hidden="true" className="flex flex-col gap-3">
-      <div className="skeleton aspect-[2/1] rounded-card" />
+    <li aria-hidden="true" className="flex flex-col gap-3 rounded-card p-5 shadow-card sm:p-6">
+      <div className="skeleton mb-6 h-14 w-24 rounded-control" />
       <div className="skeleton h-4 w-1/3 rounded-pill" />
       <div className="skeleton h-6 w-4/5 rounded-pill" />
-      <div className="skeleton h-4 w-2/3 rounded-pill" />
+      <div className="skeleton mb-8 h-4 w-2/3 rounded-pill" />
     </li>
   );
 }

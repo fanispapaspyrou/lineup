@@ -64,8 +64,8 @@ const FEATURED_PAGE = 25;
 const LOWER_PAGE = 20;
 /** How many of the best matches show as cards; the rest are rows. */
 const TOP_PICKS = 3;
-const topPicksClass = "grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3";
-const rowsClass = "flex flex-col gap-8 sm:gap-7";
+const topPicksClass = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5";
+const rowsClass = "flex flex-col divide-y divide-rule";
 
 /** Whether an event still belongs in the list after its status changes. */
 function belongs(view: FeedView, status: UserEventStatus | null): boolean {
@@ -783,7 +783,7 @@ export function AppHome() {
                 setToast(null);
                 setToastPaused(false);
               }}
-              className="pointer-events-auto min-h-11 shrink-0 rounded-control px-3 font-semibold text-accent-text transition-colors duration-150 hover:bg-fg/8"
+              className="pointer-events-auto min-h-11 shrink-0 rounded-control px-3 font-semibold transition-colors duration-150 hover:bg-fg/8"
             >
               {toast.action.label}
             </button>
@@ -821,7 +821,7 @@ export function AppHome() {
             {scoring && (
               <span
                 aria-hidden="true"
-                className="size-2 shrink-0 animate-pulse rounded-pill bg-accent"
+                className="size-2 shrink-0 animate-pulse rounded-pill bg-fg"
               />
             )}
             {statusLine}
@@ -1000,7 +1000,7 @@ export function AppHome() {
                   {query.view === "all" ? (
                     <Link
                       to="/onboarding"
-                      className="font-semibold underline decoration-accent decoration-2"
+                      className="font-semibold underline decoration-fg/35 decoration-2"
                     >
                       Edit your profile
                     </Link>
@@ -1027,7 +1027,7 @@ export function AppHome() {
                   const eventId = target.closest<HTMLElement>("[data-event-id]")?.dataset.eventId;
                   lastFocused.current = eventId === undefined ? null : { element: target, eventId };
                 }}
-                className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-12 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
+                className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-6 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
               >
                 {topPicks.length > 0 && (
                   <ol

@@ -30,26 +30,30 @@ test("landing links to the privacy policy", async ({ page }) => {
   ).toHaveAttribute("href", "mailto:fpapaspyrou2008@gmail.com");
 });
 
-test("landing samples re-score by interest, and the arrows turn the deck", async ({ page }) => {
+test("landing samples re-score by interest, and each says why", async ({ page }) => {
   await page.goto("/");
   const samples = page.getByTestId("sample-lineup");
-  const details = page.getByTestId("sample-details");
-  await expect(details).toContainText("Autonomous robotics cup, 9 out of 10");
+  const first = samples.getByRole("listitem").first();
+  await expect(first).toContainText("Autonomous robotics cup");
+  await expect(first.getByRole("img", { name: "Score 9 out of 10" })).toBeVisible();
   await page.getByRole("button", { name: "Design", exact: true }).click();
   await page.getByRole("button", { name: "Robotics", exact: true }).click();
   await page.getByRole("button", { name: "AI", exact: true }).click();
-  await expect(details).toContainText("Interface design conference, 8 out of 10");
-  await expect(details).toContainText("Design is your focus");
+  await expect(first).toContainText("Interface design conference");
+  await expect(first.getByRole("img", { name: "Score 8 out of 10" })).toBeVisible();
+  await expect(first).toContainText("Design is your focus");
   // The last interest can't be switched off: there would be nothing to score for.
   await page.getByRole("button", { name: "Design", exact: true }).click();
-  await expect(details).toContainText("Interface design conference, 8 out of 10");
+  await expect(first).toContainText("Interface design conference");
 
-  await page.getByRole("button", { name: "Next event" }).click();
-  await expect(details).toContainText("Founder fellowship");
-  await expect(details).toContainText("They take designers");
-  await page.getByRole("button", { name: "Previous event" }).click();
-  await expect(details).toContainText("Interface design conference");
-  // Pressing a cover beside the front one brings it forward.
   await samples.getByRole("button", { name: /Founder fellowship/ }).click();
-  await expect(details).toContainText("They take designers");
+  await expect(samples).toContainText("They take designers");
+  // Once the scan is over every lit dot is back, whatever was pressed meanwhile.
+  await expect
+    .poll(() =>
+      samples
+        .locator("[data-score-dot]")
+        .evaluateAll((dots) => dots.filter((dot) => getComputedStyle(dot).opacity !== "1").length),
+    )
+    .toBe(0);
 });

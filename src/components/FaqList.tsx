@@ -42,7 +42,7 @@ export function FaqList({ faqs }: { faqs: readonly Faq[] }) {
                 }}
                 className="faq-toggle group flex w-full items-center justify-between gap-6 py-5 text-left"
               >
-                <span className="font-sans text-lg font-semibold tracking-tight transition-colors duration-200 group-hover:text-accent-text">
+                <span className="font-sans text-lg font-semibold tracking-tight transition-colors duration-200">
                   {faq.question}
                 </span>
                 <span aria-hidden="true" className="faq-sign" data-open={isOpen}>

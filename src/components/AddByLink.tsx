@@ -136,7 +136,7 @@ export function AddByLink({ onAdded, open }: AddByLinkProps) {
                 >
                   <span
                     aria-hidden="true"
-                    className={`size-2.5 transition-colors duration-300 ${step === "now" ? "animate-pulse bg-accent" : step === "done" ? "bg-fg" : "bg-rule"}`}
+                    className={`size-2.5 transition-colors duration-300 ${step === "now" ? "animate-pulse bg-fg" : step === "done" ? "bg-fg" : "bg-rule"}`}
                   />
                   {label}
                 </span>
@@ -154,7 +154,7 @@ export function AddByLink({ onAdded, open }: AddByLinkProps) {
                 Trying to follow an announcements or calendar page?{" "}
                 <Link
                   to={`/sources?url=${encodeURIComponent(url.trim())}`}
-                  className="font-semibold text-fg underline underline-offset-4 hover:text-accent-text"
+                  className="font-semibold text-fg underline underline-offset-4 hover:text-dim"
                 >
                   Watch it in Sources →
                 </Link>

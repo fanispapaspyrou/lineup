@@ -1,11 +1,11 @@
-import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Button, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
-import { EventCover, ScoreBadge } from "../components/EventCover.tsx";
+import { SampleRow } from "../components/SampleLineup.tsx";
+import { SiftField, type SiftHandle } from "../components/SiftField.tsx";
 import { trackOnSuccess } from "../lib/analytics.ts";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
-import { coverFacts } from "../lib/cover.ts";
 import { sampleLineup } from "../lib/sample-lineup.ts";
 import { useSession } from "../lib/session-context.ts";
 import { useEmailCooldown } from "../lib/use-cooldown.ts";
@@ -34,7 +34,43 @@ const COPY = {
   },
 } as const;
 
-export const textLinkClass = "font-semibold text-fg underline decoration-accent decoration-2";
+export const textLinkClass = "font-semibold text-fg underline decoration-fg/35 decoration-2";
+
+/** Beside the form on wide screens: the field, sifted into three events. */
+function SamplePanel() {
+  const field = useRef<SiftHandle>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      field.current?.fill(list.current);
+    }, 700);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <div
+      data-field
+      className="on-ink sticky top-4 isolate flex h-[calc(100dvh-2rem)] items-center justify-center overflow-hidden rounded-[1.75rem]"
+    >
+      <div className="absolute inset-0 -z-10">
+        <SiftField ref={field} />
+      </div>
+      <div
+        ref={list}
+        aria-hidden="true"
+        data-quiet
+        className="flex w-[min(25rem,80%)] flex-col divide-y divide-fg/12"
+      >
+        {SAMPLES.map((event) => (
+          <div key={event.id} className="py-5">
+            <SampleRow event={event} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** The frame every auth screen shares: masthead, a narrow centred column, title and lede. */
 export function AuthShell({
@@ -64,25 +100,7 @@ export function AuthShell({
         </main>
       </div>
       <div className="p-4 max-lg:hidden">
-        <div className="sticky top-4 h-[calc(100dvh-2rem)] overflow-hidden rounded-[1.75rem] bg-surface-2">
-          <div aria-hidden="true" className="flex h-full flex-col items-center gap-5 pt-10">
-            {SAMPLES.map((event) => (
-              <div
-                key={event.id}
-                className="w-[min(23rem,80%)] shrink-0 rounded-card bg-surface p-3 shadow-tile"
-              >
-                <div className="relative aspect-[2/1] overflow-hidden rounded-control">
-                  <EventCover type={event.type} facts={coverFacts(event)} />
-                  <span className="absolute left-2.5 top-2.5">
-                    <ScoreBadge event={event} />
-                  </span>
-                </div>
-                <p className="px-1.5 pt-3 font-semibold tracking-tight">{event.title}</p>
-                <p className="px-1.5 pb-1 text-dim">{event.reason}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+        <SamplePanel />
       </div>
     </div>
   );

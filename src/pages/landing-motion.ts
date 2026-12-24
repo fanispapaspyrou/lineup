@@ -8,7 +8,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const all = (root: Element, selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
 
 /**
- * The landing's motion, scoped to `scope`: the hero rises in with its deck, and each section
+ * The landing's motion, scoped to `scope`: the hero rises in, and each section
  * arrives once as it scrolls in. Reduced motion leaves everything in its final state. Opacity, not
  * autoAlpha: text waiting for its reveal must stay in the tab order.
  */
@@ -24,15 +24,6 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
           duration: 0.7,
           ease: "power3.out",
           stagger: 0.08,
-          clearProps: "transform",
-        });
-
-        gsap.from(all(root, "[data-hero-deck]"), {
-          y: 60,
-          opacity: 0,
-          duration: 1,
-          delay: 0.2,
-          ease: "power3.out",
           clearProps: "transform",
         });
 

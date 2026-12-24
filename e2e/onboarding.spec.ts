@@ -69,7 +69,8 @@ test("signs up, onboards and shows the feed scored for the profile", async ({ pa
   ).toContainText("48-hour AI build sprint");
   // The ticket carries the deadline; the details panel holds access and results dates.
   const robotics = cards(page).filter({ hasText: "Athens Autonomous Robotics Competition" });
-  await expect(robotics).toContainText("Apply by 31 Jan 2027");
+  await expect(robotics.getByRole("definition").first()).toContainText("31 Jan 2027");
+  await expect(robotics.getByRole("term").first()).toHaveText("Apply by");
   await robotics.getByRole("button", { name: "Athens Autonomous Robotics Competition" }).click();
   const details = page.getByTestId("event-details");
   await expect(details).toContainText("Application required");

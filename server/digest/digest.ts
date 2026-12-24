@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { formatDay, formatEventDates, formatPlace } from "../../src/lib/format.js";
-import { coverColors } from "../../src/shared/cover-colors.js";
 import { homeById } from "../../src/shared/cities.js";
 import { finishReason } from "../../src/shared/reason.js";
 import type { Profile } from "../../src/shared/profile.js";
@@ -270,12 +269,10 @@ export function renderDigest(
         pick.reason === null
           ? ""
           : `<p style="margin:8px 0 0;font:15px/1.45 ${font};color:${ink}">${escapeHtml(finishReason(pick.reason))}</p>`;
-      // The colour of its type with the score on its white tile, as in the app.
-      const { light, deep } = coverColors(pick.event.type);
-      const tile = `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="72" height="72" align="center" valign="middle" bgcolor="${deep}" style="border-radius:14px;background:${deep};background-image:linear-gradient(${light},${deep})">
-<div style="width:38px;border-radius:10px;background:${card};font:700 22px/38px ${font};color:${ink}">${String(pick.score)}</div></td></tr></table>`;
+      // Only 8 and up are sent, so every score carries the accent, as in the app.
+      const tile = `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="56" height="56" align="center" valign="middle" bgcolor="${ink}" style="border-radius:12px;background:${ink};font:700 26px/56px ${font};color:#ff6a3a">${String(pick.score)}</td></tr></table>`;
       return `<tr><td style="padding:0 4px 26px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-<td width="72" valign="top" style="padding:0 18px 0 0">${tile}</td>
+<td width="56" valign="top" style="padding:0 18px 0 0">${tile}</td>
 <td valign="top"><a href="${escapeHtml(link)}" style="font:700 18px/1.25 ${font};color:${ink};text-decoration:none">${escapeHtml(pick.event.title)}</a>
 <p style="margin:4px 0 0;font:14px/1.4 ${font};color:${muted}">${escapeHtml(metaLine(pick.event))}</p>${reason}</td>
 </tr></table></td></tr>`;

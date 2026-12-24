@@ -1,76 +1,64 @@
-import { useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
-import { CoverDeck } from "../components/CoverDeck.tsx";
-import { CoverSign, EventCover, ScoreBadge } from "../components/EventCover.tsx";
 import { FaqList } from "../components/FaqList.tsx";
-import { CalendarIcon } from "../components/icons.tsx";
+import { ArrowIcon, CalendarIcon } from "../components/icons.tsx";
 import { InstallApp } from "../components/InstallApp.tsx";
-import { SampleLineup } from "../components/SampleLineup.tsx";
+import { SampleLineup, SampleRow } from "../components/SampleLineup.tsx";
 import { ScoreBars } from "../components/ScoreBars.tsx";
+import { ScoreMark } from "../components/ScoreMark.tsx";
+import { SiftField, type SiftHandle } from "../components/SiftField.tsx";
 import {
   buttonBase,
   ghostLook,
-  inkLook,
   Masthead,
   mastLinkClass,
   pageClass,
+  paperLook,
   Wordmark,
 } from "../components/ui.tsx";
-import { coverFacts } from "../lib/cover.ts";
 import { sampleLineup } from "../lib/sample-lineup.ts";
 import { useSession } from "../lib/session-context.ts";
-import { coverColors } from "../shared/cover-colors.ts";
 import { HOME_FAQS } from "../seo/content.ts";
 import { useLandingMotion } from "./landing-motion.ts";
 
-/** The same five sample events the hero deals, scored for someone into robotics and AI. */
+/** The hero's five sample events, scored for someone into robotics and AI. */
 const SAMPLES = sampleLineup(["Robotics", "AI"]);
 
-/** The days of October 2027 (it starts on a Friday) that hold a sample event or its deadline, by type. */
-const MARKED: Readonly<Record<number, string>> = {
-  6: "conference",
-  10: "fellowship",
-  15: "hackathon",
-  21: "meetup",
-  31: "competition",
-};
+/** The days of October 2027 (it starts on a Friday) that hold a sample event or its deadline. */
+const MARKED: ReadonlySet<number> = new Set([6, 10, 15, 21, 31]);
+/** The deadline of the best match. */
+const BEST_DAY = 31;
 
 const KINDS = [
   {
     to: "/hackathons",
     name: "Hackathons",
     body: "In Greece and beyond, from one night to a week.",
-    cover: "hackathon",
   },
   {
     to: "/online-hackathons",
     name: "Online builds",
     body: "Join from home, if the prize is worth it.",
-    cover: "workshop",
   },
   {
     to: "/tech-competitions",
     name: "Competitions",
     body: "Robotics, security, data and algorithms.",
-    cover: "competition",
   },
   {
     to: "/fellowships",
     name: "Fellowships",
     body: "Funded programmes, matched to your stage.",
-    cover: "fellowship",
   },
   {
     to: "/internships-for-students",
     name: "Internships",
     body: "Student roles you can still apply to.",
-    cover: "internship",
   },
   {
     to: "/erasmus-and-exchanges",
     name: "Erasmus+",
     body: "Exchanges and projects with travel covered.",
-    cover: "erasmus",
   },
 ];
 
@@ -121,24 +109,8 @@ function Tile({
         <h3 className="text-xl font-semibold tracking-tight sm:text-display-md">{title}</h3>
         <p className="text-lg text-dim text-pretty">{body}</p>
       </div>
-      <div className="mt-auto">{children}</div>
+      <div className="flex flex-1 flex-col justify-end">{children}</div>
     </li>
-  );
-}
-
-function SampleRow({ index }: { index: number }) {
-  const event = SAMPLES[index];
-  if (event === undefined) return null;
-  return (
-    <div className="flex items-center gap-3">
-      <span className="size-12 shrink-0 overflow-hidden rounded-[10px]">
-        <CoverSign type={event.type} className="inset-2.5 size-7" />
-      </span>
-      <span className="min-w-0 flex-1 font-semibold leading-snug tracking-tight">
-        {event.title}
-      </span>
-      <span className="text-xl font-bold tabular-nums">{event.score}</span>
-    </div>
   );
 }
 
@@ -151,12 +123,16 @@ function SampleMonth() {
       <ol aria-hidden="true" className="mt-3 grid grid-cols-7 gap-1 sm:gap-1.5">
         {Array.from({ length: 31 }, (_, index) => {
           const day = index + 1;
-          const mark = MARKED[day];
+          const look =
+            day === BEST_DAY
+              ? "bg-accent font-bold text-ink"
+              : MARKED.has(day)
+                ? "bg-ink font-bold text-paper"
+                : "text-dim";
           return (
             <li
               key={day}
-              className={`flex aspect-square items-center justify-center rounded-[10px] tabular-nums ${day === 1 ? "col-start-5" : ""} ${mark === undefined ? "text-dim" : "font-bold text-paper"}`}
-              style={mark === undefined ? undefined : { background: coverColors(mark).deep }}
+              className={`flex h-10 items-center justify-center rounded-[10px] tabular-nums ${day === 1 ? "col-start-5" : ""} ${look}`}
             >
               {day}
             </li>
@@ -178,64 +154,97 @@ export function Landing() {
   const session = useSession();
   const signedIn = session.status === "signed-in";
   const page = useRef<HTMLDivElement>(null);
+  const field = useRef<SiftHandle>(null);
   useLandingMotion(page);
-  const best = SAMPLES[0];
+  const [best, second] = SAMPLES;
+
+  // The browser's own bars take the hero's colour while the landing is open.
+  useLayoutEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const before = meta?.getAttribute("content") ?? null;
+    if (meta === null || before === null) return;
+    meta.setAttribute("content", "#0b0b0e");
+    return () => {
+      meta.setAttribute("content", before);
+    };
+  }, []);
 
   return (
     <div ref={page} className="min-h-dvh overflow-x-clip">
-      <Masthead>
-        <a href="#how" className={`${mastLinkClass} max-md:hidden`}>
-          How it works
-        </a>
-        <a href="#kinds" className={`${mastLinkClass} max-md:hidden`}>
-          What's covered
-        </a>
-        <a href="#faq" className={`${mastLinkClass} max-md:hidden`}>
-          Questions
-        </a>
-        {!signedIn && (
-          <Link reloadDocument to="/signin" className={mastLinkClass}>
-            Sign in
-          </Link>
-        )}
-        <Link
-          reloadDocument
-          to={signedIn ? "/app" : "/signup"}
-          className={`${buttonBase} ${inkLook} ml-1 whitespace-nowrap max-[22rem]:px-3.5`}
-        >
-          {signedIn ? "Open app" : "Get started"}
-        </Link>
-      </Masthead>
-
       <main>
-        <section className="pt-7 text-center sm:pt-8">
-          <div className={`${pageClass} relative z-10 flex flex-col items-center`}>
-            <h1
-              data-hero
-              className="type-display text-[clamp(2.375rem,1.3rem+4.3vw,4.25rem)] leading-[1.04]"
-            >
-              The tech events <br />
-              worth showing up for.
-            </h1>
-            <p data-hero className="mt-4 max-w-[36rem] text-lg text-dim text-pretty">
-              Lineup scouts hackathons, fellowships and meetups every morning, scores each one 0 to
-              10 for you, and tells you why.
-            </p>
-            <div data-hero className="mt-5 flex flex-wrap justify-center gap-2.5">
-              <Link
-                reloadDocument
-                to={signedIn ? "/app" : "/signup"}
-                className={`${buttonBase} ${inkLook} min-h-12 px-6`}
-              >
-                {signedIn ? "Open your lineup" : "Create your lineup"}
+        <div
+          data-field
+          className="on-ink relative isolate overflow-hidden lg:flex lg:min-h-[min(100svh,58rem)] lg:flex-col"
+        >
+          <div className="absolute inset-0 -z-10">
+            <SiftField ref={field} />
+          </div>
+          <Masthead>
+            <a href="#how" className={`${mastLinkClass} max-md:hidden`}>
+              How it works
+            </a>
+            <a href="#kinds" className={`${mastLinkClass} max-md:hidden`}>
+              What's covered
+            </a>
+            <a href="#faq" className={`${mastLinkClass} max-md:hidden`}>
+              Questions
+            </a>
+            {!signedIn && (
+              <Link reloadDocument to="/signin" className={mastLinkClass}>
+                Sign in
               </Link>
-              <InstallApp className={`${buttonBase} ${ghostLook} min-h-12 px-6`} />
+            )}
+            <Link
+              reloadDocument
+              to={signedIn ? "/app" : "/signup"}
+              className={`${buttonBase} ${paperLook} ml-1 whitespace-nowrap max-[22rem]:px-3.5`}
+            >
+              {signedIn ? "Open app" : "Get started"}
+            </Link>
+          </Masthead>
+          <div
+            data-ground
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[60%] max-lg:hidden"
+          />
+          <section
+            className={`${pageClass} grid gap-x-14 pb-14 pt-9 sm:pt-14 lg:flex-1 lg:grid-cols-[1.32fr_1fr] lg:pb-10 lg:pt-8 xl:pt-14`}
+          >
+            <div className="flex flex-col items-start">
+              <h1
+                data-hero
+                data-quiet
+                className="type-display text-[clamp(1.75rem,9.1vw,4rem)] leading-[1.04] lg:text-[clamp(3rem,4.9vw,3.75rem)]"
+              >
+                The tech events <br />
+                worth showing up for.
+              </h1>
+              <p
+                data-hero
+                data-quiet
+                className="mt-5 max-w-[33rem] text-balance text-lg text-fg-soft sm:text-xl"
+              >
+                Lineup scouts hackathons, fellowships and meetups every morning, scores each one 0
+                to 10 for you, and tells you why.
+              </p>
+              <div data-hero className="mt-8 flex flex-wrap gap-2.5">
+                <Link
+                  reloadDocument
+                  to={signedIn ? "/app" : "/signup"}
+                  className={`${buttonBase} ${paperLook} min-h-12 px-6`}
+                >
+                  {signedIn ? "Open your lineup" : "Create your lineup"}
+                </Link>
+                <InstallApp className={`${buttonBase} ${ghostLook} min-h-12 px-6`} />
+              </div>
+              {/* On a phone the plane lies between the promise and the lineup. */}
+              <div data-ground aria-hidden="true" className="-mb-8 h-64 w-full lg:hidden" />
             </div>
-          </div>
-          <div data-hero-deck className="mt-9 sm:mt-10">
-            <SampleLineup />
-          </div>
-        </section>
+            <div data-hero>
+              <SampleLineup field={field} />
+            </div>
+          </section>
+        </div>
 
         <section id="how" aria-labelledby="how-title" className={`${pageClass} ${sectionGap}`}>
           <h2 id="how-title" data-reveal className={sectionTitle}>
@@ -248,16 +257,13 @@ export function Landing() {
               body="Four questions, ten points, and the reason in plain words."
             >
               {best !== undefined && best.scoreParts !== null && (
-                <div className={`${panel} flex flex-col gap-5 p-4 sm:p-5`}>
-                  <div className="relative aspect-[5/2] overflow-hidden rounded-[10px]">
-                    <EventCover type={best.type} facts={coverFacts(best)} />
-                    <span className="absolute left-3 top-3">
-                      <ScoreBadge event={best} />
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-lg font-semibold tracking-tight">{best.title}</p>
-                    <p className="text-dim">{best.reason}</p>
+                <div className={`${panel} flex flex-1 flex-col justify-between gap-6 p-4 sm:p-6`}>
+                  <div className="flex gap-x-5 gap-y-4 max-sm:flex-col sm:items-start">
+                    <ScoreMark event={best} size="lg" />
+                    <div className="pt-1">
+                      <p className="text-lg font-semibold tracking-tight">{best.title}</p>
+                      <p className="text-dim">{best.reason}</p>
+                    </div>
                   </div>
                   <ScoreBars parts={best.scoreParts} />
                 </div>
@@ -290,7 +296,7 @@ export function Landing() {
                 <p className="truncate rounded-[10px] bg-surface-2 px-3.5 py-3 text-dim">
                   yourevent.com/apply
                 </p>
-                <SampleRow index={1} />
+                {second !== undefined && <SampleRow event={second} />}
               </div>
             </Tile>
             <Tile
@@ -299,8 +305,9 @@ export function Landing() {
             >
               <div className={`${panel} flex flex-col gap-4 p-4`}>
                 <p className="font-semibold">2 opportunities that fit you</p>
-                <SampleRow index={0} />
-                <SampleRow index={1} />
+                {SAMPLES.slice(0, 2).map((event) => (
+                  <SampleRow key={event.id} event={event} />
+                ))}
               </div>
             </Tile>
           </ul>
@@ -310,19 +317,21 @@ export function Landing() {
           <h2 id="kinds-title" data-reveal className={sectionTitle}>
             From a one‑night hackathon to a funded year
           </h2>
-          <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-14 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3">
+          <ul className="mt-10 grid gap-x-12 border-t border-rule sm:mt-14 md:grid-cols-2 lg:gap-x-20">
             {KINDS.map((kind) => (
-              <li key={kind.to} data-reveal>
-                <Link reloadDocument to={kind.to} className="group flex flex-col rounded-card">
-                  <span className="aspect-[4/3] overflow-hidden rounded-card">
-                    <span className="block size-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-105">
-                      <EventCover type={kind.cover} />
+              <li key={kind.to} data-reveal className="border-b border-rule">
+                <Link
+                  reloadDocument
+                  to={kind.to}
+                  className="group flex items-center justify-between gap-6 rounded-control py-6 sm:py-8"
+                >
+                  <span className="min-w-0">
+                    <span className="type-display block text-display-lg sm:text-display-xl">
+                      {kind.name}
                     </span>
+                    <span className="mt-1 block text-lg text-dim">{kind.body}</span>
                   </span>
-                  <span className="mt-3.5 text-lg font-semibold tracking-tight sm:text-xl">
-                    {kind.name}
-                  </span>
-                  <span className="text-dim">{kind.body}</span>
+                  <ArrowIcon className="size-7 shrink-0 text-dim transition-[color,translate] duration-200 ease-out group-hover:text-fg motion-safe:group-hover:translate-x-1.5" />
                 </Link>
               </li>
             ))}
@@ -339,32 +348,29 @@ export function Landing() {
         </section>
 
         <section aria-labelledby="start-title" className={`px-3 sm:px-6 ${sectionGap}`}>
-          <div className="on-ink mx-auto flex h-[36rem] max-w-[84rem] flex-col items-center overflow-hidden rounded-[2rem] px-4 pt-16 text-center sm:h-[40rem] sm:pt-24">
-            <h2 id="start-title" data-reveal className={sectionTitle}>
-              Your next weekend, already sorted
-            </h2>
-            <p data-reveal className="mt-4 text-lg text-dim">
-              City, interests and one goal. It takes thirty seconds.
-            </p>
-            <div data-reveal className="mt-7">
-              <Link
-                reloadDocument
-                to={signedIn ? "/app" : "/signup"}
-                className={`${buttonBase} min-h-12 bg-paper px-6 text-ink hover:bg-paper/85`}
-              >
-                {signedIn ? "Go to your lineup" : "Get your lineup"}
-              </Link>
+          <div
+            data-field
+            className="on-ink relative isolate mx-auto flex max-w-[84rem] flex-col items-center overflow-hidden rounded-[2rem] px-4 pb-72 pt-20 text-center sm:pt-28"
+          >
+            <div className="absolute inset-0 -z-10">
+              <SiftField every={5200} />
             </div>
-            <div aria-hidden="true" className="mt-12 w-full sm:mt-16">
-              <CoverDeck
-                items={SAMPLES.map((event) => ({
-                  id: event.id,
-                  type: event.type,
-                  title: event.title,
-                  facts: coverFacts(event),
-                }))}
-                front={-2}
-              />
+            <div data-quiet>
+              <h2 id="start-title" data-reveal className={sectionTitle}>
+                Your next weekend, already sorted
+              </h2>
+              <p data-reveal className="mt-4 text-lg text-fg-soft">
+                City, interests and one goal. It takes thirty seconds.
+              </p>
+              <div data-reveal className="mt-8">
+                <Link
+                  reloadDocument
+                  to={signedIn ? "/app" : "/signup"}
+                  className={`${buttonBase} ${paperLook} min-h-12 px-6`}
+                >
+                  {signedIn ? "Go to your lineup" : "Get your lineup"}
+                </Link>
+              </div>
             </div>
           </div>
         </section>

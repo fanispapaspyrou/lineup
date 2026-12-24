@@ -20,7 +20,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function Privacy() {
   const contact = (
     <a
-      className="font-medium underline decoration-accent decoration-2"
+      className="font-medium underline decoration-fg/35 decoration-2"
       href={`mailto:${CONTACT_EMAIL}`}
     >
       {CONTACT_EMAIL}

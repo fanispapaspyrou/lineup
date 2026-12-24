@@ -17,7 +17,7 @@ import { hasTravelFunding } from "../shared/travel.ts";
 import { finishReason } from "../shared/reason.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import { ScoreBars } from "./ScoreBars.tsx";
-import { CoverSign, ScoreBadge } from "./EventCover.tsx";
+import { ScoreMark } from "./ScoreMark.tsx";
 import { ACCESS_LABEL, billing, closingBadgeLabel, typeAndPlace } from "../lib/ticket.ts";
 import {
   BookmarkIcon,
@@ -398,12 +398,7 @@ function DetailsBody({
   return (
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-3 border-b border-fg/10 px-5 pb-4 pt-5 sm:gap-4 sm:px-7 sm:pb-5 sm:pt-7">
-        <div className="relative size-24 shrink-0 overflow-hidden rounded-control sm:size-28">
-          <CoverSign type={event.type} className="bottom-2 right-2 size-10 sm:size-12" />
-          <span className="absolute left-2 top-2">
-            <ScoreBadge event={event} />
-          </span>
-        </div>
+        <ScoreMark event={event} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="text-dim">
             {type}
@@ -439,7 +434,7 @@ function DetailsBody({
               <span className="text-danger">Not eligible</span>
             )}
             {event.addedByMe && <span>Added by you</span>}
-            {closingLabel !== null && <span className="text-accent-text">{closingLabel}</span>}
+            {closingLabel !== null && <span>{closingLabel}</span>}
           </p>
         )}
 
@@ -520,7 +515,7 @@ function DetailsBody({
 
       <footer className="flex flex-col gap-2 border-t border-fg/10 bg-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7">
         {event.registration && (
-          <p className="font-semibold text-accent-text">{registrationLabels[event.registration]}</p>
+          <p className="font-semibold">{registrationLabels[event.registration]}</p>
         )}
         {href !== null && (
           <a

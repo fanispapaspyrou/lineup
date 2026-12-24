@@ -7,29 +7,9 @@ import {
   pageClass,
   Wordmark,
 } from "../components/ui.tsx";
-import { EventCover } from "../components/EventCover.tsx";
+import { ArrowIcon } from "../components/icons.tsx";
 import { SEO_DATE_LABEL, type SeoPageContent } from "../seo/content.ts";
 import { ALL_SEO_PAGES } from "../seo/pages.ts";
-
-/** The kind of event a guide is about, by a word in its address: it picks the guide's cover. */
-const GUIDE_TYPES: readonly (readonly [string, string])[] = [
-  ["erasmus", "erasmus"],
-  ["deadline", "summer_school"],
-  ["summer", "summer_school"],
-  ["fellowship", "fellowship"],
-  ["internship", "internship"],
-  ["competition", "competition"],
-  ["scoring", "competition"],
-  ["scene", "conference"],
-  ["hackathon", "hackathon"],
-  ["tech-events", "meetup"],
-  ["students", "scholarship"],
-];
-
-function GuideCover({ path }: { path: string }) {
-  const type = GUIDE_TYPES.find(([word]) => path.includes(word))?.[1] ?? "conference";
-  return <EventCover type={type} />;
-}
 
 function InlineText({ text }: { text: string }) {
   const parts = text.split(/(\[[^\]]+\]\(\/[^)]+\))/g);
@@ -44,7 +24,7 @@ function InlineText({ text }: { text: string }) {
         reloadDocument
         key={`${href}-${String(index)}`}
         to={href}
-        className="font-semibold text-fg underline decoration-accent/60 underline-offset-2 hover:decoration-accent"
+        className="font-semibold text-fg underline decoration-fg/35 underline-offset-2 hover:decoration-fg"
       >
         {match[1]}
       </Link>
@@ -113,9 +93,6 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
             <InlineText text={page.intro} />
           </p>
           <p className="text-dim">Last updated {SEO_DATE_LABEL}</p>
-          <div className="mt-3 aspect-[2/1] overflow-hidden rounded-card sm:aspect-[5/2]">
-            <GuideCover path={page.path} />
-          </div>
         </header>
 
         {page.sections.map((section) => (
@@ -142,7 +119,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
                     <a
                       href={href}
                       referrerPolicy="no-referrer"
-                      className="font-semibold underline decoration-accent underline-offset-2"
+                      className="font-semibold underline decoration-fg/35 underline-offset-2"
                     >
                       {label}
                     </a>
@@ -243,23 +220,19 @@ export function SeoIndexPage() {
           </p>
           <p className="text-dim">Last updated {SEO_DATE_LABEL}</p>
         </header>
-        <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           {ALL_SEO_PAGES.map((page) => (
             <li key={page.path}>
               <Link
                 reloadDocument
                 to={page.path}
-                className="group flex h-full flex-col gap-2 rounded-card"
+                className="group flex h-full flex-col gap-2 rounded-card p-5 shadow-card transition-shadow duration-200 hover:shadow-card-hover sm:p-6"
               >
-                <span className="mb-1.5 aspect-[2/1] overflow-hidden rounded-card">
-                  <span className="block size-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-105">
-                    <GuideCover path={page.path} />
-                  </span>
-                </span>
                 <span className="text-xl font-semibold leading-snug tracking-tight">
                   {page.heading}
                 </span>
                 <span className="leading-relaxed text-dim">{page.description}</span>
+                <ArrowIcon className="mt-auto size-6 pt-1 transition-transform duration-200 ease-out motion-safe:group-hover:translate-x-1" />
               </Link>
             </li>
           ))}

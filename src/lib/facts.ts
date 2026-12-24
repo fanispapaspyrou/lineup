@@ -1,21 +1,13 @@
 import type { FeedEvent } from "../shared/api.ts";
-import { stubDate } from "./ticket.ts";
 
-/** The event's own facts, short enough to be drawn. Null when the event doesn't say, or isn't sure. */
-export interface CoverFacts {
-  /** "Athens", "Online". */
-  place: string | null;
-  /** "20 Nov". */
-  starts: string | null;
-  /** "31 Oct". */
-  deadline: string | null;
+/** Facts short enough for a card. Null when the event doesn't say, or isn't sure. */
+export interface EventFacts {
   /** "€10k", when the event names one plain amount of money. */
   prize: string | null;
   /** How long it runs, when both times are known and it is three days or less. */
   hours: number | null;
 }
 
-const MAX_PLACE = 18;
 const HOUR_MS = 3_600_000;
 
 const NUMBERS = /\d+(?:[.,\s]\d+)*/g;
@@ -37,7 +29,7 @@ const SIGNS: Record<string, string> = {
 };
 
 /**
- * "$25,000 in prizes" -> "$25k". Strict on purpose: a cover has no room for a caveat, so two
+ * "$25,000 in prizes" -> "$25k". Strict on purpose: a card has no room for a caveat, so two
  * numbers, a ceiling or anything that isn't plain money gives null.
  */
 export function shortPrize(prizes: string | null): string | null {
@@ -62,11 +54,6 @@ export function shortPrize(prizes: string | null): string | null {
   return short.length > 5 ? null : `${SIGNS[sign] ?? sign}${short}`;
 }
 
-function dayAndMonth(event: FeedEvent, iso: string | null): string | null {
-  const date = stubDate({ ...event, startsAt: iso });
-  return date === null ? null : `${date.day} ${date.month}`;
-}
-
 /** Whole hours from start to end. A day without a time is stored as 00:00:00 to 23:59:59. */
 function length({ startsAt, endsAt, unverifiedFields }: FeedEvent): number | null {
   if (startsAt === null || endsAt === null) return null;
@@ -77,14 +64,9 @@ function length({ startsAt, endsAt, unverifiedFields }: FeedEvent): number | nul
   return Number.isInteger(hours) && hours > 0 && hours <= 72 ? hours : null;
 }
 
-export function coverFacts(event: FeedEvent): CoverFacts {
-  const unsure = (field: string) => event.unverifiedFields.includes(field);
-  const place = event.isOnline ? "Online" : unsure("location") ? null : event.city;
+export function eventFacts(event: FeedEvent): EventFacts {
   return {
-    place: place !== null && place.length <= MAX_PLACE ? place : null,
-    starts: unsure("dates") ? null : dayAndMonth(event, event.startsAt),
-    deadline: unsure("deadline") ? null : dayAndMonth(event, event.applyDeadline),
-    prize: unsure("prizes") ? null : shortPrize(event.prizes),
+    prize: event.unverifiedFields.includes("prizes") ? null : shortPrize(event.prizes),
     hours: length(event),
   };
 }

@@ -32,8 +32,8 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Art direction (PRODUCT.md): a white, quiet interface, and a cover for every event that brings the
-   colour (components/EventCover.tsx). */
+/* Art direction (PRODUCT.md): near-black, white and grey, and one accent that only ever means "this
+   fits you": high scores, and the particles that become them (lib/sift.ts). */
 @theme {
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-head: var(--font-sans);
@@ -46,14 +46,14 @@
   /* Secondary text: 6:1 on white, 5.5:1 on surface-2. */
   --color-dim: #60606a;
   --color-rule: #e5e5ea;
-  /* The logo's rose: links, focus, a deadline closing soon. */
-  --color-accent: #e8306a;
-  --color-accent-text: #c0144f;
-  --color-accent-soft: rgb(232 48 106 / 0.2);
-  --color-danger: #b3261e;
+  /* 3.4:1 on white and 5.5:1 on ink: large figures and dots only, never running text. */
+  --color-accent: #f64f1b;
+  --color-danger: #b0122f;
   /* Constants that do not flip inside .on-ink. */
   --color-paper: #ffffff;
   --color-ink: #111114;
+  /* The field the sift runs on. */
+  --color-night: #0b0b0e;
 
   --text-display-md: 1.375rem;
   --text-display-md--line-height: 1.25;
@@ -71,11 +71,11 @@
   --container-page: 70rem;
 
   --shadow-toast: 0 16px 40px -12px rgb(17 17 20 / 0.4);
-  /* A cover standing on the page, and a piece of the app laid on a tile. */
-  --shadow-cover: 0 1px 2px rgb(17 17 20 / 0.12), 0 24px 48px -20px rgb(17 17 20 / 0.45);
-  --shadow-badge: 0 0 0 1px rgb(17 17 20 / 0.06), 0 2px 8px rgb(17 17 20 / 0.18);
+  /* A card on the page, and a piece of the app laid on a tile. */
+  --shadow-card: 0 0 0 1px rgb(17 17 20 / 0.09), 0 1px 2px rgb(17 17 20 / 0.05);
+  --shadow-card-hover: 0 0 0 1px rgb(17 17 20 / 0.2), 0 18px 36px -22px rgb(17 17 20 / 0.35);
   --shadow-tile: 0 1px 2px rgb(17 17 20 / 0.06), 0 16px 32px -20px rgb(17 17 20 / 0.25);
-  --shadow-focus: 0 0 0 3px var(--color-accent-soft);
+  --shadow-focus: 0 0 0 3px rgb(17 17 20 / 0.12);
 
   --radius-control: 12px;
   --radius-card: 20px;
@@ -93,14 +93,13 @@
 
 /* A dark panel: everything inside reads the same tokens. */
 .on-ink {
-  --color-ground: #111114;
+  --color-ground: var(--color-night);
   --color-surface: #1e1e23;
   --color-surface-2: #2a2a30;
   --color-fg: #ffffff;
   --color-fg-soft: #e5e5ea;
   --color-dim: #b4b4be;
   --color-rule: #3a3a42;
-  --color-accent-text: #ff9dbb;
   --color-danger: #ffa79c;
   background: var(--color-ground);
   color: var(--color-fg);
@@ -110,50 +109,6 @@
   font-family: var(--font-head);
   font-weight: 600;
   letter-spacing: -0.04em;
-}
-
-/* The deck: covers standing in a shallow arc, the one in front facing you. --o is a card's place
-   from the front (-2 … 2), --d its distance. */
-.deck {
-  --deck-w: var(--deck-size, clamp(11.5rem, 19vw, 15.5rem));
-  position: relative;
-  height: calc(var(--deck-w) * 1.08);
-  perspective: 1400px;
-}
-.deck-card {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: var(--deck-w);
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  margin-inline-start: calc(var(--deck-w) / -2);
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-cover);
-  z-index: calc(10 - var(--d));
-  opacity: var(--shown);
-  transform: translateX(calc(var(--o) * (104% + var(--d) * 6%))) translateZ(calc(var(--d) * -110px))
-    rotateY(calc(var(--o) * -13deg));
-  transition:
-    transform 650ms var(--ease-out),
-    opacity 300ms ease-out;
-}
-/* The light the front cover throws on the page behind it. */
-.deck-glow {
-  position: absolute;
-  inset: 6% 12% -10%;
-  z-index: -1;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.4;
-  animation: glow 900ms ease-out;
-}
-@keyframes glow {
-  from {
-    opacity: 0;
-  }
 }
 
 /* Figures that line up: dates, deadlines, counts. */
@@ -181,8 +136,8 @@
     text-wrap: balance;
   }
   ::selection {
-    background: #ffd0e4;
-    color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-paper);
   }
   input,
   textarea,
@@ -190,7 +145,7 @@
     caret-color: var(--color-fg);
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent-text);
+    outline: 2px solid var(--color-fg);
     outline-offset: 2px;
   }
   a {
@@ -259,7 +214,7 @@
   outline: none;
 }
 .event-item:has(.event-open:focus-visible) {
-  outline: 2px solid var(--color-accent-text);
+  outline: 2px solid var(--color-fg);
   outline-offset: 2px;
 }
 @keyframes deal {
@@ -378,7 +333,7 @@
 }
 .faq-toggle:hover .faq-sign,
 .faq-sign[data-open="true"] {
-  color: var(--color-accent);
+  color: var(--color-fg);
 }
 .faq-sign > span {
   position: absolute;
@@ -434,9 +389,6 @@
   .animate-pulse,
   .skeleton {
     animation: none;
-  }
-  .deck-card {
-    transition: opacity 200ms ease-out;
   }
   @keyframes sheet-in {
     from {

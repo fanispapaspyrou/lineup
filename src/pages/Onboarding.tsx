@@ -524,7 +524,7 @@ export function Onboarding() {
             onChange={(event) => {
               update({ showGoing: event.target.checked });
             }}
-            className="mt-1 size-6 shrink-0 accent-accent"
+            className="mt-1 size-6 shrink-0 accent-ink"
           />
         </label>
 

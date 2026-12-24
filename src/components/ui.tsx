@@ -1,24 +1,21 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 
-/** The mark: three cards in a line, one of them in front. */
+/** The mark: a field of dots with one lit, the one that fits. */
 function Mark() {
   return (
     <svg aria-hidden="true" viewBox="0 0 32 32" className="size-8 shrink-0">
-      <rect width="32" height="32" rx="9" fill="var(--color-accent)" />
-      <g fill="#fff">
-        <rect x="5" y="11" width="8" height="10" rx="2.2" opacity="0.55" />
-        <rect x="19" y="11" width="8" height="10" rx="2.2" opacity="0.55" />
-        <rect
-          x="10.5"
-          y="7.5"
-          width="11"
-          height="17"
-          rx="3"
-          stroke="var(--color-accent)"
-          strokeWidth="1.5"
-        />
+      <rect width="32" height="32" rx="9" fill="var(--color-night)" />
+      <g fill="#fff" fillOpacity="0.55">
+        {[8, 16, 24].flatMap((y) =>
+          [8, 16, 24].map((x) =>
+            x === 24 && y === 8 ? null : (
+              <circle key={`${String(x)}-${String(y)}`} cx={x} cy={y} r="2.3" />
+            ),
+          ),
+        )}
       </g>
+      <circle cx="24" cy="8" r="4.2" fill="var(--color-accent)" />
     </svg>
   );
 }
@@ -72,6 +69,8 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export const inkLook = "bg-ink text-paper hover:bg-ink/85";
+/** The primary button on a dark panel. */
+export const paperLook = "bg-paper text-ink hover:bg-paper/85";
 export const ghostLook = "bg-surface text-fg ring-1 ring-inset ring-fg/14 hover:ring-fg/40";
 
 const BUTTON_LOOK = { primary: inkLook, ghost: ghostLook } as const;
