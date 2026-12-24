@@ -1,5 +1,5 @@
 import { TYPE_LABEL } from "./feed-query.ts";
-import { formatPlace } from "./format.ts";
+import { formatDay, formatPlace } from "./format.ts";
 import type { FeedEvent } from "../shared/api.ts";
 
 export const ACCESS_LABEL = {
@@ -48,6 +48,25 @@ export function typeAndPlace(event: FeedEvent): { type: string; where: string } 
   // Link and RSS events can arrive with no venue at all: then the type stands alone.
   const place = formatPlace(event).trim();
   return { type, where: event.isOnline ? ", online" : place === "" ? "" : ` in ${place}` };
+}
+
+/** The date that decides what you do next: the deadline while there is one, else the start. */
+export function keyDate(event: FeedEvent): {
+  label: "Apply by" | "Starts";
+  day: string;
+  month: string;
+  full: string;
+} | null {
+  const deadline = event.applyDeadline;
+  const iso = deadline ?? event.startsAt;
+  if (iso === null) return null;
+  const sheet = stubDate({ ...event, startsAt: iso });
+  if (sheet === null) return null;
+  return {
+    label: deadline === null ? "Starts" : "Apply by",
+    ...sheet,
+    full: formatDay(iso, event.timezone),
+  };
 }
 
 /** The stub's printed date: "20" over "Feb", in the event's own timezone. */

@@ -376,89 +376,107 @@
   animation: shimmer 1.6s linear infinite;
 }
 
-/* A ticket on the wall: a printed paper ticket, torn off a thermal roll. Zigzag top and bottom
-   edges come from a mask; dashed rules are printed, like a receipt's. The li lifts on hover.
-   Every ticket in a row is the same height. */
-.ticket-shell {
-  transition: transform 280ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ticket-shell:hover {
-    transform: translateY(-3px) rotate(-0.4deg);
-  }
-}
-.ticket-shell:has(.ticket-open:focus-visible) {
-  transform: translateY(-3px);
-}
-.ticket-shell:active:not(:has(button:active:not(.ticket-open))) {
-  transform: translateY(-1px);
-  transition-duration: 160ms;
-}
-/* Pressing a hovered ticket keeps its tilt and only sinks a little: dropping the tilt on press
-   and taking it back on release read as a wiggle just before the details open. */
-@media (hover: hover) and (pointer: fine) {
-  .ticket-shell:hover:active:not(:has(button:active:not(.ticket-open))) {
-    transform: translateY(-1.5px) rotate(-0.4deg);
-  }
-}
+/* A ticket: a body and a stub, each cut with half a punch hole where they meet, so the stub can
+   tear away along the perforation. Placement (rest, hover) belongs to the li, FLIP too. */
 .ticket {
-  --tooth: 0.75rem;
+  --stub: 5.5rem;
+  --notch: 0.7rem;
   position: relative;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  -webkit-mask:
-    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51%
-      repeat-x,
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth)
-      51% repeat-x;
+}
+.ticket-lead {
+  --stub: 6.5rem;
+}
+@media (min-width: 64rem) {
+  .ticket-lead {
+    --stub: 12rem;
+    --notch: 1.1rem;
+  }
+}
+.ticket-body {
   mask:
-    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51%
-      repeat-x,
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth)
-      51% repeat-x;
+    radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) 0 100% / 100% 51% no-repeat;
 }
-/* A printed rule: short dashes of ink, the way a receipt printer draws a line. */
-.print-rule {
-  height: 2px;
-  background: linear-gradient(90deg, var(--color-ink) 55%, transparent 0) 0 0 / 8px 2px repeat-x;
-  opacity: 0.35;
+.ticket-stub {
+  position: relative;
+  flex: none;
+  width: var(--stub);
+  transform-origin: 0 100%;
+  transition: transform 260ms var(--ease-out);
+  mask:
+    radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) 0 0 / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) 0 100% / 100% 51% no-repeat;
 }
-/* A line item's dotted leader between its label and value. */
-.print-leader {
-  flex: 1;
-  min-width: 1rem;
-  align-self: end;
-  margin-bottom: 0.35em;
-  height: 2px;
-  background: radial-gradient(circle 1px, var(--color-ink-dim) 98%, transparent) 0 0 / 6px 2px
-    repeat-x;
+/* The perforation: round holes that show what is behind the ticket. */
+.ticket-stub::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(var(--notch) + 0.35rem);
+  left: -2px;
+  width: 4px;
+  background: radial-gradient(circle 2px, var(--color-ground) 95%, #0000) 0 0 / 4px 10px repeat-y;
 }
-/* State as a mark: a rubber stamp across the ticket's corner. */
+/* Hover loosens the stub: the part you would tear. */
+@media (hover: hover) and (pointer: fine) {
+  .ticket-shell:hover .ticket-stub {
+    transform: rotate(2.2deg);
+  }
+  .event-row:hover article {
+    background: color-mix(in srgb, var(--color-accent) 26%, var(--color-paper));
+  }
+}
+.ticket-shell:has(.ticket-open:focus-visible) .ticket-stub {
+  transform: rotate(2.2deg);
+}
+.ticket-open:focus-visible {
+  outline: none;
+}
+.ticket:has(.ticket-open:focus-visible),
+.event-row:has(.ticket-open:focus-visible) article {
+  outline: 3px solid var(--color-fg);
+  outline-offset: 3px;
+}
+/* Dismissed: the stub rips off along the holes and falls. */
+.ticket-torn .ticket-stub {
+  animation: tear 300ms cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+}
+@keyframes tear {
+  30% {
+    transform: rotate(9deg) translateX(3px);
+  }
+  100% {
+    transform: rotate(28deg) translate(40px, 90px);
+    opacity: 0;
+  }
+}
+/* State as a mark: a rubber stamp that lands on the ticket. */
 .ticket-stamp {
-  border: 3px double currentColor;
-  transform: rotate(-9deg);
-  mix-blend-mode: multiply;
+  border: 4px solid currentColor;
+  transform: rotate(-8deg);
+  animation: stamp 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-/* While the scoring board hands off, a ticket's title flies in from outside it: lift the edge
-   mask so the flight isn't clipped, and drop the hover transition so GSAP's transforms aren't
-   smeared. */
-.ticket-flying {
-  transition: none;
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.9);
+  }
 }
-.ticket-flying .ticket {
-  -webkit-mask: none;
+/* While the scoring board hands off, a ticket's title flies in from outside it: lift the masks so
+   the flight isn't clipped. */
+.ticket-flying .ticket-body,
+.ticket-flying .ticket-stub {
   mask: none;
 }
-/* Printing: the ticket feeds out top first, in line-sized steps, like a thermal printer. */
-@keyframes print {
+/* Dealing: tickets land one after another, a little askew, then square up. */
+@keyframes deal {
   from {
-    clip-path: inset(0 0 100% 0);
-    transform: translateY(-1.5rem);
+    opacity: 0;
+    transform: translateY(2.5rem) rotate(2.5deg);
   }
 }
 /* A ticket placeholder or empty state: the outline of a ticket not yet printed. */
 .ticket-outline {
-  border: 1.5px dashed var(--color-rule);
+  background: var(--color-surface);
   border-radius: var(--radius-card);
 }
 
@@ -522,47 +540,19 @@
 /* Tickets arriving on the wall one after another. No fill after the end: a ticket's menus must
    not be clipped or transformed once it has landed. */
 .lineup-print > ol > li {
-  animation: print 900ms steps(18, end) backwards;
+  animation: deal 520ms var(--ease-out) backwards;
 }
 .lineup-print > ol > li:nth-child(2) {
-  animation-delay: 140ms;
+  animation-delay: 70ms;
 }
 .lineup-print > ol > li:nth-child(3) {
-  animation-delay: 280ms;
+  animation-delay: 140ms;
 }
 .lineup-print > ol > li:nth-child(4) {
-  animation-delay: 420ms;
+  animation-delay: 200ms;
 }
 .lineup-print > ol > li:nth-child(n + 5) {
-  animation-delay: 560ms;
-}
-
-/* The landing printer's light: dark until it prints (no flash before hydration); the landing
-   motion blooms it and dims it to a low glow that stays on. Reduced motion shows that glow. */
-.printer-glow {
-  position: absolute;
-  inset: -26px 4px -40px;
-  pointer-events: none;
-  /* Even along the whole slot: the light fades up and down from it, not in from the ends. */
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--color-accent) 18%, transparent) 30%,
-    color-mix(in srgb, var(--color-accent) 42%, transparent) 42%,
-    color-mix(in srgb, var(--color-accent) 22%, transparent) 60%,
-    transparent
-  );
-  border-radius: 24px;
-  filter: blur(10px);
-  opacity: 0;
-}
-.printer-slot {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--color-accent);
-  box-shadow: 0 0 8px 1px var(--color-accent-soft);
-  opacity: 0;
+  animation-delay: 240ms;
 }
 
 /* FAQ answers open under their question: the row grows to the answer's height (grid 0fr -> 1fr),
@@ -628,7 +618,7 @@
       opacity: 0;
     }
   }
-  @keyframes print {
+  @keyframes deal {
     from {
       opacity: 0;
     }
@@ -683,18 +673,15 @@
       opacity: 0;
     }
   }
-  /* Tickets: keep the surface change on hover, skip the lift. */
-  .ticket-shell,
-  .ticket-shell:hover,
-  .ticket-shell:active,
-  .ticket-shell:has(.ticket-open:focus-visible) {
-    transform: none !important;
+  /* Tickets: the stub stays put. */
+  .ticket-stub,
+  .ticket-shell:hover .ticket-stub,
+  .ticket-shell:has(.ticket-open:focus-visible) .ticket-stub {
+    transform: none;
+    transition: none;
   }
-  .printer-glow {
-    opacity: 0.55;
-  }
-  .printer-slot {
-    opacity: 0.4;
+  .ticket-stamp {
+    animation: none;
   }
   /* FAQ: answers appear with a fade, no growing row or turning sign. */
   .faq-panel,
@@ -709,9 +696,4 @@
   a:active {
     scale: none !important;
   }
-}
-
-/* A how-it-works station the scroll line hasn't reached yet: an empty ring (landing-motion). */
-.station-pending {
-  background-color: var(--color-ground) !important;
 }

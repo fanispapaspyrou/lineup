@@ -15,6 +15,7 @@ import { formatDay, formatEventDates, safeHttpUrl } from "../lib/format.ts";
 import { googleCalendarUrl, googleDeadlineCalendarUrl } from "../lib/ics.ts";
 import { isPartTimeRole } from "../shared/part-time.ts";
 import { hasTravelFunding } from "../shared/travel.ts";
+import { finishReason } from "../shared/reason.ts";
 import type { FeedEvent, Goer, GoersResponse, ScoreParts, UserEventStatus } from "../shared/api.ts";
 import { ScoreNumeral } from "./EventCard.tsx";
 import { ACCESS_LABEL, billing, closingBadgeLabel, typeAndPlace } from "../lib/ticket.ts";
@@ -83,7 +84,7 @@ function ScoreBreakdown({
               {Array.from({ length: max }, (_, index) => (
                 <span
                   key={index}
-                  className={`h-2 flex-1 rounded-pill ${index < parts[key] ? "bg-fg" : "bg-rule"}`}
+                  className={`h-2.5 flex-1 ${index < parts[key] ? "bg-fg" : "bg-rule"}`}
                 />
               ))}
             </span>
@@ -431,16 +432,15 @@ function DetailsBody({
           aria-label={
             bill === "pencilled" ? "AI score pending" : `Score ${String(event.score)} out of 10`
           }
-          className="flex w-12 shrink-0 flex-col items-start sm:w-16"
+          className={`grid size-16 shrink-0 place-items-center text-ink sm:size-20 ${bill === "headliner" ? "bg-accent" : "bg-ink/8"}`}
         >
-          <ScoreNumeral event={event} size="panel" />
-          {bill !== "pencilled" && <span className="mt-1 text-dim">of 10</span>}
+          <ScoreNumeral event={event} className="text-[3.5rem] sm:text-[4.5rem]" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="flex items-center gap-2 text-dim">
             <span
               aria-hidden="true"
-              className={`h-[3px] w-3.5 shrink-0 rounded-pill ${lineOf(event.type).dot}`}
+              className={`h-[0.7em] w-1.5 shrink-0 ${lineOf(event.type).dot}`}
             />
             <span>
               <span className="font-semibold text-fg">{type}</span>
@@ -449,7 +449,7 @@ function DetailsBody({
           </p>
           <h2
             id="details-title"
-            className="break-words text-display-md font-bold leading-tight sm:text-display-lg"
+            className="type-display break-words text-display-lg sm:text-[2.75rem]"
           >
             {event.title}
           </h2>
@@ -474,17 +474,15 @@ function DetailsBody({
           (event.scoreSource === "llm" && event.scoreParts?.eligible === false)) && (
           <p className="flex flex-wrap gap-1.5">
             {event.scoreSource === "llm" && event.scoreParts?.eligible === false && (
-              <span className="rounded-pill border border-danger/40 px-2.5 font-semibold leading-7 text-danger">
+              <span className="border-2 border-danger px-2.5 font-semibold leading-7 text-danger">
                 Not eligible
               </span>
             )}
             {event.addedByMe && (
-              <span className="rounded-pill bg-fg px-2.5 font-semibold leading-7 text-ground">
-                Added by you
-              </span>
+              <span className="bg-fg px-2.5 font-semibold leading-7 text-ground">Added by you</span>
             )}
             {closingLabel !== null && (
-              <span className="rounded-pill bg-accent px-2.5 font-semibold leading-7 text-ink">
+              <span className="bg-accent px-2.5 font-semibold leading-7 text-ink">
                 {closingLabel}
               </span>
             )}
@@ -501,7 +499,9 @@ function DetailsBody({
               automatically.
             </p>
           ) : (
-            <p className="text-lg font-medium text-fg">{event.reason}</p>
+            <p className="text-lg font-medium text-fg">
+              {event.reason === null ? null : finishReason(event.reason)}
+            </p>
           )}
           {hasParts && event.scoreParts !== null && (
             <div className="mt-2">

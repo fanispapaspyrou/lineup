@@ -5,6 +5,7 @@ import { prizeCash, STRONG_PRIZE_CASH } from "../pipeline/extract.js";
 import { matchCity } from "../pipeline/normalize.js";
 import type { Profile } from "../../src/shared/profile.js";
 import type { ScoreParts } from "../../src/shared/api.js";
+import { fitReason } from "../../src/shared/reason.js";
 import { isPartTimeRole } from "../../src/shared/part-time.js";
 import { hasTravelFunding } from "../../src/shared/travel.js";
 import type { LocationTier } from "../pipeline/types.js";
@@ -588,8 +589,7 @@ export function validateScores(
     const parts = cappedParts(raw, context);
     valid.set(id, {
       score: totalScore(raw, context),
-      reason:
-        reason.length > MAX_REASON_CHARS ? `${reason.slice(0, MAX_REASON_CHARS - 1)}…` : reason,
+      reason: fitReason(reason, MAX_REASON_CHARS),
       parts: {
         fit: parts.fit,
         payoff: parts.payoff,
