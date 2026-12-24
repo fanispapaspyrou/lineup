@@ -45,7 +45,6 @@ export function SampleLineup() {
   return (
     <div
       ref={root}
-      data-ui
       data-testid="sample-lineup"
       className="overflow-hidden rounded-card bg-surface text-left shadow-window sm:rounded-[1.25rem]"
     >
@@ -100,7 +99,7 @@ export function SampleLineup() {
           </button>
         </div>
       ) : (
-        <div className="grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <ol ref={list} className="divide-y divide-rule max-lg:border-b max-lg:border-rule">
             {events.map((event) => {
               const { type, where } = typeAndPlace(event);

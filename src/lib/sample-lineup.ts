@@ -47,7 +47,7 @@ const ACTS: readonly SampleAct[] = [
       endsAt: "2027-10-17T15:00:00Z",
       applyDeadline: null,
     },
-    otherwise: { score: 3, why: "Easy to join from home, but the topic isn't yours." },
+    otherwise: { score: 2, why: "Easy to join from home, but the topic isn't yours." },
     fit: {
       AI: {
         score: 8,
@@ -67,7 +67,7 @@ const ACTS: readonly SampleAct[] = [
       endsAt: null,
       applyDeadline: "2027-10-10T21:59:00Z",
     },
-    otherwise: { score: 3, why: "Funded and remote, but it's for people starting a company." },
+    otherwise: { score: 2, why: "Funded and remote, but it's for people starting a company." },
     fit: {
       Startups: {
         score: 9,
@@ -105,7 +105,7 @@ const ACTS: readonly SampleAct[] = [
       endsAt: "2027-10-21T19:00:00Z",
       applyDeadline: null,
     },
-    otherwise: { score: 3, why: "Free and nearby, but off your topics." },
+    otherwise: { score: 2, why: "Free and nearby, but off your topics." },
     fit: {
       AI: { score: 6, why: "On topic, free and in Athens, but it's talks only." },
       Startups: { score: 5, why: "Founders go, though the talks are for engineers." },
@@ -120,7 +120,6 @@ const PARTS: Record<number, ScoreParts> = {
   6: { fit: 3, payoff: 1, handsOn: 0, logistics: 2, eligible: true },
   5: { fit: 2, payoff: 1, handsOn: 1, logistics: 1, eligible: true },
   4: { fit: 1, payoff: 1, handsOn: 0, logistics: 2, eligible: true },
-  3: { fit: 0, payoff: 1, handsOn: 0, logistics: 2, eligible: true },
   2: { fit: 0, payoff: 1, handsOn: 0, logistics: 1, eligible: true },
 };
 

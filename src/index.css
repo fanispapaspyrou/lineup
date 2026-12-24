@@ -96,7 +96,6 @@
   /* Constants that do not flip inside .on-ink. */
   --color-paper: #ffffff;
   --color-ink: #1a1a1e;
-  --color-ink-danger: #b3261e;
 
   --text-title: 1.0625rem;
   --text-title--line-height: 1.35;
@@ -262,26 +261,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A score not yet AI-scored: an outlined numeral, no fill. */
-@utility text-outline {
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--color-dim);
-}
-
-/* Collapsible line: animate between these with transition-[grid-template-rows]. */
-@utility rows-collapsed {
-  grid-template-rows: 0fr;
-}
-@utility rows-open {
-  grid-template-rows: 1fr;
-}
-
-/* SplitText line masks (landing-motion): give the clip room for descenders without moving it. */
-.split-line-mask {
-  padding-block: 0.1em;
-  margin-block: -0.1em;
-}
-
 @layer base {
   html {
     color-scheme: light;
@@ -310,11 +289,9 @@
   select {
     caret-color: var(--color-fg);
   }
-  /* Keyboard focus never hides under the landing's fixed bar. */
-  @media (min-width: 40rem) {
-    html {
-      scroll-padding-top: 6rem;
-    }
+  /* Keyboard focus and section links never land under the fixed bar. */
+  html {
+    scroll-padding-top: 6rem;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent-text);

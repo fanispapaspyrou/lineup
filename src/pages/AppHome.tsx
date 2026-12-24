@@ -67,8 +67,9 @@ const TOP_PICKS = 3;
 /** The cards share one row and one size, however many there are. */
 const topPicksClass = (picks: number) =>
   `grid grid-cols-1 gap-3 lg:gap-4 ${picks >= 3 ? "lg:grid-cols-3" : picks === 2 ? "lg:grid-cols-2" : ""}`;
+/** Not clipped: titles fly into the rows from the scoring panel. */
 const rowsClass =
-  "divide-y divide-rule overflow-hidden rounded-card bg-surface shadow-control ring-1 ring-fg/10";
+  "divide-y divide-rule rounded-card bg-surface shadow-control ring-1 ring-fg/10 *:first:rounded-t-card *:last:rounded-b-card";
 
 /** Whether an event still belongs in the list after its status changes. */
 function belongs(view: FeedView, status: UserEventStatus | null): boolean {
@@ -788,7 +789,7 @@ export function AppHome() {
   return (
     <div className="first-light min-h-dvh">
       <Masthead to="/app">
-        <InstallApp className={mastLinkClass} />
+        <InstallApp className={`${mastLinkClass} max-[22rem]:hidden`} />
         <Link to="/sources" className={mastLinkClass}>
           Sources
         </Link>

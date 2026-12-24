@@ -100,7 +100,7 @@ export function FeedFilters({
                   onClick={() => {
                     onChange({ ...query, view: view.value });
                   }}
-                  className={`relative min-h-11 whitespace-nowrap rounded-pill px-1.5 font-semibold transition-colors duration-150 ease-out max-sm:flex-auto max-[23.5rem]:text-sm sm:min-h-10 sm:min-w-26 sm:px-4 ${
+                  className={`relative min-h-11 whitespace-nowrap rounded-pill px-1.5 font-semibold transition-colors duration-150 ease-out max-sm:flex-auto max-[23.5rem]:px-1 max-[23.5rem]:text-sm sm:min-h-10 sm:min-w-26 sm:px-4 ${
                     current
                       ? "text-fg max-sm:bg-surface max-sm:shadow-control"
                       : "text-dim hover:text-fg"
@@ -118,7 +118,7 @@ export function FeedFilters({
             onClick={() => {
               setOpen((value) => !value);
             }}
-            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-pill px-3 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-pill px-3 max-[23.5rem]:px-1.5 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
           >
             <FilterIcon />
             {active > 0 && <span className="tabular-nums">{active}</span>}

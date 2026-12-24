@@ -117,10 +117,7 @@ function StepCard({ title, body, children }: { title: string; body: string; chil
       data-reveal
       className="flex flex-col overflow-hidden rounded-card bg-surface shadow-control ring-1 ring-fg/10 md:max-lg:grid md:max-lg:grid-cols-2"
     >
-      <div
-        data-ui
-        className="flex min-h-70 flex-col justify-center border-b border-rule bg-surface-2 p-5 md:max-lg:min-h-0 md:max-lg:border-b-0 md:max-lg:border-r"
-      >
+      <div className="flex min-h-70 flex-col justify-center border-b border-rule bg-surface-2 p-5 md:max-lg:min-h-0 md:max-lg:border-b-0 md:max-lg:border-r">
         {children}
       </div>
       <div className="flex flex-col gap-1.5 p-5 pb-6 md:max-lg:justify-center md:max-lg:p-8">
@@ -168,7 +165,7 @@ export function Landing() {
         <Link
           reloadDocument
           to={signedIn ? "/app" : "/signup"}
-          className={`${buttonBase} ${inkLook}`}
+          className={`${buttonBase} ${inkLook} whitespace-nowrap max-[22rem]:px-3.5`}
         >
           {signedIn ? "Open app" : "Get started"}
         </Link>
@@ -220,7 +217,7 @@ export function Landing() {
                 body="Every morning it reads the places tech events get posted, plus any page you add. A date it can't find is marked unverified, never guessed."
               >
                 <ul className={`${panel} divide-y divide-rule`}>
-                  {SOURCES.slice(0, 4).map((source) => (
+                  {SOURCES.map((source) => (
                     <li key={source} className="flex items-center justify-between px-4 py-2.5">
                       <span className="font-medium">{source}</span>
                       <CheckIcon className="size-4 text-accent-text" />

@@ -71,7 +71,7 @@ function StatusButton({
       aria-pressed={pressed}
       aria-label={ariaLabel ?? label}
       title={label}
-      className={`relative z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control font-medium transition-[color,background-color,scale] duration-150 ease-out active:scale-95 ${showLabel ? "px-3" : ""} ${tone}`}
+      className={`relative z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control font-medium transition-[color,background-color,scale] duration-150 ease-out active:scale-95 ${showLabel ? "px-3 max-[22rem]:px-2" : ""} ${tone}`}
     >
       {children}
       {showLabel && <span>{label}</span>}
@@ -380,7 +380,7 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
           )}
         </div>
         <div
-          className="flex items-center justify-between gap-3 max-sm:col-start-2 max-sm:-mb-2 max-sm:mt-1 sm:flex-col sm:items-end sm:justify-center lg:flex-row lg:items-center"
+          className="flex flex-wrap items-center justify-between gap-x-3 max-sm:col-start-2 max-sm:-mb-2 max-sm:mt-1 sm:flex-col sm:items-end sm:justify-center lg:flex-row lg:items-center"
           data-fly-part
         >
           <span className="lg:hidden">

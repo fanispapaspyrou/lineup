@@ -321,3 +321,15 @@ test("a failed profile load keeps the lineup that arrived beside it", async ({ p
   await expect(cards(page)).toHaveCount(3);
   await expect(page.getByRole("heading", { name: "Couldn't load your lineup" })).toHaveCount(0);
 });
+
+test("a dismissed row keeps Restore and Remove inside its edges", async ({ page }) => {
+  await scoredFeed(page, "row-edges");
+  await cards(page).first().getByRole("button", { name: "Dismiss" }).click();
+  await page.getByRole("button", { name: "Dismissed", exact: true }).click();
+  const row = cards(page).first();
+  const remove = row.getByRole("button", { name: "Remove permanently" });
+  await expect(remove).toBeVisible();
+  const [outer, inner] = [await row.boundingBox(), await remove.boundingBox()];
+  if (outer === null || inner === null) throw new Error("the row or its button has no box");
+  expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
+});

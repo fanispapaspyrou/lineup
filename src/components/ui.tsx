@@ -12,7 +12,7 @@ function Mark() {
   );
 }
 
-export function Wordmark({ to = "/" }: { to?: string }) {
+export function Wordmark({ to = "/", compact = false }: { to?: string; compact?: boolean }) {
   return (
     <Link
       reloadDocument={to === "/"}
@@ -21,7 +21,7 @@ export function Wordmark({ to = "/" }: { to?: string }) {
       className="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight text-fg"
     >
       <Mark />
-      Lineup
+      <span className={compact ? "max-sm:hidden" : "max-[21rem]:hidden"}>Lineup</span>
     </Link>
   );
 }
@@ -56,7 +56,8 @@ export function Masthead({
       <div
         className={`mx-auto flex min-h-14 w-full items-center justify-between gap-2 rounded-pill bg-surface/90 pl-3.5 pr-1.5 shadow-float backdrop-blur-md sm:gap-4 ${floating ? "max-w-4xl" : "max-w-[66rem]"}`}
       >
-        <Wordmark to={to} />
+        {/* The app's bar holds four links: phones show the mark alone. */}
+        <Wordmark to={to} compact={!floating} />
         {middle !== undefined && (
           <nav aria-label="Sections" className="flex items-center gap-1 max-lg:hidden">
             {middle}
@@ -70,7 +71,7 @@ export function Masthead({
 
 /** A link or button in the masthead. */
 export const mastLinkClass =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-pill px-2.5 font-medium text-fg-soft transition-colors duration-150 hover:bg-fg/5 hover:text-fg sm:px-3.5";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-pill px-2 max-[23.5rem]:px-1.5 font-medium text-fg-soft transition-colors duration-150 hover:bg-fg/5 hover:text-fg sm:px-3.5";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost";
