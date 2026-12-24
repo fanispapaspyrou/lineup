@@ -13,7 +13,7 @@ const COLORS = {
   scholarship: ["#5668d8", "#33429e"],
   summer_school: ["#f58a1f", "#b85504"],
   erasmus: ["#2b8fd0", "#12629a"],
-  other: ["#6b7080", "#474b59"],
+  other: ["#7ba31c", "#4d6f0a"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type CoverType = keyof typeof COLORS;

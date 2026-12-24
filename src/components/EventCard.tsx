@@ -246,13 +246,13 @@ function CoverTile({ event, small = false }: { event: FeedEvent; small?: boolean
   return (
     <div
       data-cover
-      className={`relative shrink-0 overflow-hidden ${small ? "size-18 rounded-control sm:h-24 sm:w-32" : "aspect-[2/1] rounded-card"}`}
+      className={`relative shrink-0 overflow-hidden ${small ? "size-18 rounded-control sm:size-20" : "aspect-[2/1] rounded-card"}`}
     >
       <div className="size-full transition-transform duration-500 ease-out motion-safe:group-hover/event:scale-105">
         {small ? (
           <CoverSign
             type={event.type}
-            className="bottom-1.5 right-1.5 size-6 sm:bottom-2.5 sm:right-3 sm:size-12"
+            className="bottom-1.5 right-1.5 size-6 sm:bottom-2 sm:right-2 sm:size-7"
           />
         ) : (
           <EventCover type={event.type} facts={facts} />
