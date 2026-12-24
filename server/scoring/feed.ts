@@ -183,7 +183,11 @@ export function buildFeed(
       unscoredCount++;
       if (cronReach.has(candidate.event.id)) tonightCount++;
       if (query.view === "all" && scoringPending && preview.length < PREVIEW_TITLES)
-        preview.push({ id: candidate.event.id, title: candidate.event.title });
+        preview.push({
+          id: candidate.event.id,
+          type: candidate.event.type,
+          title: candidate.event.title,
+        });
       // In "For you", never display fake heuristic numbers: wait for real AI scores (keep newly
       // added links visible as pending so users never lose a link they just pasted).
       if (query.view === "all" && !isLink) continue;

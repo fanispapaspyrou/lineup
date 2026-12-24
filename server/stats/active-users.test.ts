@@ -72,8 +72,22 @@ describe("active user stats", () => {
       2,
     );
     expect(quality.weekly).toEqual([
-      { from: "2026-11-26", to: "2026-12-02", active: 0, shown: 1, positiveShare: 0, dismissedShare: 100 },
-      { from: "2026-12-03", to: "2026-12-09", active: 0, shown: 4, positiveShare: 50, dismissedShare: 25 },
+      {
+        from: "2026-11-26",
+        to: "2026-12-02",
+        active: 0,
+        shown: 1,
+        positiveShare: 0,
+        dismissedShare: 100,
+      },
+      {
+        from: "2026-12-03",
+        to: "2026-12-09",
+        active: 0,
+        shown: 4,
+        positiveShare: 50,
+        dismissedShare: 25,
+      },
     ]);
     const report = formatStats(
       { today: "2026-12-09", dau: 0, wau: 0, mau: 0, weekly: [] },

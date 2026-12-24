@@ -524,7 +524,7 @@ export function Onboarding() {
             onChange={(event) => {
               update({ showGoing: event.target.checked });
             }}
-            className="mt-1 size-6 shrink-0 accent-accent"
+            className="mt-1 size-6 shrink-0 accent-ink"
           />
         </label>
 
@@ -547,7 +547,7 @@ export function Onboarding() {
 
         {errors.form !== undefined && <ErrorText>{errors.form}</ErrorText>}
         {/* A paper band under the sticky button, so the form scrolls beneath solid ground. */}
-        <div className="sticky bottom-0 -mx-4 border-t border-fg/15 bg-ground px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6">
+        <div className="sticky bottom-0 -mx-4 bg-ground px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:-mx-6 sm:px-6">
           <Button type="submit" disabled={saving} className="w-full">
             {saving ? "Saving…" : editing ? "Save changes" : "Continue"}
           </Button>

@@ -1,12 +1,13 @@
 import { Link } from "react-router";
 import {
-  accentLook,
+  inkLook,
   buttonBase,
   Masthead,
   mastLinkClass,
   pageClass,
   Wordmark,
 } from "../components/ui.tsx";
+import { ArrowIcon } from "../components/icons.tsx";
 import { SEO_DATE_LABEL, type SeoPageContent } from "../seo/content.ts";
 import { ALL_SEO_PAGES } from "../seo/pages.ts";
 
@@ -23,7 +24,7 @@ function InlineText({ text }: { text: string }) {
         reloadDocument
         key={`${href}-${String(index)}`}
         to={href}
-        className="font-semibold text-fg underline decoration-accent/60 underline-offset-2 hover:decoration-accent"
+        className="font-semibold text-fg underline decoration-fg/35 underline-offset-2 hover:decoration-fg"
       >
         {match[1]}
       </Link>
@@ -62,7 +63,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
         <Link reloadDocument to="/guides" className={mastLinkClass}>
           Guides
         </Link>
-        <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook}`}>
+        <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook}`}>
           Get started
         </Link>
       </Masthead>
@@ -118,7 +119,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
                     <a
                       href={href}
                       referrerPolicy="no-referrer"
-                      className="font-semibold underline decoration-accent underline-offset-2"
+                      className="font-semibold underline decoration-fg/35 underline-offset-2"
                     >
                       {label}
                     </a>
@@ -129,7 +130,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
               </ul>
             )}
             {section.bullets !== undefined && (
-              <ul className="flex max-w-[65ch] list-disc flex-col gap-2 pl-5 leading-relaxed marker:text-accent">
+              <ul className="flex max-w-[65ch] list-disc flex-col gap-2 pl-5 leading-relaxed marker:text-fg">
                 {section.bullets.map((bullet) => (
                   <li key={bullet}>
                     <InlineText text={bullet} />
@@ -142,7 +143,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
         <section
           aria-labelledby="faq"
-          className="flex flex-col gap-5 rounded-card bg-surface p-5 sm:p-8"
+          className="flex flex-col gap-5 rounded-card bg-surface-2 p-5 sm:p-8"
         >
           <h2 id="faq" className="type-display text-display-xl">
             Frequently asked questions
@@ -159,13 +160,17 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
         <RelatedLinks page={page} />
 
-        <section className="flex flex-col items-start gap-5 rounded-card border border-accent/35 bg-accent/10 p-6 sm:p-8">
+        <section className="on-ink flex flex-col items-start gap-5 rounded-card px-6 py-10 sm:px-10 sm:py-14">
           <h2 className="type-display text-display-xl">Get your personal lineup</h2>
-          <p className="max-w-2xl leading-relaxed text-fg-soft">
+          <p className="max-w-xl leading-relaxed text-fg-soft">
             Set your city, formats, interests and goals once. Lineup scouts every morning and shows
             the opportunities most worth your time, with the reason behind each score.
           </p>
-          <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook} px-8`}>
+          <Link
+            reloadDocument
+            to="/signup"
+            className={`${buttonBase} bg-paper text-ink hover:bg-paper/90`}
+          >
             Get started
           </Link>
         </section>
@@ -200,11 +205,11 @@ export function SeoIndexPage() {
   return (
     <div className="min-h-dvh">
       <Masthead>
-        <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook}`}>
+        <Link reloadDocument to="/signup" className={`${buttonBase} ${inkLook}`}>
           Get started
         </Link>
       </Masthead>
-      <main className={`${pageClass} flex max-w-5xl flex-col gap-10 pb-20 pt-8 sm:pt-12`}>
+      <main className={`${pageClass} flex flex-col gap-12 pb-20 pt-8 sm:pt-12`}>
         <header className="flex flex-col gap-5">
           <h1 className="type-display text-display-2xl sm:text-display-3xl">
             Tech opportunity guides
@@ -215,30 +220,34 @@ export function SeoIndexPage() {
           </p>
           <p className="text-dim">Last updated {SEO_DATE_LABEL}</p>
         </header>
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           {ALL_SEO_PAGES.map((page) => (
             <li key={page.path}>
               <Link
                 reloadDocument
                 to={page.path}
-                className="flex h-full flex-col gap-3 rounded-card border border-rule bg-surface p-6 transition-colors duration-150 hover:border-fg/50 hover:bg-surface-2"
+                className="group flex h-full flex-col gap-2 rounded-card p-5 shadow-card transition-shadow duration-200 hover:shadow-card-hover sm:p-6"
               >
-                <span className="text-sm font-semibold text-accent">
-                  {page.kind === "article" ? "Article" : "Guide"}
+                <span className="text-xl font-semibold leading-snug tracking-tight">
+                  {page.heading}
                 </span>
-                <span className="type-display text-display-md">{page.heading}</span>
-                <span className="text-sm leading-relaxed text-dim">{page.description}</span>
+                <span className="leading-relaxed text-dim">{page.description}</span>
+                <ArrowIcon className="mt-auto size-6 pt-1 transition-transform duration-200 ease-out motion-safe:group-hover:translate-x-1" />
               </Link>
             </li>
           ))}
         </ul>
-        <section className="flex flex-col items-start gap-5 rounded-card border border-accent/35 bg-accent/10 p-6 sm:p-8">
+        <section className="on-ink flex flex-col items-start gap-5 rounded-card px-6 py-10 sm:px-10 sm:py-14">
           <h2 className="type-display text-display-xl">Find your next opportunity</h2>
-          <p className="max-w-2xl leading-relaxed text-fg-soft">
+          <p className="max-w-xl leading-relaxed text-fg-soft">
             The guides explain the strategy. Lineup does the daily scouting, checking and scoring
             for your own city, interests, goals and constraints.
           </p>
-          <Link reloadDocument to="/signup" className={`${buttonBase} ${accentLook} px-8`}>
+          <Link
+            reloadDocument
+            to="/signup"
+            className={`${buttonBase} bg-paper text-ink hover:bg-paper/90`}
+          >
             Get started
           </Link>
         </section>

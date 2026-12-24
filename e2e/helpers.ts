@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 interface AuthMail {
   to: string;
@@ -56,4 +56,19 @@ export async function onboardAlex(page: Page, email: string, name = "Alex"): Pro
   await page.getByRole("switch", { name: /Who's Going/ }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/app$/);
+}
+
+/** Phones keep the filters behind one button; wider screens always show them. */
+export async function openFilters(page: Page): Promise<void> {
+  const button = page.getByRole("button", { name: /^Filters/ });
+  if ((await button.isVisible()) && (await button.getAttribute("aria-expanded")) === "false")
+    await button.click();
+}
+
+/** Opens the "Add event" form and returns its link field, which takes focus. */
+export async function openAddEvent(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: "Add event" }).click();
+  const input = page.getByLabel("Add your own event by link");
+  await expect(input).toBeFocused();
+  return input;
 }

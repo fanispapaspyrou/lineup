@@ -17,7 +17,7 @@ export function useFlip<T extends HTMLElement>(orderKey: string) {
     const items = [...root.querySelectorAll<HTMLElement>("[data-flip-id]")];
     const next = new Map<string, { x: number; y: number }>();
     for (const item of items) {
-      // Page offsets, so a ticket moving between the headliner row and the grid still slides.
+      // Page offsets, so a card moving between the top row and the grid still slides.
       const box = item.getBoundingClientRect();
       next.set(item.dataset.flipId ?? "", {
         x: box.left + window.scrollX,

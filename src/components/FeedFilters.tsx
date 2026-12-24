@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { lineOf } from "../lib/lines.ts";
+import { useState, type ReactNode } from "react";
+import { FilterIcon } from "./icons.tsx";
 import {
   FILTER_TYPES,
   FORMATS,
@@ -9,21 +9,15 @@ import {
   type FeedQuery,
 } from "../lib/feed-query.ts";
 
-/**
- * A filter is a word you press, not a box: pressed, it turns bright and a short stroke underlines
- * it (amber for the "your line" filters, the family's line colour for a type).
- */
+/** A filter is a word you press, not a box: pressed, it turns dark and gets an underline. */
 function FilterChip({
   pressed,
   onToggle,
   children,
-  bar = "var(--color-fg)",
 }: {
   pressed: boolean;
   onToggle: () => void;
   children: ReactNode;
-  /** The underline's colour when pressed. */
-  bar?: string;
 }) {
   return (
     <button
@@ -37,22 +31,17 @@ function FilterChip({
       {children}
       <span
         aria-hidden="true"
-        className={`absolute inset-x-1 bottom-1.5 h-[3px] rounded-pill transition-[opacity,scale] duration-200 ease-out ${
+        className={`absolute inset-x-1 bottom-2 h-0.5 origin-left rounded-pill bg-fg transition-[opacity,scale] duration-200 ease-out ${
           pressed ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
         }`}
-        style={{ background: bar }}
       />
     </button>
   );
 }
 
-function Divider() {
-  return <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 self-center bg-rule" />;
-}
-
-/** Every row is one line that scrolls sideways, so the filters never stack into a wall. */
+/** Wrapped inside the phone's filter panel; one line each on wider screens. */
 const rowClass =
-  "-mx-4 flex gap-5 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] sm:mx-0 sm:px-0";
+  "-ml-1 flex flex-wrap gap-x-4 sm:max-lg:flex-nowrap sm:max-lg:overflow-x-auto sm:max-lg:[scrollbar-width:none]";
 
 export function FeedFilters({
   query,
@@ -77,44 +66,63 @@ export function FeedFilters({
     enabledTypes === undefined
       ? FILTER_TYPES
       : FILTER_TYPES.filter((type) => enabledTypes.includes(type) || query.types.includes(type));
+  // Phones keep the refinements behind one button, so events start on the first screen.
+  const [open, setOpen] = useState(false);
+  const active =
+    Number(query.topOnly) +
+    Number(query.closingSoon) +
+    Number(query.format !== null) +
+    query.types.length;
+  const panel = open ? "" : "max-sm:hidden";
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-        {/* The four views as tabs: which pile of tickets you're looking at. */}
-        <div role="group" aria-label="Show" className="flex shrink-0 gap-6">
-          {VIEWS.map((view) => {
-            const active = query.view === view.value;
-            return (
-              <button
-                key={view.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  onChange({ ...query, view: view.value });
-                }}
-                className={`relative min-h-11 text-lg font-semibold transition-colors duration-150 ease-out ${
-                  active ? "text-fg" : "text-dim hover:text-fg"
-                }`}
-              >
-                {view.label}
-                <span
-                  aria-hidden="true"
-                  className={`absolute inset-x-0 bottom-1 h-[3px] rounded-pill bg-fg transition-[opacity,scale] duration-200 ease-out ${
-                    active ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
+    <div className="flex flex-col">
+      <div className="flex flex-col border-b border-rule lg:flex-row lg:items-end lg:justify-between lg:gap-6">
+        <div className="flex items-center justify-between gap-2">
+          {/* The four views: the one on show stands on its own line. */}
+          <div
+            role="group"
+            aria-label="Show"
+            className="flex gap-x-4 max-[23.5rem]:gap-x-2.5 sm:gap-x-7"
+          >
+            {VIEWS.map((view) => {
+              const current = query.view === view.value;
+              return (
+                <button
+                  key={view.value}
+                  type="button"
+                  aria-pressed={current}
+                  onClick={() => {
+                    onChange({ ...query, view: view.value });
+                  }}
+                  className={`relative min-h-12 whitespace-nowrap font-semibold tracking-tight transition-colors duration-150 ease-out sm:text-lg ${
+                    current ? "text-fg" : "text-dim hover:text-fg"
                   }`}
-                />
-              </button>
-            );
-          })}
+                >
+                  {view.label}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-0 bottom-0 h-0.5 origin-left bg-fg transition-transform duration-250 ease-out ${current ? "" : "scale-x-0"}`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={active > 0 ? `Filters (${String(active)})` : "Filters"}
+            onClick={() => {
+              setOpen((value) => !value);
+            }}
+            className={`inline-flex min-h-11 min-w-11 -mr-3 shrink-0 items-center justify-center gap-1.5 rounded-control px-3 max-[23.5rem]:px-1.5 font-semibold transition-colors duration-150 sm:hidden ${open || active > 0 ? "bg-ink text-paper" : "text-fg-soft"}`}
+          >
+            <FilterIcon />
+            {active > 0 && <span className="tabular-nums">{active}</span>}
+          </button>
         </div>
 
-        <div
-          role="group"
-          aria-label="Filters"
-          className={`${rowClass} lg:justify-end lg:overflow-visible lg:[mask-image:none]`}
-        >
+        <div role="group" aria-label="Filters" className={`${rowClass} ${panel} lg:justify-end`}>
           <FilterChip
-            bar="var(--color-accent)"
             pressed={query.topOnly}
             onToggle={() => {
               onChange({ ...query, topOnly: !query.topOnly });
@@ -123,7 +131,6 @@ export function FeedFilters({
             8+ only
           </FilterChip>
           <FilterChip
-            bar="var(--color-accent)"
             pressed={query.closingSoon}
             onToggle={() => {
               onChange({ ...query, closingSoon: !query.closingSoon });
@@ -131,7 +138,6 @@ export function FeedFilters({
           >
             Closing soon
           </FilterChip>
-          {visibleFormats.length > 0 && <Divider />}
           {visibleFormats.map((format) => (
             <FilterChip
               key={format.value}
@@ -147,11 +153,10 @@ export function FeedFilters({
       </div>
 
       {visibleTypes.length > 0 && (
-        <div role="group" aria-label="Types" className={rowClass}>
+        <div role="group" aria-label="Types" className={`${rowClass} ${panel}`}>
           {visibleTypes.map((type) => (
             <FilterChip
               key={type}
-              bar={lineOf(type).color}
               pressed={query.types.includes(type)}
               onToggle={() => {
                 // Types add up: press several to see hackathons and fellowships together.

@@ -1,11 +1,17 @@
-import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Button, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
+import { SampleRow } from "../components/SampleLineup.tsx";
+import { SiftField, type SiftHandle } from "../components/SiftField.tsx";
 import { trackOnSuccess } from "../lib/analytics.ts";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
+import { sampleLineup } from "../lib/sample-lineup.ts";
 import { useSession } from "../lib/session-context.ts";
 import { useEmailCooldown } from "../lib/use-cooldown.ts";
+
+/** What a lineup looks like, beside the form. */
+const SAMPLES = sampleLineup(["Robotics", "AI"]).slice(0, 3);
 
 const COPY = {
   signup: {
@@ -28,7 +34,43 @@ const COPY = {
   },
 } as const;
 
-export const textLinkClass = "font-semibold text-fg underline decoration-accent decoration-2";
+export const textLinkClass = "font-semibold text-fg underline decoration-fg/35 decoration-2";
+
+/** Beside the form on wide screens: the field, sifted into three events. */
+function SamplePanel() {
+  const field = useRef<SiftHandle>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      field.current?.fill(list.current);
+    }, 700);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <div
+      data-field
+      className="on-ink sticky top-4 isolate flex h-[calc(100dvh-2rem)] items-center justify-center overflow-hidden rounded-[1.75rem]"
+    >
+      <div className="absolute inset-0 -z-10">
+        <SiftField ref={field} />
+      </div>
+      <div
+        ref={list}
+        aria-hidden="true"
+        data-quiet
+        className="flex w-[min(25rem,80%)] flex-col divide-y divide-fg/12"
+      >
+        {SAMPLES.map((event) => (
+          <div key={event.id} className="py-5">
+            <SampleRow event={event} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** The frame every auth screen shares: masthead, a narrow centred column, title and lede. */
 export function AuthShell({
@@ -43,18 +85,23 @@ export function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <Masthead />
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10 sm:px-6">
-        <div className="flex flex-1 flex-col justify-center gap-8 py-10">
-          <header className="flex flex-col gap-2">
-            <h1 className="type-display text-display-2xl">{title}</h1>
-            <p className="text-lg text-dim">{lede}</p>
-          </header>
-          {children}
-        </div>
-        {footer}
-      </main>
+    <div className="grid min-h-dvh lg:grid-cols-2">
+      <div className="flex flex-col">
+        <Masthead />
+        <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-10 pt-4 sm:px-0">
+          <div className="my-auto flex flex-col gap-7">
+            <header className="flex flex-col gap-2">
+              <h1 className="type-display text-display-2xl">{title}</h1>
+              <p className="text-dim">{lede}</p>
+            </header>
+            {children}
+          </div>
+          {footer}
+        </main>
+      </div>
+      <div className="p-4 max-lg:hidden">
+        <SamplePanel />
+      </div>
     </div>
   );
 }

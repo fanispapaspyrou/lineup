@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { onboardAlex } from "./helpers.js";
+import { onboardAlex, openAddEvent } from "./helpers.js";
 
 // SPEC "End-to-end acceptance test" steps 6 (add by link) and 7 (Who's Going).
 
@@ -26,7 +26,7 @@ test("adds an event by link, then answers a repeat from the cache", async ({ pag
   await onboardAlex(page, `alex+link${String(Date.now())}@example.test`);
   await expect(cards(page).getByTestId("score")).toHaveText(["9", "9", "6"]);
 
-  const input = page.getByLabel("Add your own event by link");
+  const input = await openAddEvent(page);
   await input.fill(SUMMIT_URL);
   await page.getByRole("button", { name: "Add", exact: true }).click();
 
@@ -53,7 +53,7 @@ test("adds an event by link, then answers a repeat from the cache", async ({ pag
 
 test("explains a refused link and lets the user fix it", async ({ page }) => {
   await onboardAlex(page, `alex+badlink${String(Date.now())}@example.test`);
-  const input = page.getByLabel("Add your own event by link");
+  const input = await openAddEvent(page);
   await input.fill("http://169.254.169.254/latest");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("That address isn't on the public internet.");

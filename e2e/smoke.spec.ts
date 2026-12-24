@@ -7,7 +7,9 @@ test("landing leads to sign-up, and the API runs in replay mode", async ({ page,
   expect(await health.json()).toEqual({ ok: true, mode: "replay" });
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("opportunities that matter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "The tech events worth showing up for.",
+  );
   await page.getByRole("link", { name: "Get started" }).click();
   await expect(page).toHaveURL(/\/signup$/);
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
@@ -26,4 +28,32 @@ test("landing links to the privacy policy", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "fpapaspyrou2008@gmail.com" }).first(),
   ).toHaveAttribute("href", "mailto:fpapaspyrou2008@gmail.com");
+});
+
+test("landing samples re-score by interest, and each says why", async ({ page }) => {
+  await page.goto("/");
+  const samples = page.getByTestId("sample-lineup");
+  const first = samples.getByRole("listitem").first();
+  await expect(first).toContainText("Autonomous robotics cup");
+  await expect(first.getByRole("img", { name: "Score 9 out of 10" })).toBeVisible();
+  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await page.getByRole("button", { name: "Robotics", exact: true }).click();
+  await page.getByRole("button", { name: "AI", exact: true }).click();
+  await expect(first).toContainText("Interface design conference");
+  await expect(first.getByRole("img", { name: "Score 8 out of 10" })).toBeVisible();
+  await expect(first).toContainText("Design is your focus");
+  // The last interest can't be switched off: there would be nothing to score for.
+  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await expect(first).toContainText("Interface design conference");
+
+  await samples.getByRole("button", { name: /Founder fellowship/ }).click();
+  await expect(samples).toContainText("They take designers");
+  // Once the scan is over every lit dot is back, whatever was pressed meanwhile.
+  await expect
+    .poll(() =>
+      samples
+        .locator("[data-score-dot]")
+        .evaluateAll((dots) => dots.filter((dot) => getComputedStyle(dot).opacity !== "1").length),
+    )
+    .toBe(0);
 });

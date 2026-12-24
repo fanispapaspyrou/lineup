@@ -295,7 +295,7 @@ export function Sources() {
                 <p className="text-dim">
                   <Link
                     to="/app"
-                    className="font-semibold text-fg underline underline-offset-4 hover:text-accent"
+                    className="font-semibold text-fg underline underline-offset-4 hover:text-dim"
                   >
                     Go to your lineup feed to paste this event →
                   </Link>
@@ -306,7 +306,7 @@ export function Sources() {
         </form>
 
         <section className="flex flex-col gap-3" aria-labelledby="watched-heading">
-          <h2 id="watched-heading" className="font-semibold text-fg">
+          <h2 id="watched-heading" className="type-display text-display-md">
             Watching
           </h2>
           {loading ? (
@@ -321,13 +321,13 @@ export function Sources() {
                   setLoadError(null);
                   setReloadNonce((n) => n + 1);
                 }}
-                className="min-h-11 shrink-0 rounded-control border border-fg/25 px-4 font-semibold text-fg hover:border-fg"
+                className="min-h-11 shrink-0 rounded-control border border-fg/65 px-4 font-semibold text-fg hover:border-fg"
               >
                 Retry
               </button>
             </div>
           ) : watched.length === 0 ? (
-            <div className="rounded-card border border-dashed border-fg/20 px-5 py-6 text-dim">
+            <div className="rounded-card bg-surface-2 px-5 py-6 text-dim">
               No personal sources yet. Paste a university announcements page (like AUEB), Luma
               calendar, or RSS feed above and Lineup will monitor it for you.
             </div>
@@ -389,7 +389,7 @@ export function Sources() {
               onClick={() => {
                 setShowGlobal((open) => !open);
               }}
-              className="flex min-h-12 w-full items-center justify-between border-y border-fg/15 py-3 text-left font-semibold text-fg transition-colors hover:text-accent"
+              className="flex min-h-12 w-full items-center justify-between border-y border-fg/15 py-3 text-left font-semibold text-fg transition-colors hover:text-dim"
             >
               <span>Tracked globally by Lineup ({String(globalSources.length)} sources)</span>
               <ChevronIcon
@@ -430,7 +430,7 @@ export function Sources() {
                 const target = toast.undoUrl;
                 if (target !== undefined) void handleUndo(target);
               }}
-              className="min-h-9 shrink-0 rounded-control px-3 font-semibold text-accent hover:bg-fg/8"
+              className="min-h-9 shrink-0 rounded-control px-3 font-semibold hover:bg-fg/8"
             >
               Undo
             </button>

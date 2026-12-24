@@ -2,15 +2,23 @@ import { InstallApp } from "../components/InstallApp.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { AddByLink } from "../components/AddByLink.tsx";
-import { EventCard, EventCardSkeleton } from "../components/EventCard.tsx";
+import { EventCard, EventCardSkeleton, EventRow } from "../components/EventCard.tsx";
 import { EventDetails } from "../components/EventDetails.tsx";
 import { FeedFilters } from "../components/FeedFilters.tsx";
 import { PosterStage } from "../components/PosterStage.tsx";
 import { ChevronIcon } from "../components/icons.tsx";
-import { Button, Masthead, mastLinkClass, pageClass } from "../components/ui.tsx";
+import {
+  Button,
+  buttonBase,
+  ghostLook,
+  inkLook,
+  Masthead,
+  mastLinkClass,
+  pageClass,
+} from "../components/ui.tsx";
 import { trackOnSuccess } from "../lib/analytics.ts";
 import { useRecommendationViews } from "../lib/use-recommendation-views.ts";
-import { api } from "../lib/api.ts";
+import { api, ApiFailure } from "../lib/api.ts";
 import { flyIntoCards, type Landing } from "../lib/poster.ts";
 import { homeById, isBetaHome } from "../shared/cities.ts";
 import { copyPrompt, type AskAiProfile } from "../lib/ask-ai.ts";
@@ -54,6 +62,10 @@ function posterPlace(profile: AskAiProfile | null): string {
 const STRONG_MIN_SCORE = 6;
 const FEATURED_PAGE = 25;
 const LOWER_PAGE = 20;
+/** How many of the best matches show as cards; the rest are rows. */
+const TOP_PICKS = 3;
+const topPicksClass = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5";
+const rowsClass = "flex flex-col divide-y divide-rule";
 
 /** Whether an event still belongs in the list after its status changes. */
 function belongs(view: FeedView, status: UserEventStatus | null): boolean {
@@ -103,11 +115,11 @@ export function AppHome() {
   const query = queryFromParams(searchParams);
   const queryKey = paramsFromQuery(query).toString();
   const navigate = useNavigate();
-  // The open ticket lives in the URL (?event=ID), so Back closes it and a link reopens it.
+  // The open card lives in the URL (?event=ID), so Back closes it and a link reopens it.
   const openId = Number(searchParams.get("event") ?? Number.NaN);
   // Whether this session pushed the ?event entry: then closing goes Back instead of replacing.
   const pushedDetails = useRef(false);
-  // The ticket last opened here: the panel stays readable after an unsave drops it from the list.
+  // The card last opened here: the panel stays readable after an unsave drops it from the list.
   const [opened, setOpened] = useState<FeedEvent | null>(null);
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [profile, setProfile] = useState<AskAiProfile | null>(null);
@@ -122,7 +134,7 @@ export function AppHome() {
     since: number;
     landed: boolean;
   } | null>(null);
-  // Where the poster left each title, for the cards' titles to fly from once the list mounts.
+  // Where each score stood on the panel, for the cards to pick it up from once the list mounts.
   const landing = useRef<Map<number, Landing> | null>(null);
   // Cards rise in only when the list first appears, never on a re-sort (that is FLIP's slide).
   const [listEntered, setListEntered] = useState(false);
@@ -131,7 +143,7 @@ export function AppHome() {
     if (!listShown || listEntered) return;
     const timer = window.setTimeout(() => {
       setListEntered(true);
-      // Outlasts the print-in (900ms, last ticket queued 560ms in; index.css .lineup-print).
+      // Outlasts the print-in (900ms, last card queued 560ms in; index.css .lineup-print).
     }, 1600);
     return () => {
       window.clearTimeout(timer);
@@ -166,6 +178,7 @@ export function AppHome() {
   const updateUi = (patch: Partial<Omit<typeof activeUi, "key">>) => {
     setViewUi({ ...activeUi, ...patch, key: queryKey });
   };
+  const [adding, setAdding] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [toastPaused, setToastPaused] = useState(false);
@@ -182,6 +195,8 @@ export function AppHome() {
   // Where focus goes after the focused card leaves the list.
   const focusAfter = useRef<number | "heading" | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The control last focused in the list: an event changing between card and row is rebuilt.
+  const lastFocused = useRef<{ element: Element; eventId: string } | null>(null);
   // Whether this user's Going counts in "N going" (their Who's Going setting).
   const showGoing = useRef(false);
   // The event just added by link: pinned to the top for this session, then scrolled to.
@@ -197,7 +212,7 @@ export function AppHome() {
       ? `${posterShown ? "poster" : "list"}:${load.events.map((event) => event.id).join(",")}`
       : "",
   );
-  // The poster handed off: fly each card title in from where the poster billed it.
+  // The poster handed off: fly each score in from where it stood on the panel.
   useLayoutEffect(() => {
     const spots = landing.current;
     const list = listRef.current;
@@ -220,7 +235,7 @@ export function AppHome() {
     }));
   };
 
-  // Only Undo intercepts input. Passive messages must never block the ticket below.
+  // Only Undo intercepts input. Passive messages must never block the card below.
   useEffect(() => {
     if (toast === null || toastPaused) return;
     const timer = setTimeout(() => {
@@ -233,7 +248,16 @@ export function AppHome() {
 
   useEffect(() => {
     const target = focusAfter.current;
-    if (target === null) return;
+    const last = lastFocused.current;
+    if (target === null) {
+      if (last === null || last.element.isConnected) return;
+      lastFocused.current = null;
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      document
+        .querySelector<HTMLElement>(`[data-event-id="${last.eventId}"] .event-open`)
+        ?.focus({ preventScroll: true });
+      return;
+    }
     // The wall is inert under the open details panel; its close hands focus on instead.
     if (document.querySelector("dialog[open]") !== null) return;
     focusAfter.current = null;
@@ -242,7 +266,7 @@ export function AppHome() {
     const next =
       target === "heading"
         ? headingRef.current
-        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .ticket-open`);
+        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .event-open`);
     (next ?? headingRef.current)?.focus();
   }, [load]);
 
@@ -282,8 +306,10 @@ export function AppHome() {
       });
       return feed;
     } catch (error) {
+      // No profile yet: onboarding comes first (/me says the same, whichever lands first).
+      if (error instanceof ApiFailure && error.status === 409) setOnboarded(false);
       // An old list under new filters would be wrong: show the error with its retry instead.
-      if (request === latestRequest.current) setLoad({ state: "error" });
+      else if (request === latestRequest.current) setLoad({ state: "error" });
       throw error;
     }
   }, [withOverrides]);
@@ -316,7 +342,9 @@ export function AppHome() {
         setOnboarded(me.profile !== null);
       })
       .catch(() => {
-        if (run.active) setLoad({ state: "error" });
+        // The feed loads beside this: keep it if it is already there.
+        if (run.active)
+          setLoad((current) => (current.state === "ready" ? current : { state: "error" }));
       });
     return () => {
       run.active = false;
@@ -324,8 +352,10 @@ export function AppHome() {
   }, [session.status, attempt]);
 
   // The feed for the current filters. The first successful load also starts background scoring.
+  // It loads beside /me rather than after it; someone without a profile gets a 409 here.
+  const mayHaveProfile = onboarded !== false;
   useEffect(() => {
-    if (onboarded !== true) return;
+    if (session.status !== "signed-in" || !mayHaveProfile) return;
     const run = { active: true };
     const alive = () => run.active;
     void (async () => {
@@ -369,7 +399,7 @@ export function AppHome() {
     return () => {
       run.active = false;
     };
-  }, [onboarded, queryKey, attempt, fetchFeed]);
+  }, [session.status, mayHaveProfile, queryKey, attempt, fetchFeed]);
 
   const changeQuery = (next: FeedQuery) => {
     const params = paramsFromQuery(next);
@@ -390,7 +420,7 @@ export function AppHome() {
     setSearchParams(params);
   };
 
-  // The panel closed and its ticket left the wall: focus the neighbour a status change picked,
+  // The panel closed and its card left the list: focus the neighbour a status change picked,
   // else the heading.
   const focusAfterPanel = useCallback(() => {
     const target = focusAfter.current;
@@ -398,7 +428,7 @@ export function AppHome() {
     const next =
       target === null || target === "heading"
         ? null
-        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .ticket-open`);
+        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .event-open`);
     (next ?? headingRef.current)?.focus();
   }, []);
 
@@ -492,7 +522,7 @@ export function AppHome() {
                 if (document.activeElement !== null && document.activeElement !== document.body)
                   return;
                 document
-                  .querySelector<HTMLElement>(`[data-event-id="${String(event.id)}"] .ticket-open`)
+                  .querySelector<HTMLElement>(`[data-event-id="${String(event.id)}"] .event-open`)
                   ?.focus();
               });
             })
@@ -653,7 +683,7 @@ export function AppHome() {
     handleCardStatus(event, status);
     // Dismiss and Remove close the panel: keep showing the last state rather than flash Restore.
     if (status !== "dismissed" && status !== "hidden") setOpened({ ...event, status });
-    // Re-saved in Saved (or re-dismissed in Dismissed) after leaving: put the ticket back.
+    // Re-saved in Saved (or re-dismissed in Dismissed) after leaving: put the card back.
     const view = query.view;
     if (belongs(view, status)) {
       setLoad((current) =>
@@ -666,6 +696,10 @@ export function AppHome() {
       );
     }
   };
+
+  // Cards are for the picks in For you; the other views are lists you come back to.
+  const topPicks = query.view === "all" ? visibleFeatured.slice(0, TOP_PICKS) : [];
+  const rows = visibleFeatured.slice(topPicks.length);
 
   const viewLabel = VIEWS.find((view) => view.value === query.view)?.label ?? "";
   const waitingForScores =
@@ -738,7 +772,7 @@ export function AppHome() {
           onBlur={() => {
             setToastPaused(false);
           }}
-          className="flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control border border-fg/10 bg-surface-2 py-2 pl-4 pr-2 text-fg shadow-toast"
+          className="on-ink flex w-full max-w-md animate-toast items-center justify-between gap-3 rounded-control py-1.5 pl-4 pr-2 shadow-toast"
         >
           <span className="min-w-0 truncate py-2">{toast.message}</span>
           {toast.action !== undefined && (
@@ -749,7 +783,7 @@ export function AppHome() {
                 setToast(null);
                 setToastPaused(false);
               }}
-              className="pointer-events-auto min-h-11 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-fg/8"
+              className="pointer-events-auto min-h-11 shrink-0 rounded-control px-3 font-semibold transition-colors duration-150 hover:bg-fg/8"
             >
               {toast.action.label}
             </button>
@@ -761,8 +795,8 @@ export function AppHome() {
 
   return (
     <div className="min-h-dvh">
-      <Masthead to="/app">
-        <InstallApp className={mastLinkClass} />
+      <Masthead to="/app" compact>
+        <InstallApp className={`${mastLinkClass} max-[22rem]:hidden`} />
         <Link to="/sources" className={mastLinkClass}>
           Sources
         </Link>
@@ -775,64 +809,66 @@ export function AppHome() {
       </Masthead>
 
       <main className={`${pageClass} pb-28`}>
-        <div className="flex flex-col gap-6 pb-8 pt-8 sm:pt-12 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-          <div className="flex min-w-0 flex-col gap-3">
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="-ml-1 type-display text-display-2xl outline-none sm:-ml-1.5 sm:text-display-3xl"
-            >
-              Your lineup
-            </h1>
-            <p
-              className="flex min-h-6 items-center gap-2 text-dim"
-              role="status"
-              aria-live="polite"
-            >
-              {scoring && (
-                <span aria-hidden="true" className="relative flex size-2.5">
-                  <span className="absolute inline-flex size-full animate-ping rounded-pill bg-accent opacity-60" />
-                  <span className="relative inline-flex size-2.5 rounded-pill bg-accent" />
-                </span>
-              )}
-              {statusLine}
-            </p>
-            {overnightNote !== null && (
-              <p className="text-dim" data-testid="overnight-note">
-                {overnightNote}
-              </p>
+        <div className="grid grid-cols-[1fr_auto] items-center gap-x-5 pt-4 sm:grid-cols-[auto_1fr_auto] sm:pt-7">
+          <h1 ref={headingRef} tabIndex={-1} className="type-display text-display-xl outline-none">
+            Your lineup
+          </h1>
+          <p
+            className="order-last col-span-2 flex min-h-6 items-center gap-2 text-dim sm:order-none sm:col-span-1 sm:pt-2.5"
+            role="status"
+            aria-live="polite"
+          >
+            {scoring && (
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 animate-pulse rounded-pill bg-fg"
+              />
             )}
-            {betaHome !== undefined && (
-              <p className="text-dim">
-                {betaHome.countrywide === true ? "Outside Athens" : betaHome.name} is in beta: few
-                local sources yet, so nearby events are thin.
-              </p>
-            )}
-          </div>
-          <div className="w-full lg:w-[28rem] lg:shrink-0">
-            <AddByLink onAdded={addedByLink} />
-          </div>
+            {statusLine}
+          </p>
+          <button
+            type="button"
+            aria-expanded={adding}
+            aria-controls="add-event"
+            onClick={() => {
+              setAdding((open) => !open);
+            }}
+            className={`${buttonBase} ${adding ? ghostLook : inkLook}`}
+          >
+            {adding ? "Close" : "Add event"}
+          </button>
+        </div>
+        <div id="add-event" hidden={!adding} className="pt-4 lg:max-w-xl">
+          {/* Stays mounted while closed, so a link being read still reports back here. */}
+          <AddByLink open={adding} onAdded={addedByLink} />
+        </div>
+        {overnightNote !== null && (
+          <p className="pt-1 text-dim" data-testid="overnight-note">
+            {overnightNote}
+          </p>
+        )}
+        {betaHome !== undefined && (
+          <p className="pt-1 text-dim">
+            {betaHome.countrywide === true ? "Outside Athens" : betaHome.name} is in beta: few local
+            sources yet, so nearby events are thin.
+          </p>
+        )}
+
+        <div className="pt-4">
+          <FeedFilters
+            query={query}
+            onChange={changeQuery}
+            {...(enabledFormats === undefined ? {} : { enabledFormats })}
+            {...(enabledTypes === undefined ? {} : { enabledTypes })}
+          />
         </div>
 
-        {/* The filter bar stays put while the wall scrolls under it. */}
-        {/* The backdrop bleeds to the page edge for the sticky bar; its rules keep to the grid. */}
-        <div className="z-20 -mx-4 bg-ground/92 px-4 backdrop-blur-md sm:sticky sm:top-0 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-          <div className="border-y border-rule py-3">
-            <FeedFilters
-              query={query}
-              onChange={changeQuery}
-              {...(enabledFormats === undefined ? {} : { enabledFormats })}
-              {...(enabledTypes === undefined ? {} : { enabledTypes })}
-            />
-          </div>
-        </div>
-
-        <section aria-label="Lineup" className="pt-6 sm:pt-8">
+        <section aria-label="Lineup" className="pt-6">
           {scoringBanner !== null && (
             <div
               role="status"
               data-testid="scoring-banner"
-              className="mb-6 flex flex-col items-start gap-2 rounded-control border border-fg/25 bg-surface px-4 py-3"
+              className="mb-6 flex flex-col items-start gap-2 rounded-card bg-surface-2 px-5 py-4"
             >
               <div className="flex flex-col gap-1">
                 <p className="font-semibold text-fg">{scoringBanner.title}</p>
@@ -850,7 +886,7 @@ export function AppHome() {
             query.view === "dismissed" &&
             shown.length > 0 &&
             !hasRefinements(query) && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-fg/20 bg-surface px-4 py-3">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-surface-2 px-5 py-3">
                 <p className="text-dim">
                   Dismissed events stay out of your lineup. Restore one, or remove them permanently.
                 </p>
@@ -869,7 +905,7 @@ export function AppHome() {
                       type="button"
                       disabled={clearing}
                       onClick={() => void clearAllDismissed()}
-                      className="inline-flex min-h-11 items-center justify-center rounded-control bg-danger px-4 font-semibold text-ground transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center justify-center rounded-control bg-danger px-5 font-semibold text-ground transition-opacity duration-150 hover:opacity-90 active:scale-97 disabled:opacity-50"
                     >
                       {clearing ? "Removing…" : `Remove all ${String(shown.length)}`}
                     </button>
@@ -888,7 +924,7 @@ export function AppHome() {
             )}
 
           {onlyLowerAvailable && !posterShown && (
-            <p className="mb-4 rounded-control border border-fg/20 bg-surface px-4 py-3 text-dim">
+            <p className="mb-4 rounded-card bg-surface-2 px-5 py-3 text-dim">
               No 6+ matches right now — showing the {String(lowerScored.length)} closest below 6.
             </p>
           )}
@@ -910,11 +946,7 @@ export function AppHome() {
             />
           )}
           {(load.state === "loading" || (waitingForScores && !posterShown)) && (
-            <ol
-              className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
-              aria-label="Loading your lineup"
-              aria-busy="true"
-            >
+            <ol className={topPicksClass} aria-label="Loading your lineup" aria-busy="true">
               <EventCardSkeleton />
               <EventCardSkeleton />
               <EventCardSkeleton />
@@ -924,7 +956,7 @@ export function AppHome() {
           {load.state === "error" && (
             <div
               role="alert"
-              className="ticket-outline flex max-w-2xl flex-col items-start gap-4 px-6 py-8 sm:px-8"
+              className="flex flex-col items-center gap-5 rounded-card bg-surface-2 px-6 py-14 text-center"
             >
               <div className="flex flex-col gap-1">
                 <h2 className="type-display text-display-md">Couldn't load your lineup</h2>
@@ -937,7 +969,7 @@ export function AppHome() {
           )}
 
           {load.state === "ready" && !waitingForScores && load.events.length === 0 && (
-            <div className="ticket-outline flex max-w-2xl flex-col items-start gap-4 px-6 py-8 sm:px-8">
+            <div className="flex flex-col items-center gap-5 rounded-card bg-surface-2 px-6 py-14 text-center">
               {hasRefinements(query) ? (
                 <>
                   <div className="flex flex-col gap-1">
@@ -968,7 +1000,7 @@ export function AppHome() {
                   {query.view === "all" ? (
                     <Link
                       to="/onboarding"
-                      className="font-semibold underline decoration-accent decoration-2"
+                      className="font-semibold underline decoration-fg/35 decoration-2"
                     >
                       Edit your profile
                     </Link>
@@ -991,24 +1023,46 @@ export function AppHome() {
             <>
               <div
                 ref={listRef}
-                className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-5 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
+                onFocus={({ target }) => {
+                  const eventId = target.closest<HTMLElement>("[data-event-id]")?.dataset.eventId;
+                  lastFocused.current = eventId === undefined ? null : { element: target, eventId };
+                }}
+                className={`${listEntered ? "" : "lineup-print "}flex flex-col gap-6 transition-opacity duration-200 ${load.refreshing && !scoring ? "opacity-60" : ""}`}
               >
-                <ol
-                  className="grid grid-cols-1 gap-5 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-3"
-                  aria-label={
-                    query.view === "all" ? "Events, best match first" : `${viewLabel} events`
-                  }
-                  aria-busy={load.refreshing}
-                >
-                  {visibleFeatured.map((event) => (
-                    <EventCard
-                      key={event.id}
-                      event={event}
-                      onStatus={handleCardStatus}
-                      onOpen={openDetails}
-                    />
-                  ))}
-                </ol>
+                {topPicks.length > 0 && (
+                  <ol
+                    className={topPicksClass}
+                    aria-label="Top picks, best match first"
+                    aria-busy={load.refreshing}
+                  >
+                    {topPicks.map((event) => (
+                      <EventCard
+                        key={event.id}
+                        event={event}
+                        onStatus={handleCardStatus}
+                        onOpen={openDetails}
+                      />
+                    ))}
+                  </ol>
+                )}
+                {rows.length > 0 && (
+                  <ol
+                    className={rowsClass}
+                    aria-label={
+                      query.view === "all" ? "More events, best match first" : `${viewLabel} events`
+                    }
+                    aria-busy={load.refreshing}
+                  >
+                    {rows.map((event) => (
+                      <EventRow
+                        key={event.id}
+                        event={event}
+                        onStatus={handleCardStatus}
+                        onOpen={openDetails}
+                      />
+                    ))}
+                  </ol>
+                )}
               </div>
 
               {remainingFeatured > 0 && (
@@ -1026,17 +1080,14 @@ export function AppHome() {
               )}
 
               {curateForYou && !onlyLowerAvailable && lowerScored.length > 0 && (
-                <div
-                  className="mt-10 flex flex-col gap-2 border-t border-fg/15 pt-8"
-                  data-testid="lower-scored-section"
-                >
+                <div className="mt-10 flex flex-col gap-2" data-testid="lower-scored-section">
                   <button
                     type="button"
                     aria-expanded={activeUi.showLower}
                     onClick={() => {
                       updateUi({ showLower: !activeUi.showLower });
                     }}
-                    className="inline-flex min-h-11 items-center gap-2 self-start rounded-control border border-fg/25 bg-surface px-4 font-semibold text-fg transition-[border-color,scale] duration-150 ease-out hover:border-fg active:scale-97"
+                    className={`${buttonBase} ${ghostLook} self-start`}
                   >
                     <span>
                       {activeUi.showLower
@@ -1052,12 +1103,9 @@ export function AppHome() {
                   )}
                   {activeUi.showLower && (
                     <>
-                      <ol
-                        className="mt-4 grid grid-cols-1 gap-5 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-3"
-                        aria-label="Lower-scored events"
-                      >
+                      <ol className={`${rowsClass} pt-5`} aria-label="Lower-scored events">
                         {visibleLower.map((event) => (
-                          <EventCard
+                          <EventRow
                             key={event.id}
                             event={event}
                             onStatus={handleCardStatus}

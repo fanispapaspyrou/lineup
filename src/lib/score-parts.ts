@@ -5,4 +5,3 @@ export const SCORE_PARTS = [
   { key: "handsOn", label: "Hands-on", max: 2 },
   { key: "logistics", label: "Getting there", max: 2 },
 ] as const;
-

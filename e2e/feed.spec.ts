@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { onboardAlex } from "./helpers.js";
+import type { FeedResponse } from "../src/shared/api.js";
+import { onboardAlex, openFilters } from "./helpers.js";
 
 // SPEC "End-to-end acceptance test" steps 4, 5 and 8: filters, .ics export, Save / Going / Dismiss.
 
@@ -24,6 +25,7 @@ async function scoredFeed(page: Page, tag: string): Promise<void> {
 
 test("filters to 8+ only and clears it", async ({ page }) => {
   await scoredFeed(page, "top");
+  await openFilters(page);
   await page.getByRole("button", { name: "8+ only" }).click();
   await expect(page).toHaveURL(/min=8/);
   await expect(cards(page).locator("h2")).toHaveText([ROBOTICS, "Global Online AI Hackathon"]);
@@ -311,4 +313,50 @@ test("acting in the details panel keeps the wall and focus in step", async ({ pa
   await page.getByRole("button", { name: "Saved", exact: true }).first().click();
   await expect(cards(page).locator("h2")).toHaveText([MEETUP]);
   await expect(panel).toBeHidden();
+});
+
+test("a failed profile load keeps the lineup that arrived beside it", async ({ page }) => {
+  await scoredFeed(page, "me-fails");
+  await page.route("**/api/me", (route) => route.fulfill({ status: 500, json: { error: "x" } }));
+  await page.reload();
+  await expect(cards(page)).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Couldn't load your lineup" })).toHaveCount(0);
+});
+
+test("focus stays on an event that changes between card and row", async ({ page }) => {
+  await scoredFeed(page, "remount");
+  await page.route("**/api/feed*", async (route) => {
+    const response = await route.fetch();
+    const feed = (await response.json()) as FeedResponse;
+    const [first] = feed.events;
+    if (first === undefined) throw new Error("the replay feed is empty");
+    const events = [1, 2, 3, 4, 5].map((n) => ({
+      ...first,
+      id: 9000 + n,
+      title: `Event ${String(n)}`,
+      score: 9,
+    }));
+    await route.fulfill({ response, json: { ...feed, events } });
+  });
+  await page.reload();
+  await expect(cards(page)).toHaveCount(5);
+  await page.route("**/api/events/*/status", (route) => route.abort());
+  await card(page, "Event 3").getByRole("button", { name: "Dismiss" }).focus();
+  await page.keyboard.press("Enter");
+  // The write fails, so Event 3 comes back and Event 4 turns from a card into a row again.
+  await expect(page.getByText("Couldn't save that.")).toBeVisible();
+  await expect(cards(page)).toHaveCount(5);
+  await expect(card(page, "Event 4").getByRole("button", { name: "Event 4" })).toBeFocused();
+});
+
+test("a dismissed row keeps Restore and Remove inside its edges", async ({ page }) => {
+  await scoredFeed(page, "row-edges");
+  await cards(page).first().getByRole("button", { name: "Dismiss" }).click();
+  await page.getByRole("button", { name: "Dismissed", exact: true }).click();
+  const row = cards(page).first();
+  const remove = row.getByRole("button", { name: "Remove permanently" });
+  await expect(remove).toBeVisible();
+  const [outer, inner] = [await row.boundingBox(), await remove.boundingBox()];
+  if (outer === null || inner === null) throw new Error("the row or its button has no box");
+  expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
 });

@@ -87,7 +87,10 @@ export function listingText(school: MlssSchool, endDate?: IsoDate): string {
   const lines = [`Summer School: ${title}`];
   const dateDisplay = cleanText(school.date ?? "");
   const effectiveEnd =
-    endDate ?? (school.end !== undefined && school.end !== null && school.end >= school.start ? school.end : school.start);
+    endDate ??
+    (school.end !== undefined && school.end !== null && school.end >= school.start
+      ? school.end
+      : school.start);
   if (dateDisplay !== "") {
     lines.push(`Dates: ${dateDisplay}`);
   } else {

@@ -1,15 +1,14 @@
-import { registrationLabels } from "../shared/api.ts";
 import type { ReactNode } from "react";
-import { formatDay } from "../lib/format.ts";
-import { lineOf } from "../lib/lines.ts";
+import { eventFacts } from "../lib/facts.ts";
 import {
   ACCESS_LABEL,
-  billing,
   closingBadgeLabel,
+  keyDate,
   shortDates,
   typeAndPlace,
 } from "../lib/ticket.ts";
-import type { FeedEvent, ScoreParts, UserEventStatus } from "../shared/api.ts";
+import { registrationLabels, type FeedEvent, type UserEventStatus } from "../shared/api.ts";
+import { finishReason } from "../shared/reason.ts";
 import {
   BookmarkIcon,
   DismissIcon,
@@ -18,44 +17,15 @@ import {
   RestoreIcon,
   TrashIcon,
 } from "./icons.tsx";
-import { SCORE_PARTS } from "../lib/score-parts.ts";
+import { ScoreMark } from "./ScoreMark.tsx";
 
-/** The score as a stub numeral: amber stub for 8+, outlined dash while the AI score is pending. */
-export function ScoreNumeral({ event, size }: { event: FeedEvent; size: "ticket" | "panel" }) {
-  const bill = billing(event);
-  const look =
-    size === "panel"
-      ? {
-          headliner: "text-display-3xl text-accent",
-          support: "text-display-3xl text-fg",
-          pencilled: "text-display-2xl text-outline",
-        }[bill]
-      : {
-          headliner: "text-display-2xl text-accent",
-          support: "text-display-2xl text-ink",
-          pencilled: "text-display-2xl text-ink-dim",
-        }[bill];
-  const display = bill === "pencilled" ? "–" : event.score;
-  return (
-    /* Keyed, so a new score replays the arrival (it rolls up one step, like a blind). */
-    <span className="block overflow-hidden">
-      <span
-        key={`${event.scoreSource}-${String(display)}`}
-        className={`type-display block animate-settle leading-numeral tabular-nums ${look}`}
-        data-testid="score"
-      >
-        {display}
-      </span>
-    </span>
-  );
-}
+type StatusHandler = (event: FeedEvent, status: UserEventStatus | null) => void;
 
-function FooterButton({
+function StatusButton({
   label,
   pressed,
   onClick,
   children,
-  accent = false,
   danger = false,
   showLabel = false,
   ariaLabel,
@@ -64,28 +34,24 @@ function FooterButton({
   pressed?: boolean;
   onClick: () => void;
   children: ReactNode;
-  accent?: boolean;
   danger?: boolean;
   showLabel?: boolean;
   ariaLabel?: string;
 }) {
-  const on = pressed === true;
-  // On paper: ink pressed, amber only on the Going press (amber on ink, never on paper).
-  const tone = on
-    ? accent
-      ? "bg-ink text-accent hover:bg-ink/90"
-      : "bg-ink text-paper hover:bg-ink/90"
-    : danger
-      ? "text-ink-danger hover:bg-ink-danger/10"
-      : "text-ink-dim hover:bg-ink/8 hover:text-ink";
+  const tone =
+    pressed === true
+      ? "bg-ink text-paper"
+      : danger
+        ? "text-danger hover:bg-danger/8"
+        : "text-dim hover:bg-fg/6 hover:text-fg";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={pressed}
       aria-label={ariaLabel ?? label}
-      title={showLabel ? undefined : label}
-      className={`relative z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-control font-medium transition-[color,background-color,scale] duration-150 ease-out active:scale-97 ${showLabel ? "px-3" : ""} ${tone}`}
+      title={label}
+      className={`relative z-10 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control font-medium transition-[color,background-color,scale] duration-150 ease-out active:scale-95 ${showLabel ? "px-3 max-[22rem]:px-2" : ""} ${tone}`}
     >
       {children}
       {showLabel && <span>{label}</span>}
@@ -93,300 +59,352 @@ function FooterButton({
   );
 }
 
-/** The deadline that matters, or how to get in, as a receipt line: label and value. */
-function deadlineItem(event: FeedEvent): { label: string; value: string } | null {
-  if (event.applyDeadline !== null) {
-    return { label: "Apply by", value: formatDay(event.applyDeadline, event.timezone) };
-  }
-  if (event.accessType !== null) return { label: "Entry", value: ACCESS_LABEL[event.accessType] };
-  return null;
-}
-
-/** One printed line: label, a dotted leader, the value. */
-function LineItem({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <li className="type-data flex items-baseline gap-2">
-      <span className="shrink-0 text-ink-dim">{label}</span>
-      {/* A real space, so the line reads (and copies) as "Apply by 31 Jan 2027". */}{" "}
-      <span aria-hidden="true" className="print-leader" />
-      <span className="shrink-0 text-ink">{children}</span>
-    </li>
-  );
-}
-
-const STAMP: Partial<Record<UserEventStatus, string>> = {
-  saved: "Saved",
-  going: "Going",
-  dismissed: "Void",
-};
-
-/** A barcode made from the event id: decoration that makes the paper read as a ticket. */
-function Barcode({ id }: { id: number }) {
-  // Park–Miller: the seed stays positive for any id (the landing's sample is -1), and every
-  // bar and gap is at least 1 unit, so the loop always ends.
-  let seed = ((Math.abs(id) + 1) * 7919) % 2147483647;
-  const next = () => {
-    seed = (seed * 48271) % 2147483647;
-    return seed;
-  };
-  const bars: { x: number; w: number }[] = [];
-  for (let x = 0; x < 92;) {
-    const w = 1 + (next() % 3);
-    bars.push({ x, w });
-    x += w + 1 + (next() % 3);
-  }
-  return (
-    <svg aria-hidden="true" viewBox="0 0 96 28" className="h-7 w-24 shrink-0 text-ink">
-      {bars.map((bar) => (
-        <rect key={bar.x} x={bar.x} y={0} width={bar.w} height={28} fill="currentColor" />
-      ))}
-    </svg>
-  );
-}
-
-function Breakdown({ parts }: { parts: ScoreParts }) {
-  return (
-    <ul aria-label="Score breakdown" className="flex flex-col">
-      {SCORE_PARTS.map((part) => (
-        <LineItem key={part.key} label={part.label}>
-          {parts[part.key]}/{part.max}
-        </LineItem>
-      ))}
-    </ul>
-  );
-}
-
-export interface EventCardProps {
-  sample?: boolean;
+/** Save, Going and Dismiss; or, once dismissed, Restore and Remove. */
+export function StatusActions({
+  event,
+  onStatus,
+  onDismiss,
+  showLabels = false,
+}: {
   event: FeedEvent;
-  onStatus: (event: FeedEvent, status: UserEventStatus | null) => void;
-  onOpen: (event: FeedEvent) => void;
-}
-
-/**
- * An opportunity as a printed ticket, torn off the roll: the score in an ink box, the title and one
- * reason, then the score's four parts and the dates as printed line items, the actions and a
- * barcode at the foot. Your status is stamped across the corner. Everything else lives in the
- * details panel.
- */
-export function EventCard({ event, onStatus, onOpen, sample = false }: EventCardProps) {
-  const bill = billing(event);
-  const line = lineOf(event.type);
-  const closingLabel = sample ? null : closingBadgeLabel(event.applyDeadline, event.timezone);
-  const { type, where } = typeAndPlace(event);
-  const deadline = deadlineItem(event);
-  const dates = shortDates(event);
+  onStatus: StatusHandler;
+  onDismiss: () => void;
+  showLabels?: boolean;
+}) {
   const toggle = (status: UserEventStatus) => {
     onStatus(event, event.status === status ? null : status);
   };
-  const parts = event.scoreSource === "llm" ? event.scoreParts : null;
-  const stamp = event.status === null ? undefined : STAMP[event.status];
-  const box = {
-    headliner: "bg-ink",
-    support: "border-[3px] border-ink",
-    pencilled: "border-[3px] border-dashed border-ink-dim",
-  }[bill];
+  return (
+    <div
+      className="flex shrink-0 items-center gap-0.5"
+      role="group"
+      aria-label={`Actions for ${event.title}`}
+    >
+      {event.status === "dismissed" ? (
+        <>
+          <StatusButton
+            label="Restore"
+            showLabel
+            onClick={() => {
+              onStatus(event, null);
+            }}
+          >
+            <RestoreIcon />
+          </StatusButton>
+          <StatusButton
+            label="Remove"
+            ariaLabel="Remove permanently"
+            showLabel
+            danger
+            onClick={() => {
+              onStatus(event, "hidden");
+            }}
+          >
+            <TrashIcon />
+          </StatusButton>
+        </>
+      ) : (
+        <>
+          <StatusButton
+            label={event.status === "saved" ? "Saved" : "Save"}
+            showLabel={showLabels}
+            pressed={event.status === "saved"}
+            onClick={() => {
+              toggle("saved");
+            }}
+          >
+            <BookmarkIcon filled={event.status === "saved"} />
+          </StatusButton>
+          <StatusButton
+            label="Going"
+            showLabel={showLabels}
+            pressed={event.status === "going"}
+            onClick={() => {
+              toggle("going");
+            }}
+          >
+            <GoingIcon filled={event.status === "going"} />
+          </StatusButton>
+          <StatusButton label="Dismiss" showLabel={showLabels} onClick={onDismiss}>
+            <DismissIcon />
+          </StatusButton>
+        </>
+      )}
+    </div>
+  );
+}
 
+function TypeAndPlace({ event, prize = null }: { event: FeedEvent; prize?: string | null }) {
+  const { type, where } = typeAndPlace(event);
+  return (
+    <span>
+      {type}
+      {where}
+      {prize !== null && <span className="text-fg">, {prize} prize</span>}
+    </span>
+  );
+}
+
+/** Facts that change what you can do: sold out, added by you, not eligible, closing soon. */
+function Notices({ event, closing }: { event: FeedEvent; closing: string | null }) {
+  const ineligible = event.scoreSource === "llm" && event.scoreParts?.eligible === false;
+  if (!event.registration && !event.addedByMe && !ineligible && closing === null) return null;
+  return (
+    <span className="flex flex-wrap gap-x-4 font-semibold" data-fly-part>
+      {closing !== null && <span data-testid="closing-soon">{closing}</span>}
+      {event.registration && <span>{registrationLabels[event.registration]}</span>}
+      {event.addedByMe && <span>Added by you</span>}
+      {ineligible && <span className="text-danger">Not eligible</span>}
+    </span>
+  );
+}
+
+function GoingCount({ event }: { event: FeedEvent }) {
+  if (event.goingCount === 0) return null;
+  return (
+    <span
+      className="type-data inline-flex items-center gap-1"
+      title={`${String(event.goingCount)} going`}
+      data-testid="going-count"
+    >
+      <PeopleIcon className="size-4" />
+      <span>{event.goingCount}</span>
+      <span className="sr-only">going</span>
+    </span>
+  );
+}
+
+function Reason({ event, className = "" }: { event: FeedEvent; className?: string }) {
+  if (event.scoreSource === "quick")
+    return <p className={`text-dim ${className}`}>AI score pending</p>;
+  if (event.reason === null) return null;
+  return (
+    <p className={`text-pretty text-fg-soft ${className}`} data-testid="reason">
+      <span className="sr-only">Why it fits you: </span>
+      {finishReason(event.reason)}
+    </p>
+  );
+}
+
+/** Opens the details; stretched over the whole row. */
+function OpenTitle({
+  event,
+  onOpen,
+  className = "",
+}: Pick<EventRowProps, "event" | "onOpen"> & { className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen(event);
+      }}
+      aria-haspopup="dialog"
+      className="event-open max-w-full wrap-anywhere text-left after:absolute after:inset-0"
+    >
+      {/* A clamp only counts lines inside the button, not around it. */}
+      <span className={className}>{event.title}</span>
+    </button>
+  );
+}
+
+/** "Apply by 31 Oct" or "Starts 20 Nov"; read aloud with the year. */
+function KeyDate({ event }: { event: FeedEvent }) {
+  const key = keyDate(event);
+  return (
+    <span className="type-data whitespace-nowrap font-semibold">
+      {key === null ? (
+        "Dates to be announced"
+      ) : (
+        <>
+          <span aria-hidden="true">{`${key.label} ${key.day} ${key.month}`}</span>
+          <span className="sr-only">{`${key.label} ${key.full}`}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+const itemProps = (event: FeedEvent) => ({
+  "data-testid": "event-card",
+  "data-event-id": event.id,
+  "data-recommendation": !event.addedByMe && event.scoreSource === "llm" ? "" : undefined,
+  "data-flip-id": event.id,
+});
+
+export interface EventRowProps {
+  event: FeedEvent;
+  onStatus: StatusHandler;
+  onOpen: (event: FeedEvent) => void;
+}
+
+/** What stands between you and going, when no deadline says so already. */
+const accessNote = (event: FeedEvent) =>
+  event.accessType !== null && event.accessType !== "open" && event.applyDeadline === null
+    ? ACCESS_LABEL[event.accessType]
+    : null;
+
+/** When it is or closes, with who else is going; the second line qualifies the first. */
+function When({ event }: { event: FeedEvent }) {
+  const dates = shortDates(event);
+  const access = accessNote(event);
+  return (
+    <p className="flex flex-col">
+      <span className="flex items-center gap-3">
+        <KeyDate event={event} />
+        <GoingCount event={event} />
+      </span>
+      {event.applyDeadline !== null && dates !== null ? (
+        <span className="type-data text-dim">{dates}</span>
+      ) : access !== null ? (
+        <span className="text-dim">{access}</span>
+      ) : null}
+    </p>
+  );
+}
+
+/** One fact under its name. */
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-dim">{name}</dt>
+      <dd className="type-data whitespace-nowrap font-semibold">{children}</dd>
+    </div>
+  );
+}
+
+/** What decides whether you can go: the deadline, the dates, the prize, the access or the length. */
+function Facts({ event }: { event: FeedEvent }) {
+  const key = keyDate(event);
+  const dates = shortDates(event);
+  const { prize, hours } = eventFacts(event);
+  const access = accessNote(event);
+  return (
+    <dl className="flex flex-wrap gap-x-7 gap-y-2">
+      {key === null ? (
+        <Fact name="Dates">To be announced</Fact>
+      ) : (
+        <Fact name={key.label}>
+          <span aria-hidden="true">{`${key.day} ${key.month}`}</span>
+          <span className="sr-only">{key.full}</span>
+        </Fact>
+      )}
+      {event.applyDeadline !== null && dates !== null && <Fact name="Runs">{dates}</Fact>}
+      {prize !== null && <Fact name="Prize">{prize}</Fact>}
+      {access !== null ? (
+        <Fact name="Access">{access}</Fact>
+      ) : prize === null && hours !== null ? (
+        <Fact name="Length">{hours === 1 ? "1 hour" : `${String(hours)} hours`}</Fact>
+      ) : null}
+    </dl>
+  );
+}
+
+/** One of the top matches. The three share one size: the score says which is best. */
+export function EventCard({ event, onStatus, onOpen }: EventRowProps) {
+  const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   return (
     <li
-      className="ticket-shell flex min-w-0"
-      data-testid="event-card"
-      data-event-id={event.id}
-      data-recommendation={!event.addedByMe && event.scoreSource === "llm" ? "" : undefined}
-      data-flip-id={event.id}
+      className="event-item flex min-w-0 rounded-card bg-surface shadow-card transition-shadow duration-200 hover:shadow-card-hover"
+      {...itemProps(event)}
     >
       <article
-        className="ticket flex w-full flex-col gap-4 px-5 pb-6 pt-7"
-        aria-labelledby={`ticket-${String(event.id)}`}
+        className="relative flex w-full flex-col p-5 sm:p-6"
+        aria-labelledby={`event-${String(event.id)}`}
       >
-        {stamp !== undefined && (
-          <span
-            aria-hidden="true"
-            className={`ticket-stamp type-display pointer-events-none absolute bottom-6 right-4 px-2 py-0.5 text-display-md leading-none ${event.status === "dismissed" ? "text-ink-danger" : "text-ink"}`}
-          >
-            {stamp}
-          </span>
-        )}
-
-        <div className="flex items-start gap-4" data-fly-part>
-          <div
-            role="img"
-            aria-label={
-              bill === "pencilled" ? "AI score pending" : `Score ${String(event.score)} out of 10`
-            }
-            className={`grid size-[4.5rem] shrink-0 place-items-center ${box}`}
-          >
-            <ScoreNumeral event={event} size="ticket" />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
-            <p className="flex min-w-0 items-center gap-2 text-ink-dim">
-              <span
-                aria-hidden="true"
-                className={`h-[3px] w-3.5 shrink-0 rounded-pill ${line.dot}`}
-              />
-              <span className="truncate">
-                <span className="font-semibold text-ink">{type}</span>
-                {where}
-              </span>
-            </p>
-            {event.goingCount > 0 && (
-              <span
-                className="type-data flex items-center gap-1 text-ink-dim"
-                title={`${String(event.goingCount)} going`}
-                data-testid="going-count"
-              >
-                <PeopleIcon className="size-4" />
-                <span>{event.goingCount}</span>
-                <span className="sr-only">going</span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        {(event.registration ||
-          event.addedByMe ||
-          (event.scoreSource === "llm" && event.scoreParts?.eligible === false)) && (
-          <p className="type-data flex flex-wrap gap-1.5" data-fly-part>
-            {event.registration && (
-              <span className="bg-ink px-1.5 text-paper">
-                {registrationLabels[event.registration]}
-              </span>
-            )}
-            {event.addedByMe && <span className="border border-ink px-1.5">Added by you</span>}
-            {event.scoreSource === "llm" && event.scoreParts?.eligible === false && (
-              <span className="border border-ink-danger px-1.5 text-ink-danger">Not eligible</span>
-            )}
-          </p>
-        )}
-
-        <div className="flex flex-1 flex-col gap-2">
-          <h2
-            id={`ticket-${String(event.id)}`}
-            className="text-title font-bold leading-tight tracking-[-0.01em]"
-          >
-            {/* The whole ticket opens the details: this button stretches over it. */}
-            <button
-              type="button"
-              onClick={() => {
-                onOpen(event);
+        <div className="flex items-start justify-between gap-2">
+          <ScoreMark event={event} size="lg" />
+          <div className="-mr-2.5 -mt-2" data-fly-part>
+            <StatusActions
+              event={event}
+              onStatus={onStatus}
+              onDismiss={() => {
+                onStatus(event, "dismissed");
               }}
-              aria-haspopup="dialog"
-              className="ticket-open line-clamp-3 text-left after:absolute after:inset-0"
-            >
-              {event.title}
-            </button>
-          </h2>
-          <div data-fly-part>
-            {bill === "pencilled" ? (
-              <p className="text-ink-dim">AI score pending</p>
-            ) : (
-              <p className="line-clamp-2 text-ink-dim" data-testid="reason">
-                <span className="sr-only">Why it fits you: </span>
-                {event.reason}
-              </p>
-            )}
+            />
           </div>
         </div>
-
-        <div aria-hidden="true" className="print-rule" />
-        <div className="flex flex-col gap-3" data-fly-part>
-          {parts !== null && <Breakdown parts={parts} />}
-          <ul className="flex flex-col">
-            <LineItem label="Dates">{dates ?? "TBA"}</LineItem>
-            {deadline !== null && <LineItem label={deadline.label}>{deadline.value}</LineItem>}
-          </ul>
-          {closingLabel !== null && (
-            <p className="type-data self-start bg-ink px-1.5 text-paper" data-testid="closing-soon">
-              {closingLabel}
-            </p>
-          )}
-        </div>
-        <div aria-hidden="true" className="print-rule" />
-
-        <div className="flex items-center justify-between gap-2" data-fly-part>
-          <div
-            className="-ml-2 flex shrink-0 items-center"
-            role="group"
-            aria-label={`Actions for ${event.title}`}
+        <div className="flex flex-1 flex-col gap-1 pt-5">
+          <p className="flex justify-between gap-3 text-dim" data-fly-part>
+            <TypeAndPlace event={event} />
+            <GoingCount event={event} />
+          </p>
+          <h2
+            id={`event-${String(event.id)}`}
+            className="text-pretty break-words text-xl font-semibold leading-snug tracking-tight"
+            data-fly-part
           >
-            {event.status === "dismissed" ? (
-              <>
-                <FooterButton
-                  label="Restore"
-                  showLabel
-                  onClick={() => {
-                    onStatus(event, null);
-                  }}
-                >
-                  <RestoreIcon />
-                </FooterButton>
-                <FooterButton
-                  label="Remove"
-                  ariaLabel="Remove permanently"
-                  showLabel
-                  danger
-                  onClick={() => {
-                    onStatus(event, "hidden");
-                  }}
-                >
-                  <TrashIcon />
-                </FooterButton>
-              </>
-            ) : (
-              <>
-                <FooterButton
-                  label={event.status === "saved" ? "Saved" : "Save"}
-                  pressed={event.status === "saved"}
-                  onClick={() => {
-                    toggle("saved");
-                  }}
-                >
-                  <BookmarkIcon filled={event.status === "saved"} />
-                </FooterButton>
-                <FooterButton
-                  label="Going"
-                  accent
-                  pressed={event.status === "going"}
-                  onClick={() => {
-                    toggle("going");
-                  }}
-                >
-                  <GoingIcon filled={event.status === "going"} />
-                </FooterButton>
-                <FooterButton
-                  label="Dismiss"
-                  onClick={() => {
-                    onStatus(event, "dismissed");
-                  }}
-                >
-                  <DismissIcon />
-                </FooterButton>
-              </>
-            )}
+            <OpenTitle event={event} onOpen={onOpen} className="line-clamp-3" />
+          </h2>
+          <Notices event={event} closing={closing} />
+          <div data-fly-part>
+            <Reason event={event} className="line-clamp-3" />
           </div>
-          <Barcode id={event.id} />
+          <div className="mt-auto pt-5" data-fly-part>
+            <Facts event={event} />
+          </div>
         </div>
       </article>
     </li>
   );
 }
 
-export function EventCardSkeleton() {
+/** Everything after the top matches: the same parts on one line, under a rule. */
+export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
+  const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
   return (
-    <li aria-hidden="true" className="ticket-shell flex min-w-0">
-      <div className="ticket flex min-h-96 w-full flex-col gap-4 px-5 pb-6 pt-7 opacity-25">
-        <div className="flex gap-4">
-          <div className="size-[4.5rem] animate-pulse bg-ink/30" />
-          <div className="flex flex-1 flex-col gap-2 pt-1">
-            <div className="h-4 w-1/2 animate-pulse bg-ink/30" />
-            <div className="h-4 w-1/3 animate-pulse bg-ink/20" />
+    <li className="event-item min-w-0" {...itemProps(event)}>
+      <article
+        className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 py-5 sm:gap-x-8 sm:py-6 lg:grid-cols-[auto_minmax(0,1fr)_auto]"
+        aria-labelledby={`event-${String(event.id)}`}
+      >
+        <ScoreMark event={event} />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-dim" data-fly-part>
+            <TypeAndPlace event={event} prize={eventFacts(event).prize} />
+          </p>
+          <h2
+            id={`event-${String(event.id)}`}
+            className="text-pretty break-words text-lg font-semibold leading-snug tracking-tight"
+            data-fly-part
+          >
+            <OpenTitle event={event} onOpen={onOpen} />
+          </h2>
+          <Notices event={event} closing={closing} />
+          <div data-fly-part>
+            <Reason event={event} className="line-clamp-3 max-w-[68ch] sm:line-clamp-2" />
           </div>
         </div>
-        <div className="h-6 w-4/5 animate-pulse bg-ink/30" />
-        <div className="h-4 w-2/3 animate-pulse bg-ink/20" />
-        <div className="print-rule mt-auto" />
-        <div className="h-4 w-full animate-pulse bg-ink/20" />
-      </div>
+        <div
+          className="flex flex-wrap items-center justify-between gap-x-6 max-lg:pt-1 max-sm:col-span-2 sm:max-lg:col-start-2 lg:flex-nowrap lg:pl-4"
+          data-fly-part
+        >
+          <div className="lg:w-40">
+            <When event={event} />
+          </div>
+          {/* The icons sit in from their buttons' edges; Restore and Remove have words, so they don't. */}
+          <div className={event.status === "dismissed" ? "ml-auto" : "-mr-2 ml-auto"}>
+            <StatusActions
+              event={event}
+              onStatus={onStatus}
+              onDismiss={() => {
+                onStatus(event, "dismissed");
+              }}
+            />
+          </div>
+        </div>
+      </article>
+    </li>
+  );
+}
+
+/** A placeholder in the shape of a top match. */
+export function EventCardSkeleton() {
+  return (
+    <li aria-hidden="true" className="flex flex-col gap-3 rounded-card p-5 shadow-card sm:p-6">
+      <div className="skeleton mb-6 h-14 w-24 rounded-control" />
+      <div className="skeleton h-4 w-1/3 rounded-pill" />
+      <div className="skeleton h-6 w-4/5 rounded-pill" />
+      <div className="skeleton mb-8 h-4 w-2/3 rounded-pill" />
     </li>
   );
 }

@@ -1,4 +1,4 @@
-import { useId, useState, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { Link } from "react-router";
 import { apiStream } from "../lib/api.ts";
 import type { AddLinkLine, AddLinkStage } from "../shared/api.ts";
@@ -19,22 +19,29 @@ type State =
 export interface AddByLinkProps {
   /** The event is in Lineup and scored for this user; `already`: it was there before. */
   onAdded: (eventId: number, already: boolean) => void;
+  /** Whether the form is showing: opening it moves focus to the field. */
+  open: boolean;
 }
 
 /** Paste a link → staged progress from the server's stream → the card lands in the feed. */
-export function AddByLink({ onAdded }: AddByLinkProps) {
+export function AddByLink({ onAdded, open }: AddByLinkProps) {
   const [url, setUrl] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
   const inputId = useId();
   const errorId = useId();
   const working = state.kind === "working";
+  // The form opens from a button: go straight to pasting.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (open) input.current?.focus();
+  }, [open]);
 
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
     if (working) return;
     if (url.trim() === "") {
       setState({ kind: "error", message: "Paste the link to an event page first." });
-      document.getElementById(inputId)?.focus();
+      input.current?.focus();
       return;
     }
     setState({ kind: "working", stage: null });
@@ -84,6 +91,7 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
         <div className="relative min-w-0 flex-1">
           <LinkIcon className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-dim" />
           <input
+            ref={input}
             id={inputId}
             type="text"
             inputMode="url"
@@ -128,7 +136,7 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
                 >
                   <span
                     aria-hidden="true"
-                    className={`size-2 rounded-pill transition-colors duration-300 ${step === "now" ? "animate-pulse bg-accent" : step === "done" ? "bg-fg" : "bg-rule"}`}
+                    className={`size-2.5 transition-colors duration-300 ${step === "now" ? "animate-pulse bg-fg" : step === "done" ? "bg-fg" : "bg-rule"}`}
                   />
                   {label}
                 </span>
@@ -146,7 +154,7 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
                 Trying to follow an announcements or calendar page?{" "}
                 <Link
                   to={`/sources?url=${encodeURIComponent(url.trim())}`}
-                  className="font-semibold text-fg underline underline-offset-4 hover:text-accent"
+                  className="font-semibold text-fg underline underline-offset-4 hover:text-dim"
                 >
                   Watch it in Sources →
                 </Link>

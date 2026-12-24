@@ -53,7 +53,7 @@ export function InstallApp({ className }: { className: string }) {
         <dialog
           ref={dialog}
           aria-labelledby="install-title"
-          className="m-auto w-[min(100%-2rem,24rem)] rounded-card border border-fg/15 bg-surface p-0 text-fg shadow-toast backdrop:bg-ground/70"
+          className="m-auto w-[min(100%-2rem,24rem)] rounded-card border border-fg/15 bg-surface p-0 text-fg shadow-toast backdrop:bg-ink/60"
           onClick={(event) => {
             // Only the backdrop closes it: the dialog has no padding, so a tap on the content
             // lands on the inner panel, never on the dialog element itself.
@@ -66,7 +66,7 @@ export function InstallApp({ className }: { className: string }) {
             </h2>
             <ol className="mt-5 flex flex-col gap-4">
               <li className="flex gap-3">
-                <span className="w-5 shrink-0 type-display text-display-md leading-numeral text-accent">
+                <span className="w-5 shrink-0 type-display text-display-md leading-numeral text-fg">
                   1
                 </span>
                 <span>
@@ -77,7 +77,7 @@ export function InstallApp({ className }: { className: string }) {
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="w-5 shrink-0 type-display text-display-md leading-numeral text-accent">
+                <span className="w-5 shrink-0 type-display text-display-md leading-numeral text-fg">
                   2
                 </span>
                 <span>
