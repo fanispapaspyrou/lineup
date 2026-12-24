@@ -1,4 +1,4 @@
-import { useId, useState, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { Link } from "react-router";
 import { apiStream } from "../lib/api.ts";
 import type { AddLinkLine, AddLinkStage } from "../shared/api.ts";
@@ -28,13 +28,18 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
   const inputId = useId();
   const errorId = useId();
   const working = state.kind === "working";
+  // The form opens from a button: go straight to pasting.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
 
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
     if (working) return;
     if (url.trim() === "") {
       setState({ kind: "error", message: "Paste the link to an event page first." });
-      document.getElementById(inputId)?.focus();
+      input.current?.focus();
       return;
     }
     setState({ kind: "working", stage: null });
@@ -84,6 +89,7 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
         <div className="relative min-w-0 flex-1">
           <LinkIcon className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-dim" />
           <input
+            ref={input}
             id={inputId}
             type="text"
             inputMode="url"
@@ -128,7 +134,7 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
                 >
                   <span
                     aria-hidden="true"
-                    className={`size-2 rounded-pill transition-colors duration-300 ${step === "now" ? "animate-pulse bg-accent" : step === "done" ? "bg-fg" : "bg-rule"}`}
+                    className={`size-2.5 transition-colors duration-300 ${step === "now" ? "animate-pulse bg-accent" : step === "done" ? "bg-fg" : "bg-rule"}`}
                   />
                   {label}
                 </span>

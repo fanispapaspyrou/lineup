@@ -113,9 +113,7 @@ export function Chip({
       disabled={disabled}
       onClick={onToggle}
       className={`inline-flex min-h-11 items-center gap-2 rounded-control border-2 px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
-        pressed
-          ? "border-fg bg-fg text-ground"
-          : "border-fg/25 bg-surface text-fg hover:border-fg"
+        pressed ? "border-fg bg-fg text-ground" : "border-fg/25 bg-surface text-fg hover:border-fg"
       }`}
     >
       {children}
