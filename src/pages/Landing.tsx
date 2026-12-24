@@ -174,7 +174,7 @@ export function Landing() {
       <main>
         <div
           data-field
-          className="on-ink relative isolate overflow-hidden lg:flex lg:min-h-[min(100svh,58rem)] lg:flex-col"
+          className="on-ink relative isolate overflow-hidden"
         >
           <div className="absolute inset-0 -z-10">
             <SiftField ref={field} />
@@ -208,7 +208,7 @@ export function Landing() {
             className="pointer-events-none absolute inset-x-0 bottom-0 h-[60%] max-lg:hidden"
           />
           <section
-            className={`${pageClass} grid gap-x-14 pb-14 pt-9 sm:pt-14 lg:flex-1 lg:grid-cols-[1.32fr_1fr] lg:pb-10 lg:pt-8 xl:pt-14`}
+            className={`${pageClass} grid gap-x-14 pb-14 pt-9 sm:pt-14 lg:grid-cols-[1.32fr_1fr] lg:items-center lg:pb-16 lg:pt-8 xl:pt-14`}
           >
             <div className="flex flex-col items-start">
               <h1
@@ -238,7 +238,7 @@ export function Landing() {
                 <InstallApp className={`${buttonBase} ${ghostLook} min-h-12 px-6`} />
               </div>
               {/* On a phone the plane lies between the promise and the lineup. */}
-              <div data-ground aria-hidden="true" className="-mb-8 h-64 w-full lg:hidden" />
+              <div data-ground aria-hidden="true" className="-mb-8 h-40 w-full lg:hidden" />
             </div>
             <div data-hero>
               <SampleLineup field={field} />
