@@ -21,22 +21,28 @@ async function send(path: string, init: RequestInit, token: string | null): Prom
   return fetch(`/api${path}`, { ...init, headers });
 }
 
-/**
- * Calls /api with the session's token. A 401 refreshes the session once and retries; if that
- * fails the user is signed out (SPEC "Failure handling: Auth").
- */
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Refresh once, but never replay another account's request after an account switch. */
+async function authenticatedRequest(path: string, init: RequestInit): Promise<Response> {
   const session = await auth.current();
-  const request = () => send(path, init, session?.accessToken ?? null);
-  let response =
-    session && (init.method ?? "GET") === "GET" && !init.signal
-      ? await offlineRead(session.user.id, path, request)
-      : await request();
-  if (response.status === 401) {
-    const refreshed = await auth.refresh();
-    if (refreshed !== null) response = await send(path, init, refreshed.accessToken);
-    if (response.status === 401) await auth.signOut();
+  const request = (token: string | null) => {
+    const fetchResponse = () => send(path, init, token);
+    return session && (init.method ?? "GET") === "GET" && !init.signal
+      ? offlineRead(session.user.id, path, fetchResponse)
+      : fetchResponse();
+  };
+  const response = await request(session?.accessToken ?? null);
+  if (response.status !== 401 || !session) return response;
+  const refreshed = await auth.refresh();
+  if (refreshed && refreshed.user.id !== session.user.id) return response;
+  const retry = refreshed ? await request(refreshed.accessToken) : response;
+  if (retry.status === 401 && (await auth.current())?.user.id === session.user.id) {
+    await auth.signOut();
   }
+  return retry;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await authenticatedRequest(path, init);
   const body = (await response.json().catch(() => ({ error: "bad_response" }))) as unknown;
   if (!response.ok) throw new ApiFailure(response.status, body as ApiError);
   return body as T;
@@ -52,13 +58,7 @@ export async function apiStream(
   onLine: (line: AddLinkLine) => void,
 ): Promise<void> {
   const init: RequestInit = { method: "POST", body: JSON.stringify(body) };
-  const session = await auth.current();
-  let response = await send(path, init, session?.accessToken ?? null);
-  if (response.status === 401) {
-    const refreshed = await auth.refresh();
-    if (refreshed !== null) response = await send(path, init, refreshed.accessToken);
-    if (response.status === 401) await auth.signOut();
-  }
+  const response = await authenticatedRequest(path, init);
   if (!response.ok || response.body === null) {
     const error = (await response.json().catch(() => ({ error: "bad_response" }))) as ApiError;
     throw new ApiFailure(response.status, error);
