@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { InstallApp } from "../components/InstallApp.tsx";
-import { SampleLineup } from "../components/SampleLineup.tsx";
+import { SampleLineup, TicketHand } from "../components/SampleLineup.tsx";
 import { buttonBase, ghostLook, inkLook, Wordmark } from "../components/ui.tsx";
 import { useSession } from "../lib/session-context.ts";
 import { HOME_FAQS } from "../seo/content.ts";
@@ -93,7 +93,7 @@ export function Landing() {
       <main>
         <section className="on-amber pt-[env(safe-area-inset-top)]">
           <div className={`${bleed} pb-10 lg:pb-14`}>
-            <header className="flex min-h-14 items-center justify-between gap-4">
+            <header className="relative z-10 flex min-h-14 items-center justify-between gap-4">
               <Wordmark />
               {!signedIn && (
                 <Link
@@ -107,7 +107,7 @@ export function Landing() {
             </header>
             <h1
               data-hero-title
-              className="type-display -ml-[0.03em] pb-[0.06em] pt-3 text-[26vw] leading-[0.8] md:text-[13.4vw] min-[112rem]:text-[15rem]"
+              className="type-display -ml-[0.03em] pb-[0.06em] pt-3 text-[26vw] leading-[0.8] md:text-[14vw] min-[112rem]:text-[15.6rem]"
             >
               Worth your weekend?
             </h1>
@@ -255,20 +255,25 @@ export function Landing() {
         </section>
 
         <section className="on-ink">
-          <div className={`${bleed} flex flex-col items-start gap-8 py-20 lg:py-32`}>
-            <h2 data-section-title className={`${verb} text-accent`}>
-              Find your nine.
-            </h2>
-            <div data-reveal className="flex flex-wrap items-center gap-x-8 gap-y-4">
-              <Link
-                reloadDocument
-                to={signedIn ? "/app" : "/signup"}
-                className={`${buttonBase} min-h-14 bg-accent px-8 text-lg text-ink hover:bg-paper`}
-              >
-                {signedIn ? "Go to your lineup" : "Create your lineup"}
-              </Link>
-              <p className="text-lg">City, interests and one goal. It takes thirty seconds.</p>
+          <div
+            className={`${bleed} grid items-center gap-x-12 gap-y-10 py-20 lg:grid-cols-[1.35fr_1fr] lg:py-32`}
+          >
+            <div className="flex flex-col items-start gap-8">
+              <h2 data-section-title className={`${verb} text-accent`}>
+                Find your nine.
+              </h2>
+              <div data-reveal className="flex flex-wrap items-center gap-x-8 gap-y-4">
+                <Link
+                  reloadDocument
+                  to={signedIn ? "/app" : "/signup"}
+                  className={`${buttonBase} min-h-14 bg-accent px-8 text-lg text-ink hover:bg-paper`}
+                >
+                  {signedIn ? "Go to your lineup" : "Create your lineup"}
+                </Link>
+                <p className="text-lg">City, interests and one goal. It takes thirty seconds.</p>
+              </div>
             </div>
+            <TicketHand />
           </div>
         </section>
       </main>

@@ -529,10 +529,10 @@ export async function postDigestSendNow(request: Request, services: Services): P
 
 function page(title: string, message: string, status: number, action = ""): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title} · Lineup</title></head>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f3ee;color:#15130f;font:16px/1.5 system-ui,sans-serif">
-<main style="max-width:28rem;padding:24px"><p style="font:800 28px/1 system-ui,sans-serif;margin:0 0 24px">lineup<span style="color:#e8491d">.</span></p>
-<h1 style="font-size:24px;margin:0 0 8px">${title}</h1><p style="margin:0 0 20px;color:#5f5a52">${message}</p>${action}
-<a href="/onboarding" style="color:#15130f;font-weight:600">Digest settings</a></main></body></html>`;
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#ffb81c;color:#161616;font:16px/1.5 system-ui,sans-serif">
+<main style="max-width:28rem;padding:24px"><p style="font:800 28px/1 system-ui,sans-serif;margin:0 0 24px">lineup.</p>
+<h1 style="font-size:24px;margin:0 0 8px">${title}</h1><p style="margin:0 0 20px;color:#3d2e08">${message}</p>${action}
+<a href="/onboarding" style="color:#161616;font-weight:600">Digest settings</a></main></body></html>`;
   return new Response(html, {
     status,
     headers: {
@@ -566,7 +566,7 @@ export async function unsubscribe(request: Request, services: Services): Promise
   }
   if (!isPost) {
     // The token is base64url + UUID, so it is safe inside the attribute as is.
-    const action = `<form method="post" action="/api/unsubscribe?token=${encodeURIComponent(token)}" style="margin:0 0 20px"><button type="submit" style="font:600 16px/1 system-ui,sans-serif;background:#15130f;color:#f6f3ee;border:0;border-radius:10px;padding:14px 22px;cursor:pointer">Unsubscribe</button></form>`;
+    const action = `<form method="post" action="/api/unsubscribe?token=${encodeURIComponent(token)}" style="margin:0 0 20px"><button type="submit" style="font:600 16px/1 system-ui,sans-serif;background:#161616;color:#ffb81c;border:0;padding:14px 22px;cursor:pointer">Unsubscribe</button></form>`;
     return page("Stop digest emails?", "Lineup will stop emailing you digests.", 200, action);
   }
   await services.store.setDigestFrequency(userId, "off");

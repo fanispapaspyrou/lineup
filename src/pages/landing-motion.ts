@@ -54,7 +54,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
         for (const title of all(root, "[data-hero-title]")) maskedLines(title, context);
         gsap.from(all(root, "[data-hero-rise]"), { ...RISE, stagger: 0.08, delay: 0.25 });
         // The tickets are dealt onto the poster, then square up.
-        gsap.from(all(root, "[data-ticket]"), {
+        gsap.from(all(root, "[data-hero-tickets] [data-ticket]"), {
           y: 160,
           rotation: (index) => (index % 2 === 0 ? 5 : -5),
           opacity: 0,
@@ -94,6 +94,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
         };
         arrive("[data-reveal]", { y: RISE.y, opacity: 0 }, { y: 0, opacity: 1 });
         arrive("[data-slide]", { xPercent: -12, opacity: 0 }, { xPercent: 0, opacity: 1 });
+        arrive(".ticket-hand", { y: 120, opacity: 0 }, { y: 0, opacity: 1 });
         arrive("[data-punch]", { scaleX: 0 }, { scaleX: 1, duration: 0.45, stagger: 0.08 });
 
         // The closing wordmark rises with the scroll.

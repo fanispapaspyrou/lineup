@@ -1,6 +1,5 @@
 /**
- * The four lines of the night metro map: opportunity families. A line's colour names a family,
- * never a score (score is size and the amber "your line" signal).
+ * The four opportunity families. A line's colour names a family, never a score (that is amber).
  */
 export type LineId = "build" | "learn" | "fund" | "go";
 

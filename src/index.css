@@ -444,6 +444,14 @@
   outline: 3px solid var(--color-fg);
   outline-offset: 3px;
 }
+/* On ink, an ink stub would vanish: the hand's 8+ stubs print in amber. */
+.ticket-hand .ticket-stub {
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+.ticket-hand .ticket-body {
+  padding-block: 1.25rem;
+}
 /* State as a mark: a rubber stamp that lands on the ticket. */
 .ticket-stamp {
   border: 4px solid currentColor;

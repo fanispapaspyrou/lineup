@@ -45,13 +45,13 @@ describe("AwesomeMlssSource", () => {
     expect(warnings).toEqual([]);
     expect(http.requested).toEqual([FEED_URL]);
     // Keeps SoRAIM (Feb), GeMSS (Mar), Bumblekite (Apr); drops ssaibd2026 (June 2026, ended).
-    expect(items.map((item) => [item.sourceId, item.startDate, item.endDate, item.timezone])).toEqual(
-      [
-        ["soraim27", "2027-02-01", "2027-02-05", "Europe/Paris"],
-        ["gemss27", "2027-03-15", "2027-03-19", "Europe/Madrid"],
-        ["bumblekite27", "2027-04-11", "2027-04-18", "Europe/London"],
-      ],
-    );
+    expect(
+      items.map((item) => [item.sourceId, item.startDate, item.endDate, item.timezone]),
+    ).toEqual([
+      ["soraim27", "2027-02-01", "2027-02-05", "Europe/Paris"],
+      ["gemss27", "2027-03-15", "2027-03-19", "Europe/Madrid"],
+      ["bumblekite27", "2027-04-11", "2027-04-18", "Europe/London"],
+    ]);
 
     expect(items[0]).toMatchObject({
       source: "awesome-mlss",
@@ -105,11 +105,7 @@ describe("AwesomeMlssSource", () => {
     ].join("\n");
 
     const http = new TextHttp({ [FEED_URL]: yaml });
-    const source = new AwesomeMlssSource(
-      http,
-      { name: "MLSS", url: FEED_URL, maxItems: 2 },
-      NOW,
-    );
+    const source = new AwesomeMlssSource(http, { name: "MLSS", url: FEED_URL, maxItems: 2 }, NOW);
 
     const { items, warnings } = await source.fetch();
 

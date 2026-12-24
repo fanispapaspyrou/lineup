@@ -6,11 +6,11 @@ import type { FeedEvent, UserEventStatus } from "../shared/api.ts";
 import { EventCard, ScoreNumeral } from "./EventCard.tsx";
 
 /** A ticket in the pile beside the best match: what, where, when and the score. */
-function PileTicket({ event }: { event: FeedEvent }) {
+function PileTicket({ event, className = "" }: { event: FeedEvent; className?: string }) {
   const { type, where } = typeAndPlace(event);
   const date = stubDate(event);
   return (
-    <li className="ticket-shell min-w-0" data-flip-id={event.id} data-ticket>
+    <li className={`ticket-shell min-w-0 ${className}`} data-flip-id={event.id} data-ticket>
       <div className="ticket ticket-small flex h-full text-ink">
         <div className="ticket-body flex min-w-0 flex-1 flex-col justify-center gap-1 bg-paper px-4 py-3">
           <h3 className="type-display text-[1.625rem] leading-[0.95]">{event.title}</h3>
@@ -29,6 +29,19 @@ function PileTicket({ event }: { event: FeedEvent }) {
         </div>
       </div>
     </li>
+  );
+}
+
+/** Three tickets fanned like a hand of cards: the closing panel's picture of a good lineup. */
+export function TicketHand() {
+  const [first, second, third] = sampleLineup(["Startups", "AI", "Robotics"]);
+  if (first === undefined || second === undefined || third === undefined) return null;
+  return (
+    <ul data-ui aria-hidden="true" className="ticket-hand on-ink flex max-w-xl flex-col">
+      <PileTicket event={first} className="rotate-3" />
+      <PileTicket event={second} className="-mt-3 -rotate-2" />
+      <PileTicket event={third} className="-mt-3 rotate-1" />
+    </ul>
   );
 }
 
@@ -96,7 +109,11 @@ export function SampleLineup() {
           </button>
         </div>
       ) : (
-        <ul ref={list} className="grid gap-3 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <ul
+          ref={list}
+          data-hero-tickets
+          className="grid gap-3 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]"
+        >
           <EventCard
             key={best.id}
             event={best}

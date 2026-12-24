@@ -391,14 +391,14 @@ function DateSheet({ event }: { event: FeedEvent }) {
   const key = keyDate(event);
   if (key === null) return <span>Dates to be announced</span>;
   return (
-    <span className="flex items-center gap-3">
+    <span className="flex items-center justify-end gap-3">
+      <span aria-hidden="true">{key.label}</span>
       <span aria-hidden="true" className="flex w-12 shrink-0 flex-col bg-ink/8 text-center">
         <span className="bg-ink text-sm font-bold leading-5 text-paper">{key.month}</span>
         <span className="type-display py-1.5 text-[1.75rem] leading-none tabular-nums">
           {key.day}
         </span>
       </span>
-      <span aria-hidden="true">{key.label}</span>
       <span className="sr-only">
         {key.label} {key.full}
       </span>
@@ -447,7 +447,7 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
           </div>
           <div className="flex items-center justify-between gap-3 lg:justify-end" data-fly-part>
             <span className="type-data font-bold lg:hidden">
-              {key === null ? "Dates to be announced" : `${key.label} ${key.full}`}
+              {key === null ? "Dates to be announced" : `${key.label} ${key.day} ${key.month}`}
             </span>
             <StatusActions event={event} onStatus={onStatus} onDismiss={dismiss} />
           </div>
