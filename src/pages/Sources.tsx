@@ -321,7 +321,7 @@ export function Sources() {
                   setLoadError(null);
                   setReloadNonce((n) => n + 1);
                 }}
-                className="min-h-11 shrink-0 rounded-control border border-fg/25 px-4 font-semibold text-fg hover:border-fg"
+                className="min-h-11 shrink-0 rounded-control border border-fg/65 px-4 font-semibold text-fg hover:border-fg"
               >
                 Retry
               </button>

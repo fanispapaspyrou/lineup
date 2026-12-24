@@ -313,3 +313,11 @@ test("acting in the details panel keeps the wall and focus in step", async ({ pa
   await expect(cards(page).locator("h2")).toHaveText([MEETUP]);
   await expect(panel).toBeHidden();
 });
+
+test("a failed profile load keeps the lineup that arrived beside it", async ({ page }) => {
+  await scoredFeed(page, "me-fails");
+  await page.route("**/api/me", (route) => route.fulfill({ status: 500, json: { error: "x" } }));
+  await page.reload();
+  await expect(cards(page)).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Couldn't load your lineup" })).toHaveCount(0);
+});

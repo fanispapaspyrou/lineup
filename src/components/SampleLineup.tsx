@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { INTERESTS, sampleLineup, type Interest } from "../lib/sample-lineup.ts";
 import { stubDate, typeAndPlace } from "../lib/ticket.ts";
 import { useFlip } from "../lib/use-flip.ts";
@@ -62,6 +62,15 @@ export function SampleLineup() {
   const [best, ...pile] = events;
   const list = useFlip<HTMLUListElement>(events.map((event) => event.id).join(","));
 
+  // The pressed button leaves with its ticket: hand focus to the ticket (or button) that follows.
+  const root = useRef<HTMLDivElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    root.current?.querySelector<HTMLElement>('[aria-label="Dismiss"], [data-deal]')?.focus();
+  }, [statuses]);
+
   const toggle = (interest: Interest) => {
     setPicks((current) => {
       if (!current.includes(interest)) return [...current, interest];
@@ -71,7 +80,7 @@ export function SampleLineup() {
   };
 
   return (
-    <div data-ui className="flex min-w-0 flex-col gap-3">
+    <div ref={root} data-ui className="flex min-w-0 flex-col gap-3">
       <div
         role="group"
         aria-label="Score the sample events for"
@@ -104,7 +113,9 @@ export function SampleLineup() {
           <p className="type-display text-display-lg">You dismissed all five.</p>
           <button
             type="button"
+            data-deal
             onClick={() => {
+              moveFocus.current = true;
               setStatuses(new Map());
             }}
             className="min-h-12 bg-ink px-6 font-semibold text-accent"
@@ -121,9 +132,10 @@ export function SampleLineup() {
           <EventCard
             key={best.id}
             event={best}
-            onAmber
+            sample
             className="md:row-span-4"
             onStatus={(event, status) => {
+              moveFocus.current = status === "dismissed";
               setStatuses((current) => new Map(current).set(event.id, status));
             }}
           />

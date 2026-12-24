@@ -19,10 +19,12 @@ type State =
 export interface AddByLinkProps {
   /** The event is in Lineup and scored for this user; `already`: it was there before. */
   onAdded: (eventId: number, already: boolean) => void;
+  /** Whether the form is showing: opening it moves focus to the field. */
+  open: boolean;
 }
 
 /** Paste a link → staged progress from the server's stream → the card lands in the feed. */
-export function AddByLink({ onAdded }: AddByLinkProps) {
+export function AddByLink({ onAdded, open }: AddByLinkProps) {
   const [url, setUrl] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
   const inputId = useId();
@@ -31,8 +33,8 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
   // The form opens from a button: go straight to pasting.
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    input.current?.focus();
-  }, []);
+    if (open) input.current?.focus();
+  }, [open]);
 
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();

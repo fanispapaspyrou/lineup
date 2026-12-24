@@ -13,7 +13,11 @@ export function tearOff(stub: HTMLElement | null): void {
   const copy = stub.cloneNode(true);
   if (!(copy instanceof HTMLElement)) return;
   copy.setAttribute("aria-hidden", "true");
-  for (const node of copy.querySelectorAll("[data-testid]")) node.removeAttribute("data-testid");
+  for (const node of copy.querySelectorAll<HTMLElement>("*")) {
+    node.removeAttribute("data-testid");
+    // A copied score or stamp would play its arrival again.
+    node.style.animation = "none";
+  }
   // The copy leaves its ticket, so it takes along what it inherited there.
   for (const name of CARRIED) copy.style.setProperty(name, style.getPropertyValue(name));
   Object.assign(copy.style, {

@@ -332,7 +332,9 @@ export function AppHome() {
         setOnboarded(me.profile !== null);
       })
       .catch(() => {
-        if (run.active) setLoad({ state: "error" });
+        // The feed loads beside this: keep it if it is already there.
+        if (run.active)
+          setLoad((current) => (current.state === "ready" ? current : { state: "error" }));
       });
     return () => {
       run.active = false;
@@ -824,7 +826,8 @@ export function AppHome() {
           </button>
         </div>
         <div id="add-event" hidden={!adding} className="pt-4 lg:max-w-xl">
-          {adding && <AddByLink onAdded={addedByLink} />}
+          {/* Stays mounted while closed, so a link being read still reports back here. */}
+          <AddByLink open={adding} onAdded={addedByLink} />
         </div>
         {overnightNote !== null && (
           <p className="pt-1 text-dim" data-testid="overnight-note">

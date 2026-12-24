@@ -86,7 +86,7 @@ export function FieldLabel({
 }
 
 export const inputClass =
-  "min-h-12 w-full rounded-control border-2 border-fg/25 bg-surface px-4 text-base text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-dim hover:border-fg/60 focus:border-fg focus:shadow-focus focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-fg/25 aria-[invalid=true]:border-danger";
+  "min-h-12 w-full rounded-control border-2 border-fg/65 bg-surface px-4 text-base text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-dim hover:border-fg focus:border-fg focus:shadow-focus focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-fg/25 aria-[invalid=true]:border-danger";
 
 export function ErrorText({ id, children }: { id?: string; children: ReactNode }) {
   return (
@@ -115,7 +115,7 @@ export function Chip({
       disabled={disabled}
       onClick={onToggle}
       className={`inline-flex min-h-11 items-center gap-2 rounded-control border-2 px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
-        pressed ? "border-fg bg-fg text-ground" : "border-fg/25 bg-surface text-fg hover:border-fg"
+        pressed ? "border-fg bg-fg text-ground" : "border-fg/65 bg-surface text-fg hover:border-fg"
       }`}
     >
       {children}

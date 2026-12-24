@@ -46,4 +46,6 @@ test("landing samples re-score by interest, and Dismiss tears the top ticket off
   await top.getByRole("button", { name: "Dismiss" }).click();
   await expect(top.locator("h2")).not.toHaveText("Interface design conference");
   await expect(page.getByText("Interface design conference")).toHaveCount(0);
+  // Focus moves to the ticket that took its place.
+  await expect(top.getByRole("button", { name: "Dismiss" })).toBeFocused();
 });

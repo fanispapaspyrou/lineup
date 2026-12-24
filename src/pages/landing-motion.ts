@@ -26,7 +26,9 @@ function maskedLines(target: Element, context: gsap.Context) {
         mask: "lines",
         linesClass: "split-line",
       });
-      gsap.set(target, { opacity: 1 });
+      // A flex column after measuring lines: the masks' negative margins must not collapse between
+      // lines, or the title sits lower and snaps up on revert.
+      gsap.set(target, { display: "flex", flexDirection: "column", opacity: 1 });
       gsap.from(split.lines, {
         yPercent: 105,
         duration: 0.85,
@@ -34,6 +36,7 @@ function maskedLines(target: Element, context: gsap.Context) {
         ease: "power4.out",
         onComplete: () => {
           split.revert();
+          gsap.set(target, { clearProps: "display,flexDirection" });
         },
       });
     });

@@ -272,8 +272,9 @@ export interface EventCardProps {
   onStatus: StatusHandler;
   /** Left out where there are no details to open (the landing's samples). */
   onOpen?: (event: FeedEvent) => void;
-  /** Printed on an amber field, where an amber stub would disappear: the stub goes ink. */
-  onAmber?: boolean;
+  /** The landing's sample: on an amber field, so the stub goes ink, and with no countdown (the
+      prerendered page would show a different day). */
+  sample?: boolean;
   /** The best match, printed large. */
   lead?: boolean;
   /** Grid placement from the list. */
@@ -289,7 +290,7 @@ export function EventCard({
   onStatus,
   onOpen,
   lead = false,
-  onAmber = false,
+  sample = false,
   className = "",
 }: EventCardProps) {
   const bill = billing(event);
@@ -298,21 +299,21 @@ export function EventCard({
     tearOff(stubRef.current);
     onStatus(event, "dismissed");
   };
-  const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
+  const closing = sample ? null : closingBadgeLabel(event.applyDeadline, event.timezone);
   const dates = shortDates(event);
   const key = keyDate(event);
   const parts = event.scoreSource === "llm" ? event.scoreParts : null;
   const top = bill === "headliner";
   const body = lead && top ? "bg-accent" : "bg-paper";
   const stub = top
-    ? lead || onAmber
+    ? lead || sample
       ? "bg-ink text-accent"
       : "bg-accent text-ink"
     : "bg-paper text-ink";
   return (
     <li className={`ticket-shell flex min-w-0 ${className}`} {...itemProps(event)}>
       <article
-        className={`ticket flex w-full text-ink ${lead ? "ticket-lead" : onAmber ? "ticket-poster" : ""}`}
+        className={`ticket flex w-full text-ink ${lead ? "ticket-lead" : sample ? "ticket-poster" : ""}`}
         aria-labelledby={`ticket-${String(event.id)}`}
       >
         <div
@@ -324,7 +325,7 @@ export function EventCard({
           </p>
           <h2
             id={`ticket-${String(event.id)}`}
-            className={`type-display break-words ${lead ? "text-display-lg sm:text-display-xl lg:text-display-2xl" : onAmber ? "text-display-lg lg:text-display-xl" : "text-title sm:text-[2rem]"}`}
+            className={`type-display break-words ${lead ? "text-display-lg sm:text-display-xl lg:text-display-2xl" : sample ? "text-display-lg lg:text-display-xl" : "text-title sm:text-[2rem]"}`}
           >
             <OpenTitle event={event} {...(onOpen === undefined ? {} : { onOpen })} />
           </h2>
@@ -333,16 +334,16 @@ export function EventCard({
             <Reason
               event={event}
               className={
-                lead ? "max-w-[46ch] text-lg lg:text-xl" : onAmber ? "text-lg lg:text-xl" : ""
+                lead ? "max-w-[46ch] text-lg lg:text-xl" : sample ? "text-lg lg:text-xl" : ""
               }
             />
           </div>
           {/* The four questions are on the lead (and in every event's details). */}
-          {parts !== null && (lead || onAmber) && (
+          {parts !== null && (lead || sample) && (
             <PunchStrip parts={parts} className="mt-auto max-w-72" />
           )}
           <div
-            className={`flex flex-wrap items-center justify-between gap-x-4 ${lead || onAmber ? "" : "mt-auto"}`}
+            className={`flex flex-wrap items-center justify-between gap-x-4 ${lead || sample ? "" : "mt-auto"}`}
             data-fly-part
           >
             <p className="type-data flex flex-wrap gap-x-4 font-bold">
@@ -367,7 +368,7 @@ export function EventCard({
             className={
               lead
                 ? "text-[7rem] lg:text-[13rem]"
-                : onAmber
+                : sample
                   ? "text-[6rem] lg:text-[9rem]"
                   : "text-[6rem]"
             }
@@ -411,6 +412,8 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
   const bill = billing(event);
   const key = keyDate(event);
   const closing = closingBadgeLabel(event.applyDeadline, event.timezone);
+  // With a deadline as the key date, the event's own dates go beside its type.
+  const dates = key?.label === "Apply by" ? shortDates(event) : null;
   const dismiss = () => {
     onStatus(event, "dismissed");
   };
@@ -434,6 +437,7 @@ export function EventRow({ event, onStatus, onOpen }: EventCardProps) {
             </h2>
             <p className="flex flex-wrap items-baseline gap-x-3" data-fly-part>
               <TypeAndPlace event={event} />
+              {dates !== null && <span className="type-data">{dates}</span>}
               <GoingCount event={event} />
             </p>
             <Notices event={event} closing={closing} />

@@ -18,6 +18,19 @@ describe("finishReason", () => {
     );
   });
 
+  it("doesn't take an abbreviation for the end of a sentence", () => {
+    expect(
+      finishReason(
+        "Two-day robotics competition in Athens with hardware kits, e.g. Jetson boards, and a prize for the winning team in Athe…",
+      ),
+    ).toBe(
+      "Two-day robotics competition in Athens with hardware kits, e.g. Jetson boards, and a prize for the winning team in…",
+    );
+    expect(
+      finishReason("Funded summer school for students across Europe, incl. Athens and Thessal…"),
+    ).toBe("Funded summer school for students across Europe, incl. Athens and…");
+  });
+
   it("falls back to the last whole word when there is no clause to end on", () => {
     expect(finishReason("Paid 12-month AI and automation internship, open to curre…")).toBe(
       "Paid 12-month AI and automation internship, open to…",
