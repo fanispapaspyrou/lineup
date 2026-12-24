@@ -199,7 +199,7 @@ function OpenTitle({
         onOpen(event);
       }}
       aria-haspopup="dialog"
-      className="event-open text-left after:absolute after:inset-0"
+      className="event-open max-w-full wrap-anywhere text-left after:absolute after:inset-0"
     >
       {/* A clamp only counts lines inside the button, not around it. */}
       <span className={className}>{event.title}</span>
@@ -237,13 +237,16 @@ export interface EventRowProps {
   onOpen: (event: FeedEvent) => void;
 }
 
+/** What stands between you and going, when no deadline says so already. */
+const accessNote = (event: FeedEvent) =>
+  event.accessType !== null && event.accessType !== "open" && event.applyDeadline === null
+    ? ACCESS_LABEL[event.accessType]
+    : null;
+
 /** When it is or closes, with who else is going; the second line qualifies the first. */
 function When({ event }: { event: FeedEvent }) {
   const dates = shortDates(event);
-  const access =
-    event.accessType !== null && event.accessType !== "open" && event.applyDeadline === null
-      ? ACCESS_LABEL[event.accessType]
-      : null;
+  const access = accessNote(event);
   return (
     <p className="flex flex-col">
       <span className="flex items-center gap-3">
@@ -269,11 +272,12 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-/** What decides whether you can go: the deadline, the dates, the prize or the length. */
+/** What decides whether you can go: the deadline, the dates, the prize, the access or the length. */
 function Facts({ event }: { event: FeedEvent }) {
   const key = keyDate(event);
   const dates = shortDates(event);
   const { prize, hours } = eventFacts(event);
+  const access = accessNote(event);
   return (
     <dl className="flex flex-wrap gap-x-7 gap-y-2">
       {key === null ? (
@@ -285,9 +289,10 @@ function Facts({ event }: { event: FeedEvent }) {
         </Fact>
       )}
       {event.applyDeadline !== null && dates !== null && <Fact name="Runs">{dates}</Fact>}
-      {prize !== null ? (
-        <Fact name="Prize">{prize}</Fact>
-      ) : hours !== null ? (
+      {prize !== null && <Fact name="Prize">{prize}</Fact>}
+      {access !== null ? (
+        <Fact name="Access">{access}</Fact>
+      ) : prize === null && hours !== null ? (
         <Fact name="Length">{hours === 1 ? "1 hour" : `${String(hours)} hours`}</Fact>
       ) : null}
     </dl>
@@ -308,8 +313,7 @@ export function EventCard({ event, onStatus, onOpen }: EventRowProps) {
       >
         <div className="flex items-start justify-between gap-2">
           <ScoreMark event={event} size="lg" />
-          <div className="-mr-2.5 -mt-2 flex items-center gap-1" data-fly-part>
-            <GoingCount event={event} />
+          <div className="-mr-2.5 -mt-2" data-fly-part>
             <StatusActions
               event={event}
               onStatus={onStatus}
@@ -320,8 +324,9 @@ export function EventCard({ event, onStatus, onOpen }: EventRowProps) {
           </div>
         </div>
         <div className="flex flex-1 flex-col gap-1 pt-5">
-          <p className="text-dim" data-fly-part>
+          <p className="flex justify-between gap-3 text-dim" data-fly-part>
             <TypeAndPlace event={event} />
+            <GoingCount event={event} />
           </p>
           <h2
             id={`event-${String(event.id)}`}

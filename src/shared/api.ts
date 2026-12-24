@@ -116,7 +116,7 @@ export interface FeedResponse {
   preview: PosterTitle[];
 }
 
-/** A candidate shown on the scoring deck; its type and id draw its cover. */
+/** A candidate named on the scoring panel while it is read. */
 export interface PosterTitle {
   id: number;
   type: string;

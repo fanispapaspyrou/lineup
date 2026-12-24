@@ -15,7 +15,7 @@ serif headline with a highlighted phrase, no sky, no cobalt, no ruled rails.
 - Dark where the sift runs (landing hero, closing panel, scoring, beside the sign-up form), white
   everywhere people read and work.
 - Colour: near-black `#0b0b0e`, ink `#111114`, white, greys. **One accent, `#f64f1b`, that only means
-  "this fits you"**: scores of 8 and up, the particles that become them, and the logo's lit dot.
+  "this fits you"**: scores of 8 and up, the particles that become them, the best match's day in the sample month, and the logo's lit dot.
   Links, focus, buttons and deadlines are ink.
 - Type: **Manrope** alone (it carries Greek), 600 and tight for headings. Self-hosted, OFL.
 - Shape: 20px cards with a hairline ring, 12px buttons, rows divided by a rule.

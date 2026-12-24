@@ -68,7 +68,8 @@ hides a dot it has no particle for.
 ## Rules
 
 - Take tokens, never raw hex.
-- The accent is for scores and particles only. It is 3.4:1 on white: large figures, never text.
+- The accent marks what fits you: high scores, particles, the best match's day in the landing's
+  sample month. It is 3.4:1 on white: large figures, never text.
 - The whole card or row opens the details.
 - Colour never carries a fact alone.
 - Every control is at least 44px tall on touch screens; focus is a 2px outline in the text colour.

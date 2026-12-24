@@ -136,8 +136,8 @@
     text-wrap: balance;
   }
   ::selection {
-    background: var(--color-ink);
-    color: var(--color-paper);
+    /* Seen on white and on the dark panels, under text of either colour. */
+    background: rgb(128 128 140 / 0.45);
   }
   input,
   textarea,

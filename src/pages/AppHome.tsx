@@ -134,7 +134,7 @@ export function AppHome() {
     since: number;
     landed: boolean;
   } | null>(null);
-  // Where each cover stood on the deck, for the cards to pick it up from once the list mounts.
+  // Where each score stood on the panel, for the cards to pick it up from once the list mounts.
   const landing = useRef<Map<number, Landing> | null>(null);
   // Cards rise in only when the list first appears, never on a re-sort (that is FLIP's slide).
   const [listEntered, setListEntered] = useState(false);
@@ -212,7 +212,7 @@ export function AppHome() {
       ? `${posterShown ? "poster" : "list"}:${load.events.map((event) => event.id).join(",")}`
       : "",
   );
-  // The poster handed off: fly each cover in from where it stood on the deck.
+  // The poster handed off: fly each score in from where it stood on the panel.
   useLayoutEffect(() => {
     const spots = landing.current;
     const list = listRef.current;

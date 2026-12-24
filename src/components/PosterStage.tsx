@@ -10,7 +10,7 @@ const TURN_MS = 1100;
 /** How often the field is scanned while the scores are worked out. */
 const SCAN_MS = 3200;
 /** How long the scores stay, filling up, before they fly into the feed. */
-const HOLD_MS = 2900;
+const HOLD_MS = 3100;
 
 /** mm:ss since the scoring started, ticking on its own so the poster doesn't re-render. */
 function Clock({ since }: { since: number }) {
@@ -137,19 +137,19 @@ export function PosterStage({ titles, since, count, place, final, onDone }: Post
             <p className="text-lg text-fg-soft">Reading</p>
             <p
               key={turn}
-              className="type-display line-clamp-3 animate-rise break-words text-display-lg sm:text-display-xl"
+              className="type-display line-clamp-3 animate-rise wrap-anywhere text-display-lg sm:text-display-xl"
             >
               {reading?.title}
             </p>
           </div>
         ) : (
-          <ol ref={scores} className="grid gap-x-10 gap-y-6 sm:grid-cols-3">
+          <ol ref={scores} className="grid grid-cols-1 gap-x-10 gap-y-6 sm:grid-cols-3">
             {final.slice(0, SCORED).map((event) => (
-              <li key={event.id} data-quiet className="flex items-start gap-4 sm:flex-col">
+              <li key={event.id} data-quiet className="flex min-w-0 items-start gap-4 sm:flex-col">
                 <span data-poster-id={event.id} className="flex shrink-0">
                   <ScoreMark event={event} size="lg" />
                 </span>
-                <span className="line-clamp-2 min-w-0 text-lg font-semibold leading-snug tracking-tight">
+                <span className="line-clamp-2 min-w-0 max-w-full wrap-anywhere text-lg font-semibold leading-snug tracking-tight">
                   {event.title}
                 </span>
               </li>

@@ -35,9 +35,11 @@ export function SampleRow({ event }: { event: FeedEvent }) {
  */
 export function SampleLineup({ field }: { field: RefObject<SiftHandle | null> }) {
   const [picks, setPicks] = useState<Interest[]>(["Robotics", "AI"]);
-  const [chosen, setChosen] = useState<number | null>(null);
+  /** The event whose reason shows; the best match until one is pressed. */
+  const [chosen, setChosen] = useState<number | "none" | null>(null);
   const events = sampleLineup(picks);
-  const open = events.find((event) => event.id === chosen) ?? events[0];
+  const best = events[0];
+  const open = chosen ?? best?.id;
   const list = useFlip<HTMLOListElement>(events.map((event) => event.id).join(","));
   const scanned = useRef(false);
 
@@ -90,36 +92,39 @@ export function SampleLineup({ field }: { field: RefObject<SiftHandle | null> })
           );
         })}
       </div>
+      <p aria-live="polite" className="sr-only">
+        {best !== undefined && `Best match: ${best.title}, ${String(best.score)} out of 10`}
+      </p>
       <ol
         ref={list}
         aria-label="Sample lineup, best match first"
         className="mt-3 divide-y divide-fg/12 border-t border-fg/12"
       >
         {events.map((event) => {
-          const shown = event.id === open?.id;
+          const shown = event.id === open;
           return (
-            <li key={event.id} data-flip-id={event.id}>
-              <button
-                type="button"
-                aria-expanded={shown}
-                onClick={() => {
-                  setChosen(event.id);
-                }}
-                className={`grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 rounded-control py-3 text-left transition-opacity duration-200 ${event.score < 4 && !shown ? "opacity-70 hover:opacity-100" : ""}`}
-              >
-                <ScoreMark event={event} />
-                <span className="min-w-0">
-                  <span className="block text-lg font-semibold leading-snug tracking-tight">
-                    {event.title}
-                  </span>
-                  <span className="block text-dim">{sampleMeta(event)}</span>
-                  {shown && (
-                    <span className="block animate-rise pt-1 text-pretty text-fg-soft">
-                      {event.reason}
-                    </span>
-                  )}
-                </span>
-              </button>
+            <li
+              key={event.id}
+              data-flip-id={event.id}
+              className={`relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 py-3 transition-opacity duration-200 ${event.score < 4 && !shown ? "opacity-70 hover:opacity-100" : ""}`}
+            >
+              <ScoreMark event={event} />
+              <div className="min-w-0">
+                <button
+                  type="button"
+                  aria-expanded={shown}
+                  onClick={() => {
+                    setChosen(shown ? "none" : event.id);
+                  }}
+                  className="text-left text-lg font-semibold leading-snug tracking-tight after:absolute after:inset-0"
+                >
+                  {event.title}
+                </button>
+                <p className="text-dim">{sampleMeta(event)}</p>
+                {shown && (
+                  <p className="animate-rise pt-1 text-pretty text-fg-soft">{event.reason}</p>
+                )}
+              </div>
             </li>
           );
         })}

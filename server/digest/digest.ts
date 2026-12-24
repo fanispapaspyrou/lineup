@@ -270,7 +270,7 @@ export function renderDigest(
           ? ""
           : `<p style="margin:8px 0 0;font:15px/1.45 ${font};color:${ink}">${escapeHtml(finishReason(pick.reason))}</p>`;
       // Only 8 and up are sent, so every score carries the accent, as in the app.
-      const tile = `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="56" height="56" align="center" valign="middle" bgcolor="${ink}" style="border-radius:12px;background:${ink};font:700 26px/56px ${font};color:#ff6a3a">${String(pick.score)}</td></tr></table>`;
+      const tile = `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td width="56" height="56" align="center" valign="middle" bgcolor="${ink}" style="border-radius:12px;background:${ink};font:700 26px/56px ${font};color:#f64f1b">${String(pick.score)}</td></tr></table>`;
       return `<tr><td style="padding:0 4px 26px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
 <td width="56" valign="top" style="padding:0 18px 0 0">${tile}</td>
 <td valign="top"><a href="${escapeHtml(link)}" style="font:700 18px/1.25 ${font};color:${ink};text-decoration:none">${escapeHtml(pick.event.title)}</a>
