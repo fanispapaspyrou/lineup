@@ -256,7 +256,12 @@ export function AuthPage({ mode }: { mode: "signup" | "signin" }) {
         <span className="h-px flex-1 bg-fg/20" />
       </div>
 
-      <form method="post" className="flex flex-col gap-5" onSubmit={(event) => void submit(event)} noValidate>
+      <form
+        method="post"
+        className="flex flex-col gap-5"
+        onSubmit={(event) => void submit(event)}
+        noValidate
+      >
         <div className="flex flex-col gap-2">
           <FieldLabel htmlFor="email">Email</FieldLabel>
           <input

@@ -127,8 +127,8 @@ async function recordActivity(services: Services, userId: string): Promise<void>
   try {
     await services.store.recordActivity(userId, day);
     seen.users.add(userId);
-  } catch (error) {
-    console.error("record activity:", error);
+  } catch {
+    console.error("Activity write failed");
   }
 }
 
@@ -404,8 +404,8 @@ export async function postEventFromUrl(request: Request, services: Services): Pr
           write({ type: "stage", stage });
         });
         write({ type: "result", ...result });
-      } catch (error) {
-        console.error("add-by-link:", error);
+      } catch {
+        console.error("Add-by-link failed");
         write({
           type: "result",
           ok: false,
@@ -519,7 +519,7 @@ export async function postDigestSendNow(request: Request, services: Services): P
   });
   if (outcome.status === "busy" || outcome.status === "rate_limited")
     return json({ error: outcome.status }, 429);
-  if (outcome.status === "failed") console.error(`send digest now: ${outcome.error}`);
+  if (outcome.status === "failed") console.error("Manual digest failed");
   const body: DigestResponse = {
     status: outcome.status,
     count: "eventIds" in outcome ? outcome.eventIds.length : 0,
