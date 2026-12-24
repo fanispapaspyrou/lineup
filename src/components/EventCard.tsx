@@ -352,7 +352,8 @@ export function EventRow({ event, onStatus, onOpen }: EventRowProps) {
           <div className="lg:w-40">
             <When event={event} />
           </div>
-          <div className="-mr-2 ml-auto">
+          {/* The icons sit in from their buttons' edges; Restore and Remove have words, so they don't. */}
+          <div className={event.status === "dismissed" ? "ml-auto" : "-mr-2 ml-auto"}>
             <StatusActions
               event={event}
               onStatus={onStatus}
