@@ -146,7 +146,7 @@ export function AddByLink({ onAdded }: AddByLinkProps) {
                 Trying to follow an announcements or calendar page?{" "}
                 <Link
                   to={`/sources?url=${encodeURIComponent(url.trim())}`}
-                  className="font-semibold text-fg underline underline-offset-4 hover:text-accent"
+                  className="font-semibold text-fg underline underline-offset-4 hover:text-accent-text"
                 >
                   Watch it in Sources →
                 </Link>

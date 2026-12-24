@@ -295,7 +295,7 @@ export function Sources() {
                 <p className="text-dim">
                   <Link
                     to="/app"
-                    className="font-semibold text-fg underline underline-offset-4 hover:text-accent"
+                    className="font-semibold text-fg underline underline-offset-4 hover:text-accent-text"
                   >
                     Go to your lineup feed to paste this event →
                   </Link>
@@ -389,7 +389,7 @@ export function Sources() {
               onClick={() => {
                 setShowGlobal((open) => !open);
               }}
-              className="flex min-h-12 w-full items-center justify-between border-y border-fg/15 py-3 text-left font-semibold text-fg transition-colors hover:text-accent"
+              className="flex min-h-12 w-full items-center justify-between border-y border-fg/15 py-3 text-left font-semibold text-fg transition-colors hover:text-accent-text"
             >
               <span>Tracked globally by Lineup ({String(globalSources.length)} sources)</span>
               <ChevronIcon
@@ -430,7 +430,7 @@ export function Sources() {
                 const target = toast.undoUrl;
                 if (target !== undefined) void handleUndo(target);
               }}
-              className="min-h-9 shrink-0 rounded-control px-3 font-semibold text-accent hover:bg-fg/8"
+              className="min-h-9 shrink-0 rounded-control px-3 font-semibold text-accent-text hover:bg-fg/8"
             >
               Undo
             </button>

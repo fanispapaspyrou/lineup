@@ -212,7 +212,7 @@ function PanelButton({
   const on = pressed === true;
   const tone = on
     ? accent
-      ? "border-accent bg-accent text-ground hover:bg-accent/90"
+      ? "border-fg bg-accent text-ink hover:bg-accent/80"
       : "border-fg bg-fg text-ground hover:bg-fg-soft"
     : danger
       ? "border-danger/30 text-danger hover:bg-danger/10"
@@ -484,7 +484,7 @@ function DetailsBody({
               </span>
             )}
             {closingLabel !== null && (
-              <span className="rounded-pill bg-accent-soft px-2.5 font-semibold leading-7 text-accent-text">
+              <span className="rounded-pill bg-accent px-2.5 font-semibold leading-7 text-ink">
                 {closingLabel}
               </span>
             )}
@@ -566,7 +566,7 @@ function DetailsBody({
 
       <footer className="flex flex-col gap-2 border-t border-fg/10 bg-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:px-7">
         {event.registration && (
-          <p className="font-semibold text-accent">{registrationLabels[event.registration]}</p>
+          <p className="font-semibold text-accent-text">{registrationLabels[event.registration]}</p>
         )}
         {href !== null && (
           <a

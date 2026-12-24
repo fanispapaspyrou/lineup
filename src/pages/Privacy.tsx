@@ -57,7 +57,7 @@ export function Privacy() {
         </Section>
 
         <Section title="What we collect">
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-accent">
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-fg">
             <li>
               Your account: email address, and your name and profile picture if you sign in with
               Google.
@@ -86,7 +86,7 @@ export function Privacy() {
         </Section>
 
         <Section title="How we use it">
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-accent">
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-fg">
             <li>To score events for you and explain why each one fits.</li>
             <li>To email you digests of strong matches, if you leave digests on.</li>
             <li>
@@ -111,7 +111,7 @@ export function Privacy() {
         </Section>
 
         <Section title="Who processes it">
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-accent">
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-fg">
             <li>Supabase: sign-in and database.</li>
             <li>Vercel: hosting.</li>
             <li>
@@ -137,7 +137,7 @@ export function Privacy() {
         </Section>
 
         <Section title="Your choices">
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-accent">
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-fg">
             <li>Edit your profile, digests and "Who's Going" at any time in Settings.</li>
             <li>Every digest email has a one-click unsubscribe link.</li>
             <li>

@@ -129,7 +129,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
               </ul>
             )}
             {section.bullets !== undefined && (
-              <ul className="flex max-w-[65ch] list-disc flex-col gap-2 pl-5 leading-relaxed marker:text-accent">
+              <ul className="flex max-w-[65ch] list-disc flex-col gap-2 pl-5 leading-relaxed marker:text-fg">
                 {section.bullets.map((bullet) => (
                   <li key={bullet}>
                     <InlineText text={bullet} />
@@ -159,7 +159,7 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
 
         <RelatedLinks page={page} />
 
-        <section className="flex flex-col items-start gap-5 rounded-card border border-accent/35 bg-accent/10 p-6 sm:p-8">
+        <section className="flex flex-col items-start gap-5 rounded-card on-amber p-6 sm:p-8">
           <h2 className="type-display text-display-xl">Get your personal lineup</h2>
           <p className="max-w-2xl leading-relaxed text-fg-soft">
             Set your city, formats, interests and goals once. Lineup scouts every morning and shows
@@ -223,7 +223,7 @@ export function SeoIndexPage() {
                 to={page.path}
                 className="flex h-full flex-col gap-3 rounded-card border border-rule bg-surface p-6 transition-colors duration-150 hover:border-fg/50 hover:bg-surface-2"
               >
-                <span className="text-sm font-semibold text-accent">
+                <span className="text-sm font-semibold text-accent-text">
                   {page.kind === "article" ? "Article" : "Guide"}
                 </span>
                 <span className="type-display text-display-md">{page.heading}</span>
@@ -232,7 +232,7 @@ export function SeoIndexPage() {
             </li>
           ))}
         </ul>
-        <section className="flex flex-col items-start gap-5 rounded-card border border-accent/35 bg-accent/10 p-6 sm:p-8">
+        <section className="flex flex-col items-start gap-5 rounded-card on-amber p-6 sm:p-8">
           <h2 className="type-display text-display-xl">Find your next opportunity</h2>
           <p className="max-w-2xl leading-relaxed text-fg-soft">
             The guides explain the strategy. Lineup does the daily scouting, checking and scoring

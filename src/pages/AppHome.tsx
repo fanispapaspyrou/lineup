@@ -749,7 +749,7 @@ export function AppHome() {
                 setToast(null);
                 setToastPaused(false);
               }}
-              className="pointer-events-auto min-h-11 shrink-0 rounded-control px-3 font-semibold text-accent transition-colors duration-150 hover:bg-fg/8"
+              className="pointer-events-auto min-h-11 shrink-0 rounded-control px-3 font-semibold text-accent-text transition-colors duration-150 hover:bg-fg/8"
             >
               {toast.action.label}
             </button>

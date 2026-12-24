@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
 
-/** The wordmark: its full stop is a station on your line. */
+/** The wordmark, with its full stop. */
 export function Wordmark({ to = "/" }: { to?: string }) {
   return (
     <Link
@@ -10,12 +10,12 @@ export function Wordmark({ to = "/" }: { to?: string }) {
       aria-label="lineup, home"
       className="type-display inline-flex min-h-11 items-center text-display-md leading-none text-fg"
     >
-      {/* Centred in its 44px row (a baseline row sat high); the ring keeps to the baseline inside. */}
+      {/* Centred in its 44px row; the full stop keeps to the baseline inside. */}
       <span className="inline-flex items-baseline">
         lineup
         <span
           aria-hidden="true"
-          className="ml-[0.07em] inline-block size-[0.3em] rounded-pill border-[0.08em] border-accent"
+          className="ml-[0.07em] inline-block size-[0.18em] rounded-pill bg-current"
         />
       </span>
     </Link>
@@ -28,8 +28,8 @@ export const pageClass = "mx-auto w-full max-w-page px-4 sm:px-6 lg:px-8";
 /** The bar across the top of every page: wordmark left, navigation right, on the page grid. */
 export function Masthead({ to = "/", children }: { to?: string; children?: ReactNode }) {
   return (
-    <header className="border-b border-rule bg-ground/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className={`${pageClass} flex min-h-16 items-center justify-between gap-2 sm:gap-4`}>
+    <header className="bg-ground pt-[env(safe-area-inset-top)]">
+      <div className={`${pageClass} flex min-h-14 items-center justify-between gap-2 sm:gap-4`}>
         <Wordmark to={to} />
         {children !== undefined && (
           <nav className="-mr-2 flex items-center gap-0.5 sm:gap-1">{children}</nav>
@@ -41,15 +41,15 @@ export function Masthead({ to = "/", children }: { to?: string; children?: React
 
 /** A link or button in the masthead. */
 export const mastLinkClass =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 font-medium text-dim transition-colors duration-150 hover:bg-surface hover:text-fg sm:px-3";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-control px-2 font-medium text-fg underline-offset-4 decoration-2 hover:underline sm:px-3";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "ghost" | "accent";
 };
 
-/** Primary is the light button; accent (amber) is reserved for the one action on your line. */
-export const accentLook = "bg-accent text-ground hover:bg-accent/90";
-export const ghostLook = "border border-fg/20 bg-surface text-fg hover:border-fg/60";
+/** Primary is ink; accent (amber) is reserved for the one action a screen is about. */
+export const accentLook = "bg-accent text-ink hover:bg-ink hover:text-accent";
+export const ghostLook = "border-2 border-fg bg-transparent text-fg hover:bg-fg hover:text-ground";
 
 const BUTTON_LOOK = {
   primary: "bg-fg text-ground hover:bg-fg-soft",
@@ -84,7 +84,7 @@ export function FieldLabel({
 }
 
 export const inputClass =
-  "min-h-12 w-full rounded-control border border-fg/15 bg-surface px-4 text-base text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-dim hover:border-fg/35 focus:border-accent focus:shadow-focus focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-fg/15 aria-[invalid=true]:border-danger";
+  "min-h-12 w-full rounded-control border-2 border-fg/25 bg-surface px-4 text-base text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-dim hover:border-fg/60 focus:border-fg focus:shadow-focus focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-fg/25 aria-[invalid=true]:border-danger";
 
 export function ErrorText({ id, children }: { id?: string; children: ReactNode }) {
   return (
@@ -112,10 +112,10 @@ export function Chip({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onToggle}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-control border px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
+      className={`inline-flex min-h-11 items-center gap-2 rounded-control border-2 px-4 text-base transition-[background-color,border-color,color,scale] duration-150 ease-out active:scale-97 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 ${
         pressed
           ? "border-fg bg-fg text-ground"
-          : "border-fg/15 bg-surface text-fg hover:border-fg/50"
+          : "border-fg/25 bg-surface text-fg hover:border-fg"
       }`}
     >
       {children}
