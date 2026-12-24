@@ -118,11 +118,11 @@ export function AppHome() {
   const query = queryFromParams(searchParams);
   const queryKey = paramsFromQuery(query).toString();
   const navigate = useNavigate();
-  // The open ticket lives in the URL (?event=ID), so Back closes it and a link reopens it.
+  // The open card lives in the URL (?event=ID), so Back closes it and a link reopens it.
   const openId = Number(searchParams.get("event") ?? Number.NaN);
   // Whether this session pushed the ?event entry: then closing goes Back instead of replacing.
   const pushedDetails = useRef(false);
-  // The ticket last opened here: the panel stays readable after an unsave drops it from the list.
+  // The card last opened here: the panel stays readable after an unsave drops it from the list.
   const [opened, setOpened] = useState<FeedEvent | null>(null);
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [profile, setProfile] = useState<AskAiProfile | null>(null);
@@ -146,7 +146,7 @@ export function AppHome() {
     if (!listShown || listEntered) return;
     const timer = window.setTimeout(() => {
       setListEntered(true);
-      // Outlasts the print-in (900ms, last ticket queued 560ms in; index.css .lineup-print).
+      // Outlasts the print-in (900ms, last card queued 560ms in; index.css .lineup-print).
     }, 1600);
     return () => {
       window.clearTimeout(timer);
@@ -236,7 +236,7 @@ export function AppHome() {
     }));
   };
 
-  // Only Undo intercepts input. Passive messages must never block the ticket below.
+  // Only Undo intercepts input. Passive messages must never block the card below.
   useEffect(() => {
     if (toast === null || toastPaused) return;
     const timer = setTimeout(() => {
@@ -258,7 +258,7 @@ export function AppHome() {
     const next =
       target === "heading"
         ? headingRef.current
-        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .ticket-open`);
+        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .event-open`);
     (next ?? headingRef.current)?.focus();
   }, [load]);
 
@@ -412,7 +412,7 @@ export function AppHome() {
     setSearchParams(params);
   };
 
-  // The panel closed and its ticket left the wall: focus the neighbour a status change picked,
+  // The panel closed and its card left the list: focus the neighbour a status change picked,
   // else the heading.
   const focusAfterPanel = useCallback(() => {
     const target = focusAfter.current;
@@ -420,7 +420,7 @@ export function AppHome() {
     const next =
       target === null || target === "heading"
         ? null
-        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .ticket-open`);
+        : document.querySelector<HTMLElement>(`[data-event-id="${String(target)}"] .event-open`);
     (next ?? headingRef.current)?.focus();
   }, []);
 
@@ -514,7 +514,7 @@ export function AppHome() {
                 if (document.activeElement !== null && document.activeElement !== document.body)
                   return;
                 document
-                  .querySelector<HTMLElement>(`[data-event-id="${String(event.id)}"] .ticket-open`)
+                  .querySelector<HTMLElement>(`[data-event-id="${String(event.id)}"] .event-open`)
                   ?.focus();
               });
             })
@@ -675,7 +675,7 @@ export function AppHome() {
     handleCardStatus(event, status);
     // Dismiss and Remove close the panel: keep showing the last state rather than flash Restore.
     if (status !== "dismissed" && status !== "hidden") setOpened({ ...event, status });
-    // Re-saved in Saved (or re-dismissed in Dismissed) after leaving: put the ticket back.
+    // Re-saved in Saved (or re-dismissed in Dismissed) after leaving: put the card back.
     const view = query.view;
     if (belongs(view, status)) {
       setLoad((current) =>
@@ -689,7 +689,7 @@ export function AppHome() {
     }
   };
 
-  // Tickets are for the picks in For you; the other views are lists you come back to.
+  // Cards are for the picks in For you; the other views are lists you come back to.
   const topPicks = query.view === "all" ? visibleFeatured.slice(0, TOP_PICKS) : [];
   const rows = visibleFeatured.slice(topPicks.length);
 

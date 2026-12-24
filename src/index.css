@@ -310,10 +310,10 @@
   select {
     caret-color: var(--color-fg);
   }
-  /* Keyboard focus never hides under the lineup's sticky filter bar (sticky from sm). */
+  /* Keyboard focus never hides under the landing's fixed bar. */
   @media (min-width: 40rem) {
     html {
-      scroll-padding-top: 10rem;
+      scroll-padding-top: 6rem;
     }
   }
   :focus-visible {

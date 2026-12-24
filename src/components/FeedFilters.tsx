@@ -66,7 +66,7 @@ export function FeedFilters({
     enabledTypes === undefined
       ? FILTER_TYPES
       : FILTER_TYPES.filter((type) => enabledTypes.includes(type) || query.types.includes(type));
-  // Phones keep the refinements behind one button, so tickets start on the first screen.
+  // Phones keep the refinements behind one button, so cards start on the first screen.
   const [open, setOpen] = useState(false);
   const active =
     Number(query.topOnly) +

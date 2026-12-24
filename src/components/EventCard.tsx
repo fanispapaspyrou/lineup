@@ -238,12 +238,19 @@ export function DateTile({ month, day }: { month: string; day: string }) {
   );
 }
 
-/** "Apply by 31 Oct" or "Starts 20 Nov", in words. */
+/** "Apply by 31 Oct" or "Starts 20 Nov"; read aloud with the year. */
 function KeyDate({ event }: { event: FeedEvent }) {
   const key = keyDate(event);
   return (
     <span className="type-data whitespace-nowrap font-semibold">
-      {key === null ? "Dates to be announced" : `${key.label} ${key.day} ${key.month}`}
+      {key === null ? (
+        "Dates to be announced"
+      ) : (
+        <>
+          <span aria-hidden="true">{`${key.label} ${key.day} ${key.month}`}</span>
+          <span className="sr-only">{`${key.label} ${key.full}`}</span>
+        </>
+      )}
     </span>
   );
 }

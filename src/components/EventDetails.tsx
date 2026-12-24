@@ -217,14 +217,14 @@ export interface EventDetailsProps {
   onCopyPrompt: (prompt: string) => void;
   /** Bumped after each Going write this session; an open goer list refetches. */
   goersKey: number;
-  /** Where focus goes on close when the ticket that opened the panel has left the wall. */
+  /** Where focus goes on close when the card that opened the panel has left the list. */
   onFocusFallback: () => void;
   /** Rendered inside the dialog, so toasts sit above the modal backdrop while it is open. */
   children?: ReactNode;
 }
 
 /**
- * Everything about one opportunity, opened from its ticket: a drawer on wide screens, a bottom
+ * Everything about one opportunity, opened from its card: a drawer on wide screens, a bottom
  * sheet on phones. A native modal dialog, so focus stays inside and Escape closes it.
  */
 export function EventDetails({
@@ -253,7 +253,7 @@ export function EventDetails({
     }
     if (!open && dialog.open) {
       dialog.close();
-      // The dialog hands focus back to its opener; if that ticket was dismissed, go to the heading.
+      // The dialog hands focus back to its opener; if that card was dismissed, go to the heading.
       if (opener.current?.isConnected !== true) onFocusFallback();
       opener.current = null;
     }
