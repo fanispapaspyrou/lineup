@@ -33,7 +33,7 @@ export function Privacy() {
         <header className="flex flex-col gap-4">
           <h1 className="type-display text-display-2xl sm:text-display-3xl">Privacy policy</h1>
           <p className="text-dim">Last updated {UPDATED}</p>
-          <p>
+          <p id="contact">
             Lineup finds tech events and scores them for you. This page explains what we collect,
             why, and who helps us run the service. Questions or requests: {contact}.
           </p>

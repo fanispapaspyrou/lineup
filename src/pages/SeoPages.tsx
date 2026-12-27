@@ -194,6 +194,9 @@ export function SeoPage({ page }: { page: SeoPageContent }) {
             <Link reloadDocument to="/privacy" className="underline hover:text-fg">
               Privacy
             </Link>
+            <Link reloadDocument to="/privacy#contact" className="underline hover:text-fg">
+              Contact
+            </Link>
           </nav>
         </div>
       </footer>
@@ -263,6 +266,9 @@ export function SeoIndexPage() {
             </Link>
             <Link reloadDocument to="/privacy" className="underline hover:text-fg">
               Privacy
+            </Link>
+            <Link reloadDocument to="/privacy#contact" className="underline hover:text-fg">
+              Contact
             </Link>
           </nav>
         </div>

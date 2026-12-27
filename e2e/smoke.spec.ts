@@ -15,6 +15,13 @@ test("landing leads to sign-up, and the API runs in replay mode", async ({ page,
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
 });
 
+test("landing links to a way to contact us", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Contact" }).click();
+  await expect(page).toHaveURL(/\/privacy#contact$/);
+  await expect(page.locator("#contact").getByRole("link")).toHaveAttribute("href", /^mailto:/);
+});
+
 // Google's OAuth consent screen links here, so it must be reachable from the landing page.
 test("landing links to the privacy policy", async ({ page }) => {
   await page.goto("/");
