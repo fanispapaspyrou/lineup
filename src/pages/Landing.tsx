@@ -79,7 +79,13 @@ const FOOTER = [
       { to: "/hackathons", label: "Hackathons" },
     ],
   },
-  { title: "Legal", links: [{ to: "/privacy", label: "Privacy" }] },
+  {
+    title: "Legal",
+    links: [
+      { to: "/privacy", label: "Privacy" },
+      { to: "/privacy#contact", label: "Contact" },
+    ],
+  },
 ];
 
 const sectionTitle =
