@@ -21,9 +21,9 @@
 
 Hackathons, fellowships, summer schools and meetups are spread over dozens of calendars, university pages and mailing lists. You hear about the good ones late, and the rest is noise.
 
-Lineup reads those sources every morning, pulls the facts out of each page and scores every event **0 to 10 for you**, with one line on why it fits. Save it, mark it Going, or put the deadline in your calendar.
+Lineup scouts every morning, checking each source daily or weekly. It pulls the facts out of each page and scores every event **0 to 10 for you**, with one line on why it fits. Save it, mark it Going, or put the deadline in your calendar.
 
-**Facts need evidence.** A date, a prize or an age limit has to be backed by a quote from the event's own page, and code checks that quote. What can't be confirmed is marked unverified or left out. It is never guessed.
+**Facts need evidence.** A date, a prize or an age limit has to be backed by a quote from the event's page or its source listing, and code checks that quote. What can't be confirmed is marked unverified or left out. It is never guessed.
 
 [Try it](#try-it) · [The score](#the-score) · [Features](#what-you-can-do) · [How it works](#how-it-works) · [Results](#measured-results) · [Privacy and limits](#privacy-and-limits) · [Run your own](#run-your-own) · [Contributing](#contributing)
 
@@ -76,7 +76,7 @@ The AI never picks the final number. It judges the parts, then **code adds them 
 - **Off topic stays low.** No topic fit caps the score at 2, and a weak fit caps it at 5, however big the prize.
 - **Is it worth the flight?** An ordinary event abroad with no travel support is capped at 5.
 - **Easy isn't the same as good.** An online event with little to win is capped at 3 or 5.
-- **Not eligible means 0.** Clear age and student limits are filtered out before any AI call.
+- **Not eligible means 0.** If you share your age or stage, events with clear limits you don't meet are dropped before any scoring call.
 
 The rules live in [`server/scoring`](server/scoring), and the full rubric is in the [spec](docs/SPEC.md#per-user-scoring).
 
@@ -86,7 +86,7 @@ The rules live in [`server/scoring`](server/scoring), and the full rubric is in 
 - **Add any event.** Paste a link and Lineup reads and scores it for you.
 - **Follow your own sources.** Watch up to three pages, RSS feeds or calendars.
 - **Never miss a deadline.** Add the event or its deadline to Google Calendar, or download an `.ics` file.
-- **Get only the strong ones by email.** A daily or weekly digest of new 8+ matches, with one-click unsubscribe.
+- **Get only the strong ones by email.** A daily or weekly digest of new 8+ matches, plus saved events about to close, with one-click unsubscribe.
 - **See who's going.** Opt in to share your name and link on events you plan to attend. It's off by default.
 - **Install it.** It's a web app that lives on your home screen and opens your last lineup offline.
 
@@ -114,7 +114,7 @@ flowchart LR
 
 **The model.** Lineup reads and scores with **Claude Haiku 5.5** and structured outputs. Claude Sonnet 5.5 gets a second look only when a key fact such as a date or deadline is weak, at most 10 times per run.
 
-**Why it stays cheap.** Pages are read once and shared by everyone. Scores are cached per profile, so undoing an edit costs nothing. Every paid call reserves its worst-case cost against a monthly budget first, so parallel calls can't overshoot it.
+**Why it stays cheap.** Pages are read once and shared by everyone. Scores are cached per profile, so undoing an edit costs nothing. Every paid call in the app and the daily job reserves its worst-case cost against a monthly budget first, so parallel calls can't overshoot it.
 
 **Built with** React 19, TypeScript, Vite 8, Tailwind CSS 4, GSAP, Supabase (Postgres and auth), Vercel, Resend, Firecrawl and GitHub Actions. The full design is in [docs/SPEC.md](docs/SPEC.md).
 
@@ -133,7 +133,7 @@ These are results on a specific set, not an accuracy guarantee. The answer key i
 ## Privacy and limits
 
 - **Lineup is early.** It has had a small group of test users. Athens is the only city with full local coverage; other Greek cities are in beta, and elsewhere you get online and international events.
-- **What the AI sees.** Claude receives your age and education stage if you gave them, your city, formats, interests and goals, plus the titles of events you saved or dismissed. It never receives your name or email.
+- **What the AI sees.** Claude receives your age and education stage if you gave them, your city, formats, interests and goals, plus the title, type and tags of a few events you saved, plan to attend, dismissed or removed. It never receives your name or email.
 - **Your data stays yours.** Postgres row-level security keeps each user's profile, scores and saved events private to them. See the [privacy policy](https://www.meetlineup.app/privacy).
 - **Analytics are opt-in.** Nothing goes to PostHog unless a visitor agrees. What is sent is in the [tracking plan](docs/analytics-tracking-plan.md).
 - **Links are untrusted.** The fetcher refuses private addresses and checks every redirect again ([safe-http.ts](server/pipeline/safe-http.ts)).
@@ -141,28 +141,36 @@ These are results on a specific set, not an accuracy guarantee. The answer key i
 
 ## Run your own
 
-You need a [Supabase](https://supabase.com) project and an [Anthropic API key](https://platform.claude.com). Firecrawl and Resend are optional. Reading and scoring events costs money.
+You need a [Supabase](https://supabase.com) project, the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and an [Anthropic API key](https://platform.claude.com). Firecrawl and Resend are optional. Reading and scoring events costs money.
+
+**1. Fill in the settings.** Run `npm ci` and `cp .env.example .env`, then edit `.env`:
+
+| Variable                                                         | Needed    | What it does                                                                 |
+| ---------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`                    | Yes       | Sign-in and user data                                                        |
+| `SUPABASE_SERVICE_ROLE_KEY`                                      | Yes       | Scouting, scoring and digests. Server only; never expose it.                 |
+| `ANTHROPIC_API_KEY`                                              | Yes       | Reading and scoring events                                                   |
+| `LLM_MONTHLY_BUDGET_USD`                                         | No        | Monthly limit on AI spending                                                 |
+| `FIRECRAWL_API_KEY`                                              | No        | Reads pages that block plain requests                                        |
+| `RESEND_API_KEY`, `RESEND_FROM`, `UNSUBSCRIBE_SECRET`, `APP_URL` | For email | Digests and their unsubscribe links. The secret needs 16 or more characters. |
+| `MAIL_MODE`, `OWNER_EMAIL`                                       | For email | `owner-only` sends mail to you alone until you switch to `all`               |
+| `VITE_GOOGLE_CLIENT_ID`                                          | No        | Google's own sign-in button                                                  |
+| `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST`                          | No        | Opt-in analytics. The host is `/ingest/eu` or `/ingest/us`.                  |
+
+**2. Set up sign-in.** In the Supabase dashboard, set the site URL to `http://localhost:5173` and allow `http://localhost:5173/**` as a redirect. Supabase's built-in email sends only a couple of messages an hour, so add your own SMTP before inviting people. Google sign-in needs its provider turned on. Don't run `supabase config push` unedited: [`supabase/config.jsonc`](supabase/config.jsonc) holds the settings for meetlineup.app.
+
+**3. Create the database and find events.**
 
 ```sh
-cp .env.example .env                       # then fill in the values below
 supabase link --project-ref <your-project>
-supabase db push                           # creates the tables and access rules
-npm run scout                              # finds and reads events (paid)
-npm run dev                                # http://localhost:5173
+supabase db push      # creates the tables and access rules
+npm run scout         # finds and reads events (paid)
+npm run dev           # http://localhost:5173
 ```
 
-| Variable                                                         | Needed    | What it does                                                   |
-| ---------------------------------------------------------------- | --------- | -------------------------------------------------------------- |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`                    | Yes       | Sign-in and user data                                          |
-| `SUPABASE_SERVICE_ROLE_KEY`                                      | Yes       | Scouting, scoring and digests. Server only; never expose it.   |
-| `ANTHROPIC_API_KEY`                                              | Yes       | Reading and scoring events                                     |
-| `LLM_MONTHLY_BUDGET_USD`                                         | No        | Monthly limit on AI spending                                   |
-| `FIRECRAWL_API_KEY`                                              | No        | Reads pages that block plain requests                          |
-| `RESEND_API_KEY`, `RESEND_FROM`, `UNSUBSCRIBE_SECRET`, `APP_URL` | For email | Digests and their unsubscribe links                            |
-| `MAIL_MODE`, `OWNER_EMAIL`                                       | For email | `owner-only` sends mail to you alone until you switch to `all` |
-| `VITE_GOOGLE_CLIENT_ID`, `VITE_POSTHOG_KEY`                      | No        | Google's sign-in button, opt-in analytics                      |
+**4. Deploy.** Import the repository into Vercel with the same variables. The [daily job](.github/workflows/scout.yml) runs on GitHub Actions. Give it the keys as repository **secrets**, with the project URL named `SUPABASE_URL`, and set `LLM_MONTHLY_BUDGET_USD` and `MAIL_MODE` as repository **variables**.
 
-To deploy, import the repository into Vercel with the same variables. The [daily job](.github/workflows/scout.yml) runs on GitHub Actions and needs its own secrets. Change its `APP_URL`, and the `meetlineup.app` addresses in the site's pages and `vercel.json`, to your domain. To cover your own city, edit [`config/sources.yaml`](config/sources.yaml) and [`src/shared/cities.ts`](src/shared/cities.ts).
+**5. Make it yours.** Run `git grep meetlineup.app` and replace the domain, including in the daily job and the email templates. To cover your own city, edit [`config/sources.yaml`](config/sources.yaml) and [`src/shared/cities.ts`](src/shared/cities.ts).
 
 ## Verify the build
 
@@ -194,7 +202,7 @@ Bug reports, new event sources and fixes are welcome. Read [CONTRIBUTING.md](CON
 
 ## Credits
 
-Built by [Fanis Papaspyrou](https://github.com/fanispapaspyrou), with contributions from [Nikolas Sapalidis](https://github.com/nikolas-sapa). It grew out of [Hackscout](https://github.com/fanispapaspyrou/hackscout), a Telegram agent that scouted hackathons for one person. The typeface is [Manrope](https://fonts.google.com/specimen/Manrope) (SIL OFL).
+Built by [Fanis Papaspyrou](https://github.com/fanispapaspyrou), with contributions from [Nikolas Sapalidis](https://github.com/nikolas-sapa). It grew out of [Hackscout](https://github.com/fanispapaspyrou/hackscout), a Telegram agent that scouted hackathons for one person. The typeface is [Manrope](https://fonts.google.com/specimen/Manrope), under the [SIL Open Font License](public/fonts/OFL.txt).
 
 ## License
 
