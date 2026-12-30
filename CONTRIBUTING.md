@@ -78,3 +78,7 @@ PRs should include:
 ## Documentation
 
 Update `docs/SPEC.md` when behavior, architecture, scoring, database shape, operational commands or acceptance expectations change. Update `README.md` only for user-visible feature changes.
+
+## License
+
+Lineup is released under the [MIT License](LICENSE). By contributing, you agree that your contribution is licensed under the same terms.

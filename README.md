@@ -1,191 +1,209 @@
-<div align="center">
-
-# lineup.
-
-**Never miss the tech opportunities that matter.**
-
-Hackathons, fellowships, conferences and meetups in tech, scouted every morning and scored 0–10 for you, with the reason why. Built for students and builders in tech: AI, software, startups, design, data, hardware and research.
-
-[**Open Lineup → www.meetlineup.app**](https://www.meetlineup.app)
-
-![React](https://img.shields.io/badge/React_19-15130f?logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-15130f?logo=typescript&logoColor=3178C6)
-![Vite](https://img.shields.io/badge/Vite_8-15130f?logo=vite&logoColor=646CFF)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-15130f?logo=tailwindcss&logoColor=06B6D4)
-![Supabase](https://img.shields.io/badge/Supabase-15130f?logo=supabase&logoColor=3FCF8E)
-![Vercel](https://img.shields.io/badge/Vercel-15130f?logo=vercel&logoColor=white)
-![Claude](https://img.shields.io/badge/Claude_Haiku-e8491d?logo=anthropic&logoColor=white)
-![PWA](https://img.shields.io/badge/PWA-installable-e8491d?logo=pwa&logoColor=white)
-
-</div>
-
 <p align="center">
-  <img src="docs/screenshots/landing-desktop.png" alt="Lineup landing page: an orange hero with a sample lineup of events scored 9, 8, 6, 5 and 2" width="100%">
+  <img src="public/favicon.svg" alt="Lineup's logo: a field of nine dots on near-black, one of them lit orange" height="104">
 </p>
 
-## What it does
+<h1 align="center">Lineup</h1>
 
-Lineup is an installable web app for students, builders, founders and engineers who want a few strong events, not a firehose.
+<p align="center"><b>The tech events worth showing up for, and why they fit you.</b> · <a href="https://www.meetlineup.app"><b>meetlineup.app</b></a> · <a href="https://www.meetlineup.app/how-scoring-works">How scoring works</a></p>
 
-- **Scout once, for everyone.** Every morning a scheduled job pulls tech opportunities from curated sources (Devpost, MLH, HackTrack, Luma, RSS/iCal feeds and local pages). It filters them by rules, then has Claude extract verified facts once per event page, with evidence quotes.
-- **Score per person.** Each event gets a 0–10 score for _you_, built from four rubric parts: your topic fit, the event's payoff and hands-on depth (judged once at extraction), and getting there. A one-line "Why it fits you" explains the number. Anything the page doesn't confirm is marked unverified, never guessed.
-- **Act on it.** Save / Going / Dismiss, add to Google Calendar or `.ics`, paste any event link to add it, and get a digest email of new 8+ matches.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0b0b0e" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-24%2B-0b0b0e" alt="Node 24 or newer">
+  <img src="https://img.shields.io/badge/TypeScript-strict-0b0b0e" alt="Strict TypeScript">
+  <a href="#try-it"><img src="https://img.shields.io/badge/runs_offline-no_keys_needed-f64f1b" alt="Runs offline with no keys"></a>
+</p>
 
-## Screenshots
+<p align="center">
+  <a href="https://www.meetlineup.app"><img src="docs/screenshots/landing-desktop.png" alt="Lineup landing page: the headline The tech events worth showing up for over a dark field of particles, beside sample events scored 9, 8, 6, 5 and 2" width="100%"></a>
+</p>
+
+## Found it the day after it closed?
+
+Hackathons, fellowships, summer schools and meetups are spread over dozens of calendars, university pages and mailing lists. You hear about the good ones late, and the rest is noise.
+
+Lineup scouts every morning, checking each source daily or weekly. It pulls the facts out of each page and scores every event **0 to 10 for you**, with one line on why it fits. Save it, mark it Going, or put the deadline in your calendar.
+
+**Facts need evidence.** A date, a prize or an age limit has to be backed by a quote from the event's page or its source listing, and code checks that quote. What can't be confirmed is marked unverified or left out. It is never guessed.
+
+[Try it](#try-it) · [The score](#the-score) · [Features](#what-you-can-do) · [How it works](#how-it-works) · [Results](#measured-results) · [Privacy and limits](#privacy-and-limits) · [Run your own](#run-your-own) · [Contributing](#contributing)
 
 <table>
   <tr>
-    <td width="30%" valign="top"><img src="docs/screenshots/feed-mobile.png" alt="Lineup feed on a phone: a 9/10 online AI hackathon with its reason, prizes and actions"></td>
-    <td width="70%" valign="top"><img src="docs/screenshots/feed-desktop.png" alt="Lineup feed on a laptop: filters in a left rail beside scored events"></td>
+    <td width="26%" valign="top"><img src="docs/screenshots/feed-mobile.png" alt="Lineup feed on a phone: a robotics competition in Athens scored 9, with its reason, dates and prize"></td>
+    <td width="74%" valign="top"><img src="docs/screenshots/feed-desktop.png" alt="Lineup feed on a laptop: three event cards scored 9, 9 and 6, with filters above them"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Phone, 390×844</sub></td>
-    <td align="center"><sub>Laptop, 1440×900</sub></td>
+    <td align="center">On a phone</td>
+    <td align="center">Your lineup (<code>/app</code>), with sample events</td>
   </tr>
 </table>
 
-<details>
-<summary>Landing page on a phone</summary>
-<p align="center"><img src="docs/screenshots/landing-mobile.png" alt="Lineup landing page on a phone" width="320"></p>
-</details>
+## Try it
 
-## Key features
+**Live:** open [meetlineup.app](https://www.meetlineup.app), sign up and answer a few questions. Your first scores arrive in seconds.
 
-- **Personal 0–10 scores** with a "Why this score?" breakdown, plus hard eligibility gates (age, student status) and a "worth the flight?" cap for abroad events without travel support.
-- **30-second onboarding:** city, formats (nearby / online / travel), interests, goals, and the opportunity types you care about.
-- **Add by link:** paste a URL and watch it go Fetching → Reading → Scoring. The event stays private to you.
-- **Watched sources:** follow up to 3 of your own pages, RSS feeds or calendars. They're polled on the daily run.
-- **Filters:** 8+ only, Closing soon (deadline within 14 days), type and format chips, Saved / Going / Dismissed.
-- **Calendar and deadlines:** one-tap Google Calendar links and `.ics` downloads for the event and its application deadline.
-- **Ask AI:** opens the event in ChatGPT or Claude with non-identifying profile context, at zero API cost.
-- **Who's Going (opt-in):** see which other members marked Going, with their chosen link.
-- **Email digests:** daily or weekly via Resend, with one-click unsubscribe (RFC 8058).
-- **Installable PWA:** works from the home screen, and the last lineup opens offline.
-- **Cost-capped AI:** per-run, per-user and monthly LLM budgets. Every paid call reserves its worst case first.
+**On your machine, with no keys and no network calls:** you need Node 24 or newer.
 
-## Architecture
-
-```mermaid
-flowchart LR
-  subgraph Daily["GitHub Actions cron (daily)"]
-    S["Sources<br/>Devpost · MLH · Luma · feeds"] --> F["Rule filter<br/>free"]
-    F --> X["Extract once per URL<br/>Claude Haiku + evidence"]
-    X --> DB[("Supabase Postgres<br/>RLS")]
-    DB --> SC["Score new events<br/>per user"]
-    SC --> D["Digests<br/>Resend"]
-  end
-  U["PWA<br/>React + Vite"] -- "auth only" --> A["Supabase Auth"]
-  U -- "/api/*" --> R["One Vercel function<br/>api/[...route].ts → router"]
-  R --> DB
-  R -- "POST /api/score<br/>add-by-link" --> L["Claude Haiku"]
-```
-
-- **One API function.** `api/[...route].ts` hands every `/api/*` request to a framework-free Web `Request → Response` router in `server/api/`. Vite mounts the same router as middleware in dev and E2E, so there's no `vercel dev`.
-- **Ingestion is global, scoring is per user.** Facts are extracted once per URL and cached. Scoring reads only a compact event card (~120 tokens), never the page. Scores are cached per profile hash, so editing your profile and reverting it costs nothing.
-- **Fast first feed.** `PUT /me` never calls the LLM. The feed shows skeletons while `POST /api/score` scores your top 50 candidates in parallel batches. The cron scores the rest overnight.
-- **Data access through a `Store` interface**: `SupabaseStore` in production (user queries run with the user's JWT so RLS applies) and `MemoryStore` for tests and offline dev.
-- **Every external call sits behind an interface with a replay fake.** That covers sources, Anthropic, Firecrawl, Resend, Supabase and auth.
-
-```
-api/            Vercel catch-all entry
-server/
-  api/          router + handlers (shared by Vercel and Vite)
-  pipeline/     sources, normalize, filter, fetch (SSRF-guarded), extract
-  scoring/      per-user scoring and rubric
-  digest/       digest selection + mailer
-  store/        Store interface, SupabaseStore, MemoryStore
-  cli/          scout + fixture seeding
-src/            React PWA (pages, components, lib)
-supabase/       migrations + auth config
-fixtures/       recorded pages and LLM responses for replay mode
-e2e/            Playwright specs
-docs/SPEC.md    full product + technical spec
-```
-
-The full design, data model and API live in [`docs/SPEC.md`](docs/SPEC.md).
-
-## Tech stack
-
-| Layer       | Choice                                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Front end   | React 19, TypeScript (strict), Vite 8, Tailwind CSS 4, GSAP (landing motion), `vite-plugin-pwa`                                 |
-| API         | One Vercel serverless function, framework-free router                                                                           |
-| Data + auth | Supabase Postgres with row-level security, Supabase Auth (Google + email/password)                                              |
-| AI          | Claude Haiku 5.5 with structured outputs for extraction and scoring. Sonnet 5.5 is an escalation for weak critical fields only. |
-| Fetching    | Plain HTTP first, Firecrawl fallback for blocked pages (capped)                                                                 |
-| Email       | Resend over REST                                                                                                                |
-| Jobs        | GitHub Actions cron: scout → score → digests                                                                                    |
-| Tests       | Vitest (unit, fixture-based), Playwright (E2E, offline)                                                                         |
-
-## Local setup
-
-Requires **Node 24+**.
-
-```bash
-npm install
-```
-
-```bash
-cp .env.example .env
-```
-
-Fill in `.env` for live mode: Supabase URL and keys, `ANTHROPIC_API_KEY`, and optionally Firecrawl and Resend. **You don't need any keys to run the app offline or to run the tests.**
-
-```bash
-npm run dev
-```
-
-The app and API run together at http://localhost:5173.
-
-### Replay (offline) mode
-
-`LINEUP_MODE=replay` swaps every external service for a deterministic fake. It uses an in-memory store seeded from `fixtures/`, recorded pages, and recorded Claude responses. Nothing calls the network or a paid API.
-
-```bash
+```sh
+git clone https://github.com/fanispapaspyrou/lineup.git
+cd lineup
+npm ci
 LINEUP_MODE=replay npm run dev
 ```
 
-In replay mode, sign up with any valid email and a password of 8+ characters, then open the confirmation link listed at `/api/__test/auth/mail` (accounts live in memory and reset when the dev server restarts). Replay-only test endpoints live under `/api/__test/` and return 404 in live mode.
+1. Open [localhost:5173](http://localhost:5173) and sign up with any email, such as `alex@example.test`, and a password of 8 or more characters.
+2. No email is really sent. Open [the test mailbox](http://localhost:5173/api/__test/auth/mail) and follow the `link` inside.
+3. Set up the profile the sample scores were recorded for: city **Athens**, formats **In person nearby** and **Online** (not Willing to travel), interests **ai** and **robotics**, goal `Win a robotics competition this year`. Leave age and stage empty.
+4. You get the feed in the screenshots. Open the 9 to see how it adds up.
 
-### Commands
+Replay mode swaps every outside service for a recorded fake. With a different profile the app still works, but events without a recorded answer show no AI score.
 
-| Command                          | What it does                                                 |
-| -------------------------------- | ------------------------------------------------------------ |
-| `npm run dev`                    | Dev server + API at http://localhost:5173                    |
-| `npm run check:fast`             | Type-check + lint                                            |
-| `npm run check`                  | Type-check, lint, unit tests and production build            |
-| `npm test`                       | Unit tests (Vitest)                                          |
-| `npm run e2e`                    | Playwright E2E in replay mode (port 5199, fully offline)     |
-| `npm run scout`                  | Run the ingestion pipeline (live; needs `.env`)              |
-| `npm run scout:replay`           | Run the pipeline against recorded fixtures                   |
-| `npm run scout -- --reextract N` | Re-extract up to N ready events after a prompt/schema change |
-| `npm run smoke:live`             | Smoke-test the real Supabase store (needs `.env`)            |
-| `npm run db:types`               | Regenerate Supabase types                                    |
+## The score
 
-Database migrations live in `supabase/migrations/` and are applied with the Supabase CLI (`supabase db push`).
+<p align="center">
+  <img src="docs/screenshots/score.svg" alt="How a score of 9 adds up: topic fit 3 of 3, payoff 2 of 3, hands-on 2 of 2, getting there 2 of 2" width="100%">
+</p>
 
-## Testing
+The AI never picks the final number. It judges the parts, then **code adds them up and applies the limits**:
 
-```bash
-npm run check
+| Part          | Points | Decided by                                          |
+| ------------- | -----: | --------------------------------------------------- |
+| Topic fit     |    0–3 | Claude, per person, from your interests and goals   |
+| Payoff        |    0–3 | Claude, once per event, with quoted evidence        |
+| Hands-on      |    0–2 | Claude, once per event, with quoted evidence        |
+| Getting there |    0–2 | Code, from place, cost, travel support and deadline |
+
+- **Off topic stays low.** No topic fit caps the score at 2, and a weak fit caps it at 5, however big the prize.
+- **Is it worth the flight?** An ordinary event abroad with no travel support is capped at 5.
+- **Easy isn't the same as good.** An online event with little to win is capped at 3 or 5.
+- **Not eligible means 0.** If you share your age or stage, events with clear limits you don't meet are dropped before any scoring call.
+
+The rules live in [`server/scoring`](server/scoring), and the full rubric is in the [spec](docs/SPEC.md#per-user-scoring).
+
+## What you can do
+
+- **Decide quickly.** Your best three matches come first. Filter by type, place, 8+ only or closing soon.
+- **Add any event.** Paste a link and Lineup reads and scores it for you.
+- **Follow your own sources.** Watch up to three pages, RSS feeds or calendars.
+- **Never miss a deadline.** Add the event or its deadline to Google Calendar, or download an `.ics` file.
+- **Get only the strong ones by email.** A daily or weekly digest of new 8+ matches, plus saved events about to close, with one-click unsubscribe.
+- **See who's going.** Opt in to share your name and link on events you plan to attend. It's off by default.
+- **Install it.** It's a web app that lives on your home screen and opens your last lineup offline.
+
+## How it works
+
+```mermaid
+flowchart LR
+  S["66 sources"] --> F["Rule filter<br/>free"]
+  F --> X["Read once per page<br/>Claude + quotes"]
+  X --> V["Check quotes<br/>in code"]
+  V --> DB[("Postgres")]
+  DB --> P["Score per person"]
+  P --> A["Your lineup"]
+  P --> D["Email digest"]
 ```
 
-```bash
-npx playwright install chromium
+| Stage   | What happens                                                                                                    | Implementation                                                                                                        |
+| ------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Scout   | A scheduled job reads Devpost, MLH, Luma, CTFtime, university pages, meetup calendars and curated lists.        | [Sources](config/sources.yaml), [adapters](server/pipeline/sources)                                                   |
+| Filter  | Free rules drop events that are off topic, over or too far ahead, before anything is paid for.                  | [Filter](server/pipeline/filter.ts)                                                                                   |
+| Read    | Claude extracts the facts once per page for everyone, with a quote for each.                                    | [Extraction](server/pipeline/extract.ts)                                                                              |
+| Check   | Code confirms that each quote is on the page and really states the value, in several languages including Greek. | [Dates](server/pipeline/dates.ts), [eligibility](server/pipeline/eligibility.ts), [prizes](server/pipeline/prizes.ts) |
+| Score   | A short event card is scored against your profile. The page itself is never sent again.                         | [Scoring](server/scoring/score-user.ts), [prompt](server/scoring/prompt.ts)                                           |
+| Deliver | One API function serves the app, and the job sends the digests.                                                 | [Router](server/api/router.ts), [digest](server/digest/digest.ts)                                                     |
+
+**The model.** Lineup reads and scores with **Claude Haiku 5.5** and structured outputs. Claude Sonnet 5.5 gets a second look only when a key fact such as a date or deadline is weak, at most 10 times per run.
+
+**Why it stays cheap.** Pages are read once and shared by everyone. Scores are cached per profile, so undoing an edit costs nothing. Every paid call in the app and the daily job reserves its worst-case cost against a monthly budget first, so parallel calls can't overshoot it.
+
+**Built with** React 19, TypeScript, Vite 8, Tailwind CSS 4, GSAP, Supabase (Postgres and auth), Vercel, Resend, Firecrawl and GitHub Actions. The full design is in [docs/SPEC.md](docs/SPEC.md).
+
+## Measured results
+
+| Measure                                          |             Result | Source                                           |
+| ------------------------------------------------ | -----------------: | ------------------------------------------------ |
+| Answer key checks passed, on 34 recorded pages   | **180–183 of 183** | `npm run answer-key`, repeated runs, 22 Dec 2026 |
+| Events ready to score, from 700 found in 28 days |            **573** | `npm run sources`, 30 Dec 2026                   |
+| Cost of reading those pages                      |          **$6.99** | `npm run sources`, 30 Dec 2026                   |
+| Unit and integration tests                       |            **683** | `npm test`                                       |
+| Browser tests, fully offline                     |             **39** | `npm run e2e`                                    |
+
+These are results on a specific set, not an accuracy guarantee. The answer key is **not blind**: fixes were made after seeing the same pages. Its [labels](fixtures/answer-key/labels.json) were drafted by Claude, audited by a second model and reviewed by the owner. The reading cost leaves out scoring.
+
+## Privacy and limits
+
+- **Lineup is early.** It has had a small group of test users. Athens is the only city with full local coverage; other Greek cities are in beta, and elsewhere you get online and international events.
+- **What the AI sees.** Claude receives your age and education stage if you gave them, your city, formats, interests and goals, plus the title, type and tags of a few events you saved, plan to attend, dismissed or removed. It never receives your name or email.
+- **Your data stays yours.** Postgres row-level security keeps each user's profile, scores and saved events private to them. See the [privacy policy](https://www.meetlineup.app/privacy).
+- **Analytics are opt-in.** Nothing goes to PostHog unless a visitor agrees. What is sent is in the [tracking plan](docs/analytics-tracking-plan.md).
+- **Links are untrusted.** The fetcher refuses private addresses and checks every redirect again ([safe-http.ts](server/pipeline/safe-http.ts)).
+- **It can still be wrong.** Pages change and models misread. Check the event's own page before you book travel or rely on a deadline.
+
+## Run your own
+
+You need a [Supabase](https://supabase.com) project, the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and an [Anthropic API key](https://platform.claude.com). Firecrawl and Resend are optional. Reading and scoring events costs money.
+
+**1. Fill in the settings.** Run `npm ci` and `cp .env.example .env`, then edit `.env`:
+
+| Variable                                                         | Needed    | What it does                                                                 |
+| ---------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`                    | Yes       | Sign-in and user data                                                        |
+| `SUPABASE_SERVICE_ROLE_KEY`                                      | Yes       | Scouting, scoring and digests. Server only; never expose it.                 |
+| `ANTHROPIC_API_KEY`                                              | Yes       | Reading and scoring events                                                   |
+| `LLM_MONTHLY_BUDGET_USD`                                         | No        | Monthly limit on AI spending                                                 |
+| `FIRECRAWL_API_KEY`                                              | No        | Reads pages that block plain requests                                        |
+| `RESEND_API_KEY`, `RESEND_FROM`, `UNSUBSCRIBE_SECRET`, `APP_URL` | For email | Digests and their unsubscribe links. The secret needs 16 or more characters. |
+| `MAIL_MODE`, `OWNER_EMAIL`                                       | For email | `owner-only` sends mail to you alone until you switch to `all`               |
+| `VITE_GOOGLE_CLIENT_ID`                                          | No        | Google's own sign-in button                                                  |
+| `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST`                          | No        | Opt-in analytics. The host is `/ingest/eu` or `/ingest/us`.                  |
+
+**2. Set up sign-in.** In the Supabase dashboard, set the site URL to `http://localhost:5173` and allow `http://localhost:5173/**` as a redirect. Supabase's built-in email sends only a couple of messages an hour, so add your own SMTP before inviting people. Google sign-in needs its provider turned on. Don't run `supabase config push` unedited: [`supabase/config.jsonc`](supabase/config.jsonc) holds the settings for meetlineup.app.
+
+**3. Create the database and find events.**
+
+```sh
+supabase link --project-ref <your-project>
+supabase db push      # creates the tables and access rules
+npm run scout         # finds and reads events (paid)
+npm run dev           # http://localhost:5173
 ```
 
-```bash
-npm run e2e
+**4. Deploy.** Import the repository into Vercel with the same variables. The [daily job](.github/workflows/scout.yml) runs on GitHub Actions. Give it the keys as repository **secrets**, with the project URL named `SUPABASE_URL`, and set `LLM_MONTHLY_BUDGET_USD` and `MAIL_MODE` as repository **variables**.
+
+**5. Make it yours.** Run `git grep meetlineup.app` and replace the domain, including in the daily job and the email templates. To cover your own city, edit [`config/sources.yaml`](config/sources.yaml) and [`src/shared/cities.ts`](src/shared/cities.ts).
+
+## Verify the build
+
+```sh
+npm run check                     # types, lint, unit tests and production build
+npx playwright install chromium   # once
+npm run e2e                       # browser tests in replay mode; stop npm run dev first
+npm run scout:replay              # the scouting pipeline on recorded pages
 ```
 
-- **Unit tests** run the ported pipeline against recorded source fixtures. They cover parsing, dates (including Greek ordinals), extraction validation, scoring rules, the SSRF guard, digests and the router.
-- **E2E** follows the full journey in replay mode on a 390×844 viewport: landing, sign-up, onboarding, the scored feed, filters, calendar export, add-by-link, Who's Going, dismiss/restore, and the digest.
-- Stop any running `npm run dev` before `npm run e2e`. Vite allows one dev server per project.
+None of these need keys or make paid calls. `npm run answer-key` does: it grades live Claude output for about $0.30 a run.
 
-## Origins
+## Repository map
 
-Lineup started as [Hackscout](https://github.com/fanispapaspyrou/hackscout), a Telegram agent I built for myself: it scouted hackathons daily, extracted dates and deadlines with Claude under a $1/month cost cap, and tracked my applications through buttons and deadline reminders. Once it worked for me, I rebuilt it for everyone: one shared scout, a score per person, and a web app instead of a bot. Hackscout is now archived; its pipeline lives on here.
+| Directory              | Contents                                                                 |
+| ---------------------- | ------------------------------------------------------------------------ |
+| [src/](src/)           | React app: pages, components and code shared with the server             |
+| [server/](server/)     | API, scouting pipeline, scoring, digests, storage and command-line tools |
+| [api/](api/)           | The single Vercel function, which hands requests to `server/api`         |
+| [supabase/](supabase/) | Database migrations, access rules and auth settings                      |
+| [config/](config/)     | Event sources, topic keywords and limits                                 |
+| [fixtures/](fixtures/) | Recorded pages and AI answers for offline runs, and the answer key       |
+| [e2e/](e2e/)           | Playwright browser tests                                                 |
+| [docs/](docs/)         | Full spec, plans and analytics notes                                     |
+
+## Contributing
+
+Bug reports, new event sources and fixes are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), then [open an issue](https://github.com/fanispapaspyrou/lineup/issues/new/choose). Knowing a good local calendar that Lineup misses is one of the most useful things you can bring.
+
+## Credits
+
+Built by [Fanis Papaspyrou](https://github.com/fanispapaspyrou), with contributions from [Nikolas Sapalidis](https://github.com/nikolas-sapa). It grew out of [Hackscout](https://github.com/fanispapaspyrou/hackscout), a Telegram agent that scouted hackathons for one person. The typeface is [Manrope](https://fonts.google.com/specimen/Manrope), under the [SIL Open Font License](public/fonts/OFL.txt).
 
 ## License
 
-No license has been granted yet. The source is public to read, but all rights are reserved.
+MIT. See [LICENSE](LICENSE). It covers this project's own code and docs. The recorded event pages in `fixtures/` belong to their publishers and are here only for testing, and dependencies keep their own licenses.
