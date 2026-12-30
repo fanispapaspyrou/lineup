@@ -6,7 +6,7 @@ import { Masthead } from "../components/ui.tsx";
 // when a feature changes what data Lineup collects or who processes it, update this page too.
 
 const CONTACT_EMAIL = "fpapaspyrou2008@gmail.com";
-const UPDATED = "12 December 2026";
+const UPDATED = "30 December 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -115,9 +115,12 @@ export function Privacy() {
             <li>Supabase: sign-in and database.</li>
             <li>Vercel: hosting.</li>
             <li>
-              Anthropic (Claude): your optional age, city, formats, interests and goals are sent
-              with event summaries to check eligibility and score events for you. Anthropic does not
-              train its models on this API data by default.
+              Anthropic (Claude): your optional age and education/career stage, city, formats,
+              interests and goals are sent with event summaries to check eligibility and score
+              events for you. So are the title, type and tags of up to 12 events you saved, marked
+              as going, dismissed or removed, so scores follow your taste. Claude also reads the
+              pages behind the links and sources you add. Your name and email are not sent.
+              Anthropic does not train its models on this API data by default.
             </li>
             <li>Resend: sending digest emails.</li>
             <li>
