@@ -133,7 +133,7 @@ These are results on a specific set, not an accuracy guarantee. The answer key i
 ## Privacy and limits
 
 - **Lineup is early.** It has had a small group of test users. Athens is the only city with full local coverage; other Greek cities are in beta, and elsewhere you get online and international events.
-- **What the AI sees.** Claude receives your age if you gave it, city, formats, interests and goals, plus the titles of events you saved or dismissed. It never receives your name or email.
+- **What the AI sees.** Claude receives your age and education stage if you gave them, your city, formats, interests and goals, plus the titles of events you saved or dismissed. It never receives your name or email.
 - **Your data stays yours.** Postgres row-level security keeps each user's profile, scores and saved events private to them. See the [privacy policy](https://www.meetlineup.app/privacy).
 - **Analytics are opt-in.** Nothing goes to PostHog unless a visitor agrees. What is sent is in the [tracking plan](docs/analytics-tracking-plan.md).
 - **Links are untrusted.** The fetcher refuses private addresses and checks every redirect again ([safe-http.ts](server/pipeline/safe-http.ts)).
@@ -194,7 +194,7 @@ Bug reports, new event sources and fixes are welcome. Read [CONTRIBUTING.md](CON
 
 ## Credits
 
-Built by [Fanis Papaspyrou](https://github.com/fanispapaspyrou), with contributions from [Nikolas Sapalidis](https://github.com/nikolas-sapa). It grew out of [Hackscout](https://github.com/fanispapaspyrou/hackscout), a Telegram agent that scouted hackathons for one person. The typeface is [Manrope](https://github.com/sharanda/manrope) (SIL OFL).
+Built by [Fanis Papaspyrou](https://github.com/fanispapaspyrou), with contributions from [Nikolas Sapalidis](https://github.com/nikolas-sapa). It grew out of [Hackscout](https://github.com/fanispapaspyrou/hackscout), a Telegram agent that scouted hackathons for one person. The typeface is [Manrope](https://fonts.google.com/specimen/Manrope) (SIL OFL).
 
 ## License
 
