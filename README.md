@@ -1,26 +1,26 @@
 <div align="center">
 
-# lineup.
+# Lineup
 
-**Never miss the tech opportunities that matter.**
+**The tech events worth showing up for.**
 
-Hackathons, fellowships, conferences and meetups in tech, scouted every morning and scored 0–10 for you, with the reason why. Built for students and builders in tech: AI, software, startups, design, data, hardware and research.
+Lineup scouts hackathons, fellowships and meetups every morning, scores each one 0 to 10 for you, and tells you why. Built for students and builders in tech: AI, software, startups, design, data, hardware and research.
 
 [**Open Lineup → www.meetlineup.app**](https://www.meetlineup.app)
 
-![React](https://img.shields.io/badge/React_19-15130f?logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-15130f?logo=typescript&logoColor=3178C6)
-![Vite](https://img.shields.io/badge/Vite_8-15130f?logo=vite&logoColor=646CFF)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-15130f?logo=tailwindcss&logoColor=06B6D4)
-![Supabase](https://img.shields.io/badge/Supabase-15130f?logo=supabase&logoColor=3FCF8E)
-![Vercel](https://img.shields.io/badge/Vercel-15130f?logo=vercel&logoColor=white)
-![Claude](https://img.shields.io/badge/Claude_Haiku-e8491d?logo=anthropic&logoColor=white)
-![PWA](https://img.shields.io/badge/PWA-installable-e8491d?logo=pwa&logoColor=white)
+![React](https://img.shields.io/badge/React_19-0b0b0e?logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-0b0b0e?logo=typescript&logoColor=3178C6)
+![Vite](https://img.shields.io/badge/Vite_8-0b0b0e?logo=vite&logoColor=646CFF)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-0b0b0e?logo=tailwindcss&logoColor=06B6D4)
+![Supabase](https://img.shields.io/badge/Supabase-0b0b0e?logo=supabase&logoColor=3FCF8E)
+![Vercel](https://img.shields.io/badge/Vercel-0b0b0e?logo=vercel&logoColor=white)
+![Claude](https://img.shields.io/badge/Claude_Haiku-f64f1b?logo=anthropic&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-installable-f64f1b?logo=pwa&logoColor=white)
 
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/landing-desktop.png" alt="Lineup landing page: an orange hero with a sample lineup of events scored 9, 8, 6, 5 and 2" width="100%">
+  <img src="docs/screenshots/landing-desktop.png" alt="Lineup landing page: a dark hero with a field of particles and sample events scored 9, 8, 6, 5 and 2" width="100%">
 </p>
 
 ## What it does
@@ -35,8 +35,8 @@ Lineup is an installable web app for students, builders, founders and engineers 
 
 <table>
   <tr>
-    <td width="30%" valign="top"><img src="docs/screenshots/feed-mobile.png" alt="Lineup feed on a phone: a 9/10 online AI hackathon with its reason, prizes and actions"></td>
-    <td width="70%" valign="top"><img src="docs/screenshots/feed-desktop.png" alt="Lineup feed on a laptop: filters in a left rail beside scored events"></td>
+    <td width="30%" valign="top"><img src="docs/screenshots/feed-mobile.png" alt="Lineup feed on a phone: a robotics competition in Athens scored 9, with its reason, dates and prize"></td>
+    <td width="70%" valign="top"><img src="docs/screenshots/feed-desktop.png" alt="Lineup feed on a laptop: three event cards scored 9, 9 and 6, with filters above them"></td>
   </tr>
   <tr>
     <td align="center"><sub>Phone, 390×844</sub></td>
@@ -46,7 +46,7 @@ Lineup is an installable web app for students, builders, founders and engineers 
 
 <details>
 <summary>Landing page on a phone</summary>
-<p align="center"><img src="docs/screenshots/landing-mobile.png" alt="Lineup landing page on a phone" width="320"></p>
+<p align="center"><img src="docs/screenshots/landing-mobile.png" alt="Lineup landing page on a phone: the headline, the particle field and the first sample events" width="320"></p>
 </details>
 
 ## Key features
@@ -55,7 +55,7 @@ Lineup is an installable web app for students, builders, founders and engineers 
 - **30-second onboarding:** city, formats (nearby / online / travel), interests, goals, and the opportunity types you care about.
 - **Add by link:** paste a URL and watch it go Fetching → Reading → Scoring. The event stays private to you.
 - **Watched sources:** follow up to 3 of your own pages, RSS feeds or calendars. They're polled on the daily run.
-- **Filters:** 8+ only, Closing soon (deadline within 14 days), type and format chips, Saved / Going / Dismissed.
+- **Filters:** 8+ only, Closing soon (deadline within 14 days), type and format, Saved / Going / Dismissed.
 - **Calendar and deadlines:** one-tap Google Calendar links and `.ics` downloads for the event and its application deadline.
 - **Ask AI:** opens the event in ChatGPT or Claude with non-identifying profile context, at zero API cost.
 - **Who's Going (opt-in):** see which other members marked Going, with their chosen link.
