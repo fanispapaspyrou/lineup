@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" role="img" aria-labelledby="t d">
+<title id="t">How a score of 9 adds up</title>
+<desc id="d">Topic fit 3 of 3, payoff 2 of 3, hands-on 2 of 2 and getting there 2 of 2 make 9 out of 10.</desc>
+<style>text{font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}</style>
+<rect width="1200" height="430" rx="28" fill="#0b0b0e"/>
+<text x="56" y="136" font-size="104" font-weight="600" fill="#f64f1b">9</text>
+<circle cx="66" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="92" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="118" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="144" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="170" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="196" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="222" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="248" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="274" cy="172" r="7.5" fill="#f64f1b"/>
+<circle cx="300" cy="172" r="7.5" fill="#3a3a42"/>
+<text x="380" y="82" font-size="30" font-weight="600" fill="#fff">Athens Autonomous Robotics Competition</text>
+<text x="380" y="122" font-size="22" fill="#b4b4be">Selective robotics competition in Athens with €10k prizes:</text>
+<text x="380" y="152" font-size="22" fill="#b4b4be">right on your goal, if your team gets in.</text>
+<path d="M56 216H1144" stroke="#3a3a42"/>
+<circle cx="66" cy="262" r="8.5" fill="#f64f1b"/>
+<circle cx="94" cy="262" r="8.5" fill="#f64f1b"/>
+<circle cx="122" cy="262" r="8.5" fill="#f64f1b"/>
+<text x="56" y="314" font-size="24" font-weight="600" fill="#fff">Topic fit <tspan fill="#b4b4be" font-weight="400">3 of 3</tspan></text>
+<text x="56" y="350" font-size="19" fill="#b4b4be">How close it is to your</text><text x="56" y="376" font-size="19" fill="#b4b4be">interests and goals</text>
+<circle cx="338" cy="262" r="8.5" fill="#f64f1b"/>
+<circle cx="366" cy="262" r="8.5" fill="#f64f1b"/>
+<circle cx="394" cy="262" r="8.5" fill="#3a3a42"/>
+<text x="328" y="314" font-size="24" font-weight="600" fill="#fff">Payoff <tspan fill="#b4b4be" font-weight="400">2 of 3</tspan></text>
+<text x="328" y="350" font-size="19" fill="#b4b4be">Prizes, funding or a</text><text x="328" y="376" font-size="19" fill="#b4b4be">career step</text>
+<circle cx="610" cy="262" r="8.5" fill="#f64f1b"/>
+<circle cx="638" cy="262" r="8.5" fill="#f64f1b"/>
+<text x="600" y="314" font-size="24" font-weight="600" fill="#fff">Hands-on <tspan fill="#b4b4be" font-weight="400">2 of 2</tspan></text>
+<text x="600" y="350" font-size="19" fill="#b4b4be">You build or compete,</text><text x="600" y="376" font-size="19" fill="#b4b4be">not just listen</text>
+<circle cx="882" cy="262" r="8.5" fill="#f64f1b"/>
+<circle cx="910" cy="262" r="8.5" fill="#f64f1b"/>
+<text x="872" y="314" font-size="24" font-weight="600" fill="#fff">Getting there <tspan fill="#b4b4be" font-weight="400">2 of 2</tspan></text>
+<text x="872" y="350" font-size="19" fill="#b4b4be">Online, nearby, or</text><text x="872" y="376" font-size="19" fill="#b4b4be">travel that is paid for</text>
+</svg>

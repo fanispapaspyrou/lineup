@@ -2,6 +2,15 @@
   "name": "lineup",
   "private": true,
   "version": "0.0.0",
+  "description": "Finds hackathons, fellowships and tech events, checks the facts against each page, and scores every one 0 to 10 for you.",
+  "license": "MIT",
+  "author": "Fanis Papaspyrou",
+  "homepage": "https://www.meetlineup.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fanispapaspyrou/lineup.git"
+  },
+  "bugs": "https://github.com/fanispapaspyrou/lineup/issues",
   "type": "module",
   "scripts": {
     "dev": "vite",
