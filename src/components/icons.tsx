@@ -189,3 +189,19 @@ export function DownloadIcon({ className = "size-4" }: IconProps) {
     </svg>
   );
 }
+
+export function PauseIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M8 5v14M16 5v14" />
+    </svg>
+  );
+}
+
+export function PlayIcon({ className = "size-5" }: IconProps) {
+  return (
+    <svg {...base} className={className} fill="currentColor">
+      <path d="M7 5l12 7-12 7z" />
+    </svg>
+  );
+}

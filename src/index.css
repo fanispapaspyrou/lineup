@@ -161,6 +161,25 @@
   }
 }
 
+/* The landing's hero arriving, from the first paint: see landing-motion.ts. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-hero] {
+    animation: hero-in 700ms var(--ease-out) backwards;
+  }
+  p[data-hero] {
+    animation-delay: 80ms;
+  }
+  div[data-hero] {
+    animation-delay: 160ms;
+  }
+}
+
 /* A score arriving: rolls up one step and overshoots a hair, like a destination blind. */
 @keyframes settle {
   0% {

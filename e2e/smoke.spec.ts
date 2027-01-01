@@ -64,3 +64,37 @@ test("landing samples re-score by interest, and each says why", async ({ page })
     )
     .toBe(0);
 });
+
+test("the landing's moving particles can be paused, and the choice is kept", async ({ page }) => {
+  await page.goto("/");
+  const canvas = page.locator("canvas").first();
+  const picture = () =>
+    canvas.evaluate((element) => (element instanceof HTMLCanvasElement ? element.toDataURL() : ""));
+  /** Whether the field changes over a quarter of a second. */
+  const moves = async () => {
+    const before = await picture();
+    await page.waitForTimeout(250);
+    return (await picture()) !== before;
+  };
+  await expect.poll(moves).toBe(true);
+
+  await page.getByRole("button", { name: "Pause animation" }).first().click();
+  await expect(page.getByRole("button", { name: "Play animation" }).first()).toBeVisible();
+  expect(await moves()).toBe(false);
+  // Paused mid-scan or not, no score is left with its dots hidden.
+  await expect(page.locator('[data-score-dot][style*="opacity: 0"]')).toHaveCount(0);
+
+  await page.reload();
+  const play = page.getByRole("button", { name: "Play animation" }).first();
+  await expect(play).toBeVisible();
+  expect(await moves()).toBe(false);
+  await play.click();
+  await expect.poll(moves).toBe(true);
+
+  // Asking the system for less motion stops it too, without a reload, and back.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(moves).toBe(false);
+  await expect(page.getByRole("button", { name: "Pause animation" })).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(moves).toBe(true);
+});

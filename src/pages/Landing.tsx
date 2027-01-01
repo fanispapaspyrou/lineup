@@ -6,7 +6,7 @@ import { InstallApp } from "../components/InstallApp.tsx";
 import { SampleLineup, SampleRow } from "../components/SampleLineup.tsx";
 import { ScoreBars } from "../components/ScoreBars.tsx";
 import { ScoreMark } from "../components/ScoreMark.tsx";
-import { SiftField, type SiftHandle } from "../components/SiftField.tsx";
+import { SiftField, SiftToggle, type SiftHandle } from "../components/SiftField.tsx";
 import {
   buttonBase,
   ghostLook,
@@ -178,10 +178,7 @@ export function Landing() {
   return (
     <div ref={page} className="min-h-dvh overflow-x-clip">
       <main>
-        <div
-          data-field
-          className="on-ink relative isolate overflow-hidden"
-        >
+        <div data-field className="on-ink relative isolate overflow-hidden">
           <div className="absolute inset-0 -z-10">
             <SiftField ref={field} />
           </div>
@@ -250,6 +247,7 @@ export function Landing() {
               <SampleLineup field={field} />
             </div>
           </section>
+          <SiftToggle />
         </div>
 
         <section id="how" aria-labelledby="how-title" className={`${pageClass} ${sectionGap}`}>
@@ -378,6 +376,7 @@ export function Landing() {
                 </Link>
               </div>
             </div>
+            <SiftToggle />
           </div>
         </section>
       </main>

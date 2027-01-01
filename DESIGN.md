@@ -44,6 +44,9 @@ spacing:
 - `field.fill(root)` scans once and fills every lit score dot inside `root`, one particle each.
 - `every` scans on its own, for panels without scores.
 
+`SiftToggle` pauses and plays it, in the corner of every panel where it would otherwise never stop
+(WCAG 2.2.2). One choice holds for every field in the tab.
+
 It stops when off screen. Under reduced motion it is one still frame and scans do nothing. It never
 hides a dot it has no particle for.
 
