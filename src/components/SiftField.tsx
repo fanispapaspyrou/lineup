@@ -1,5 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { setFieldPaused, useFieldPaused } from "../lib/field-motion.ts";
 import { createSift, type Sift } from "../lib/sift.ts";
+import { PauseIcon, PlayIcon } from "./icons.tsx";
 
 export interface SiftHandle {
   /** Scans once and fills every lit score dot inside `root`. */
@@ -16,6 +18,7 @@ export function SiftField({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const sift = useRef<Sift | null>(null);
+  const paused = useFieldPaused();
 
   useEffect(() => {
     if (canvas.current === null) return;
@@ -26,6 +29,10 @@ export function SiftField({
       sift.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    sift.current?.setPaused(paused);
+  }, [paused]);
 
   useEffect(() => {
     if (every === undefined) return;
@@ -50,5 +57,28 @@ export function SiftField({
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 size-full"
     />
+  );
+}
+
+/**
+ * Stops and starts the particles, for a panel where they never stop by themselves. It sits in the
+ * panel's corner; with reduced motion nothing moves, so there is nothing to pause.
+ */
+export function SiftToggle() {
+  const paused = useFieldPaused();
+  const label = paused ? "Play animation" : "Pause animation";
+  const Icon = paused ? PlayIcon : PauseIcon;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        setFieldPaused(!paused);
+      }}
+      className="absolute bottom-2 right-2 flex size-11 items-center justify-center rounded-control text-dim transition-colors duration-150 hover:text-fg motion-reduce:hidden sm:bottom-3 sm:right-3"
+    >
+      <Icon className="size-4" />
+    </button>
   );
 }

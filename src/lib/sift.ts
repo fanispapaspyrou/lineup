@@ -5,6 +5,8 @@
 export interface Sift {
   /** Runs one scan. Each target (a lit score dot) is hidden, then filled by one particle. */
   scan: (targets?: readonly HTMLElement[]) => void;
+  /** Holds the plane still, with every score lit, until it is let go. Nothing is scanned meanwhile. */
+  setPaused: (paused: boolean) => void;
   destroy: () => void;
 }
 
@@ -100,8 +102,10 @@ export function hush(point: Point, boxes: readonly Box[], floor = 0.1, soft = 44
 export function createSift(canvas: HTMLCanvasElement): Sift {
   const host = canvas.closest<HTMLElement>("[data-field]");
   const context = canvas.getContext("2d");
-  if (host === null || context === null) return { scan: () => undefined, destroy: () => undefined };
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (host === null || context === null)
+    return { scan: () => undefined, setPaused: () => undefined, destroy: () => undefined };
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let still = reduced.matches;
   const accent = getComputedStyle(canvas).getPropertyValue("--color-accent").trim();
   const random = seeded(7);
 
@@ -117,6 +121,7 @@ export function createSift(canvas: HTMLCanvasElement): Sift {
   let last = 0;
   let frame = 0;
   let visible = false;
+  let held = false;
   let pointer: Point | null = null;
 
   const boxOf = (element: Element, origin: DOMRect): Box => {
@@ -298,7 +303,7 @@ export function createSift(canvas: HTMLCanvasElement): Sift {
         } else if (settled < 1) {
           light *= 0.4 + 0.6 * settled;
         }
-        if (pointer !== null) {
+        if (pointer !== null && !still && !held) {
           const near = clamp(1 - Math.hypot(seen.x - pointer.x, seen.y - pointer.y) / 160);
           light += 0.6 * near * near;
           y -= (14 * near * near) / far;
@@ -333,7 +338,7 @@ export function createSift(canvas: HTMLCanvasElement): Sift {
     frame = requestAnimationFrame(tick);
   };
   const play = () => {
-    if (still || frame !== 0 || !visible) return;
+    if (still || held || frame !== 0 || !visible) return;
     last = performance.now();
     frame = requestAnimationFrame(tick);
   };
@@ -341,6 +346,21 @@ export function createSift(canvas: HTMLCanvasElement): Sift {
     cancelAnimationFrame(frame);
     frame = 0;
     finish();
+  };
+
+  /** One still frame around the words as they are now: at rest, not halfway through a scan. */
+  const rest = () => {
+    queued = null;
+    pause();
+    endedAt = -Infinity;
+    if (width === 0) return;
+    measure();
+    draw();
+  };
+  const changeMotion = () => {
+    still = reduced.matches;
+    if (still) rest();
+    else play();
   };
 
   const resize = () => {
@@ -372,14 +392,21 @@ export function createSift(canvas: HTMLCanvasElement): Sift {
   const leave = () => {
     pointer = null;
   };
-  if (!still) {
-    host.addEventListener("pointermove", move);
-    host.addEventListener("pointerleave", leave);
-  }
+  host.addEventListener("pointermove", move);
+  host.addEventListener("pointerleave", leave);
+  reduced.addEventListener("change", changeMotion);
 
   return {
     scan: (targets = []) => {
-      if (!still) queued = targets;
+      // No scan at rest, but the words it was for may be new: keep the particles behind them faint.
+      if (still || held) rest();
+      else queued = targets;
+    },
+    setPaused: (paused) => {
+      if (paused === held) return;
+      held = paused;
+      if (held) rest();
+      else play();
     },
     destroy: () => {
       pause();
@@ -387,6 +414,7 @@ export function createSift(canvas: HTMLCanvasElement): Sift {
       sight.disconnect();
       host.removeEventListener("pointermove", move);
       host.removeEventListener("pointerleave", leave);
+      reduced.removeEventListener("change", changeMotion);
     },
   };
 }

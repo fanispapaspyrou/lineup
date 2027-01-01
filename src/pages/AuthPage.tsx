@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { Button, ErrorText, FieldLabel, inputClass, Masthead } from "../components/ui.tsx";
 import { GoogleSignIn } from "../components/GoogleSignIn.tsx";
 import { SampleRow } from "../components/SampleLineup.tsx";
-import { SiftField, type SiftHandle } from "../components/SiftField.tsx";
+import { SiftField, SiftToggle, type SiftHandle } from "../components/SiftField.tsx";
 import { trackOnSuccess } from "../lib/analytics.ts";
 import { auth, AuthFailure, isNotConfirmed, MIN_PASSWORD_LENGTH } from "../lib/auth.ts";
 import { sampleLineup } from "../lib/sample-lineup.ts";
@@ -68,6 +68,7 @@ function SamplePanel() {
           </div>
         ))}
       </div>
+      <SiftToggle />
     </div>
   );
 }
