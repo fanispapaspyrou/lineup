@@ -70,7 +70,10 @@ test("the landing's moving particles can be paused, and the choice is kept", asy
   const canvas = page.locator("canvas").first();
   const picture = () =>
     canvas.evaluate((element) => (element instanceof HTMLCanvasElement ? element.toDataURL() : ""));
-  /** Whether the field changes over a quarter of a second. */
+  /**
+   * Whether the field changes over a quarter of a second. Polled: a paused field still redraws once
+   * when the words over it settle, but one that is moving always changes.
+   */
   const moves = async () => {
     const before = await picture();
     await page.waitForTimeout(250);
@@ -80,14 +83,14 @@ test("the landing's moving particles can be paused, and the choice is kept", asy
 
   await page.getByRole("button", { name: "Pause animation" }).first().click();
   await expect(page.getByRole("button", { name: "Play animation" }).first()).toBeVisible();
-  expect(await moves()).toBe(false);
+  await expect.poll(moves).toBe(false);
   // Paused mid-scan or not, no score is left with its dots hidden.
   await expect(page.locator('[data-score-dot][style*="opacity: 0"]')).toHaveCount(0);
 
   await page.reload();
   const play = page.getByRole("button", { name: "Play animation" }).first();
   await expect(play).toBeVisible();
-  expect(await moves()).toBe(false);
+  await expect.poll(moves).toBe(false);
   await play.click();
   await expect.poll(moves).toBe(true);
 

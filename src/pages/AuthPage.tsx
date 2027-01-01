@@ -68,7 +68,7 @@ function SamplePanel() {
           </div>
         ))}
       </div>
-      <SiftToggle />
+      <SiftToggle top />
     </div>
   );
 }
