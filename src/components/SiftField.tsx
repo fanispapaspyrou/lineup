@@ -62,9 +62,10 @@ export function SiftField({
 
 /**
  * Stops and starts the particles, for a panel where they never stop by themselves. It sits in the
- * panel's corner; with reduced motion nothing moves, so there is nothing to pause.
+ * panel's corner; with reduced motion nothing moves, so there is nothing to pause. A panel as tall as
+ * the window takes it at the `top`, clear of the analytics banner.
  */
-export function SiftToggle() {
+export function SiftToggle({ top = false }: { top?: boolean }) {
   const paused = useFieldPaused();
   const label = paused ? "Play animation" : "Pause animation";
   const Icon = paused ? PlayIcon : PauseIcon;
@@ -76,7 +77,7 @@ export function SiftToggle() {
       onClick={() => {
         setFieldPaused(!paused);
       }}
-      className="absolute bottom-2 right-2 flex size-11 items-center justify-center rounded-control text-dim transition-colors duration-150 hover:text-fg motion-reduce:hidden sm:bottom-3 sm:right-3"
+      className={`absolute right-2 flex size-11 items-center justify-center rounded-control text-dim transition-colors duration-150 hover:text-fg motion-reduce:hidden sm:right-3 ${top ? "top-2 sm:top-3" : "bottom-2 sm:bottom-3"}`}
     >
       <Icon className="size-4" />
     </button>
